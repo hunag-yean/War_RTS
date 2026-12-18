@@ -75,6 +75,9 @@ var guide_open:=true
 var following:=false
 var g: Sim
 var selected: Array=[]
+var drag_speed:=100
+var wheel_speed:=100
+var by_role:=true
 var groups:={}
 var elapsed:=0.0
 var speed:=1.0
@@ -234,7 +237,7 @@ func _process(dt: float) -> void:
 		var direction:=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 		if direction!=Vector2.ZERO:
 			following=false
-			offset-=direction*dt*680.0
+			offset-=direction*dt*6.8*drag_speed
 			clamp_pan()
 	if not atlas and not paused and not help and confirm=="" and g.result=="":
 		delta=minf(.4,dt)*speed
@@ -1256,6 +1259,32 @@ func _draw() -> void:
 		panel(Rect2(547,55,260,33),Color("13231cee"),MINT)
 		text(Vector2(547,78),audio.reply,16,CREAM,260)
 
+	if not atlas and not help and confirm=="" and g.result=="" and FIELD.has_point(point) and not down and not pan and not minimap_drag and not hover:
+		var symbol:=intent()
+		if symbol:
+			var at:Vector2=(point+Vector2(15,14)).min(VIEW-Vector2(57,31))
+			var color:=RED if symbol=="攻擊" else GOLD if symbol in ["採金","伐木"] else MINT
+			panel(Rect2(at,Vector2(51,25)),Color("111c21eb"),color,3)
+			text(at+Vector2(0,18),symbol,14,color,51)
+
+func intent()->String:
+	if place>=0: return "建造"
+	if action=="patrol": return "巡邏"
+	if action=="move": return "移動"
+	if not selected: return ""
+	var first:Sim.Piece=g.forces.get(selected[0])
+	if not first or first.red or first.banner: return ""
+	if first.kind in [HALL,BARRACKS]: return "集結"
+	if first.kind==FARM: return ""
+	var a:Sim.Piece=pick(world(point))
+	if action=="attack" or (a and a.red): return "攻擊"
+	if a and filtered(WORKER):
+		if a.kind==TREE: return "伐木"
+		if a.kind==MINE: return "採金"
+		if a.kind<=BARRACKS:
+			if a.progress<1: return "施工"
+			if a.hp<a.total: return "維修"
+	return "移動"
 
 func cancel() -> void:
 	action=""
@@ -1338,7 +1367,21 @@ func field_order(cell:Vector2i,mode:String) -> void:
 		tag_time=.88
 		cancel()
 
+func filter_role(role:int):
+	selected=selected.filter(func(id):
+		var p:Sim.Piece=g.forces.get(id)
+		return p and (p.kind==WORKER if role<0 else p.kind==GUARD and p.variant==role))
+	roster=0
+	by_role=false
+
 func activate(key:String) -> void:
+	if key.begins_with("filter_"):
+		filter_role(int(key.substr(7)))
+		return
+	if key=="by_role":
+		by_role=not by_role
+		roster=0
+		return
 	if key=="power":
 		g.command_power()
 		return
@@ -1412,6 +1455,9 @@ func activate(key:String) -> void:
 	if confirm=="options":
 		if key=="info": return
 		confirm=""
+	if key in ["guards","workers","idle"] or key.begins_with("squad_"):
+		roster=0
+		by_role=true
 	if key in ["guards","workers","idle","train","select_gold","select_wood"] or key.begins_with("unit"):
 		g.cue("select")
 	if confirm=="setup":
@@ -1726,6 +1772,38 @@ func command(append:=false) -> void:
 	tag_time=.76
 	cancel()
 
+func edit_group(key:int,remove:bool):
+	var team:=members(key)
+	for id in selected:
+		var p:Sim.Piece=g.forces.get(id)
+		if not p or p.red or p.banner: continue
+		if remove: team.erase(id)
+		elif not team.has(id): team.append(id)
+	if team: groups[key]=team
+	else: groups.erase(key)
+	g.alert("編隊 %d　·　%d 個成員"%[key-KEY_0,team.size()])
+	save_delay=.4
+
+func box_select(area:Rect2,append:bool,include_workers:bool):
+	var army:=[]
+	var workers:=[]
+	for p:Sim.Piece in g.forces.values():
+		if p.red or p.banner or p.kind not in [GUARD,WORKER]: continue
+		if area.has_point(avatar_bounds(p).get_center()) or area.has_point(foot(p)):
+			if p.kind==GUARD: army.append(p.id)
+			else: workers.append(p.id)
+	selected=filtered(GUARD)+filtered(WORKER) if append else []
+	if include_workers or not army: army.append_array(workers)
+	for id in army:
+		if id not in selected: selected.append(id)
+	roster=0
+	by_role=true
+
+func matching(a:Sim.Piece)->Array:
+	return ids(a.kind).filter(func(id):
+		var b:Sim.Piece=g.things[id]
+		return (a.kind in [HALL,BARRACKS] or b.variant==a.variant) and FIELD.has_point(avatar_bounds(b).get_center()*zoom+offset))
+
 func click(additive:bool,twice:bool) -> void:
 	var p:=world(point)
 	if place>=0:
@@ -1742,14 +1820,20 @@ func click(additive:bool,twice:bool) -> void:
 	if a and a.banner and not a.red:
 		g.alert("翠羽盟軍由電腦指揮")
 		return
-	if a and not a.red and twice and a.kind in [GUARD,WORKER]:
-		selected=ids(a.kind).filter(func(id):return g.things[id].variant==a.variant and FIELD.has_point(foot(g.things[id])*zoom+offset))
-	elif a and not a.red and additive and a.kind in [GUARD,WORKER]:
-		selected=filtered(GUARD)+filtered(WORKER)
-		if selected.has(a.id): selected.erase(a.id)
-		else: selected.append(a.id)
+	roster=0
+	by_role=true
+	if a and not a.red and a.kind not in [TREE,MINE] and (twice or additive):
+		var batch:=matching(a) if twice else [a.id]
+		if not additive: selected=batch
+		else:
+			if a.kind in [GUARD,WORKER]: selected=filtered(GUARD)+filtered(WORKER)
+			else: selected=filtered(a.kind)
+			for id in batch:
+				if selected.has(id): selected.erase(id)
+				else: selected.append(id)
+			if filtered(GUARD): selected=filtered(GUARD)+filtered(WORKER)
 	elif a: selected=[a.id]
-	else: selected.clear()
+	elif not additive: selected.clear()
 	if a: g.cue("select")
 
 var double_press:=false
@@ -1784,7 +1868,8 @@ func _input(e:InputEvent) -> void:
 			return
 		if e.keycode>=KEY_4 and e.keycode<=KEY_9:
 			if atlas: leave_chart()
-			squad(e.keycode,e.ctrl_pressed or e.shift_pressed)
+			if e.alt_pressed or (e.ctrl_pressed and e.shift_pressed): edit_group(e.keycode,e.alt_pressed)
+			else: squad(e.keycode,e.ctrl_pressed or e.shift_pressed)
 			return
 		var keys:={KEY_F6:"music",KEY_F7:"ambience",KEY_F8:"speech",KEY_O:"setup",KEY_I:"idle",KEY_L:"alert_0",KEY_Q:"main",KEY_W:"flank",KEY_Y:"supply",KEY_Z:"split",KEY_P:"effects",KEY_F2:"layout",KEY_J:"detour",KEY_N:"new_map",KEY_ENTER:"play",KEY_V:"overview",KEY_HOME:"home",KEY_END:"enemy_base",KEY_X:"assault",KEY_SPACE:"pause",KEY_F:"workers",KEY_G:"guards",KEY_C:"defend",KEY_S:"stop",KEY_D:"hold",
 			KEY_A:"attack",KEY_U:"patrol",KEY_E:"work",KEY_M:"move",KEY_1:"site1",KEY_2:"site2",KEY_3:"site0",
@@ -1794,7 +1879,7 @@ func _input(e:InputEvent) -> void:
 	if e is InputEventMouseMotion:
 		point=e.position
 		if pan:
-			offset+=e.relative
+			offset+=e.relative*drag_speed*.01
 			clamp_pan()
 		if minimap_drag: look_map()
 	if not e is InputEventMouseButton: return
@@ -1823,19 +1908,24 @@ func _input(e:InputEvent) -> void:
 		if locked: return
 		if not FIELD.has_point(point) and (action!="" or place>=0): return
 		if start.distance_to(point)<7 or action!="" or place>=0:
-			click(e.shift_pressed,double_press)
+			click(e.shift_pressed,double_press or e.ctrl_pressed)
 		else:
 			var area:=Rect2(world(start),world(point)-world(start)).abs()
-			selected=filtered(GUARD)+filtered(WORKER) if e.shift_pressed else []
-			for p:Sim.Piece in g.things.values():
-				if not p.red and not p.banner and p.kind in [GUARD,WORKER] and (area.has_point(avatar_bounds(p).get_center()) or area.has_point(foot(p))) and not selected.has(p.id):
-					selected.append(p.id)
+			box_select(area,e.shift_pressed,e.alt_pressed)
 		return
 	if not e.pressed: return
 	if e.button_index==MOUSE_BUTTON_LEFT:
 		for zone in zones:
 			if zone[0].has_point(point):
-				activate(zone[1])
+				var code:String=zone[1]
+				if not locked and code.begins_with("squad_") and (e.shift_pressed or e.alt_pressed):
+					edit_group(KEY_0+int(code.right(1)),e.alt_pressed)
+				elif not locked and code.begins_with("unit") and (e.shift_pressed or e.ctrl_pressed):
+					var member:Sim.Piece=g.forces.get(int(code.substr(4)))
+					if member:
+						if e.shift_pressed: selected.erase(member.id)
+						else: filter_role(member.variant if member.kind==GUARD else -1)
+				else: activate(code)
 				return
 		if not locked and FIELD.has_point(point):
 			down=true
@@ -1857,6 +1947,6 @@ func _input(e:InputEvent) -> void:
 			if not FIELD.has_point(point): return
 			following=false
 			var old:=world(point)
-			zoom=clampf(zoom+(.18 if e.button_index==MOUSE_BUTTON_WHEEL_UP else -.18),FULL,2.3)
+			zoom=clampf(zoom+(.18 if e.button_index==MOUSE_BUTTON_WHEEL_UP else -.18)*wheel_speed*.01,FULL,2.3)
 			offset=point-old*zoom
 			clamp_pan()

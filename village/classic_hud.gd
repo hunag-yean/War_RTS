@@ -153,15 +153,35 @@ func info(v,p:S.Piece) -> void:
 		keycap(v,Rect2(789,674,100,33),"優先 "+S.Corps.AIM[p.priority],"aim","自動迎敵時優先攻擊最近、殘血、遠程或建築")
 		zone(v,Rect2(105,335,144,29),"info","%s　%s　有效射程 %d～%d"%[S.Corps.PROTECTION[p.variant],S.Corps.ATTACK[p.variant],maxi(1,S.Corps.MINIMUM[p.variant]),S.Corps.REACH[p.variant]])
 		v.caption(Vector2(103,362),"攻擊 %d　射程 %d"%[S.Corps.POWER[p.variant],S.Corps.REACH[p.variant]],14,IVORY,146)
-		var pages:=ceili(v.selected.size()/6.)
-		if v.roster>=pages: v.roster=0
-		if pages>1: keycap(v,Rect2(106,365,136,21),"名冊 %d / %d　▶"%[v.roster+1,pages],"roster","翻頁查看其他成員")
-		for i in mini(6,v.selected.size()-v.roster*6):
-			var a:S.Piece=g.things[v.selected[i+v.roster*6]]
-			var r:=Rect2(17+39*i,390,34,32)
-			portrait(v,a,r)
-			bar(v,Rect2(r.position.x,424,34,3),float(a.hp)/a.total,GREEN if a.hp*3>a.total else v.RED)
-			zone(v,r,"unit%d"%a.id,"定位 %s　%d / %d"%[S.Corps.BLUE[a.variant] if a.kind>=S.GUARD else S.NAMES[a.kind],a.hp,a.total])
+		var roles:={}
+		for id in v.selected:
+			var unit:S.Piece=g.things[id]
+			var type:=unit.variant if unit.kind==S.GUARD else -1
+			if not roles.has(type): roles[type]=[]
+			roles[type].append(id)
+		if roles.size()>1:
+			keycap(v,Rect2(105,365,65,21),"兵種" if not v.by_role else "成員","by_role","切換兵種與個別名冊")
+		if roles.size()>1 and v.by_role:
+			var width:=mini(39,230/roles.size())
+			var x:=132.-width*roles.size()*.5
+			for role in roles:
+				var a:S.Piece=g.things[roles[role][0]]
+				var r:=Rect2(x,390,width-2,38)
+				portrait(v,a,r)
+				v.caption(Vector2(x,426),str(roles[role].size()),13,IVORY,width)
+				var label:String=(S.Corps.RED if g.rules.clan else S.Corps.BLUE)[role] if role>=0 else "農民"
+				zone(v,r,"filter_"+str(role),"只選取"+label+"　× "+str(roles[role].size()))
+				x+=width
+		else:
+			var pages:=ceili(v.selected.size()/6.)
+			if v.roster>=pages: v.roster=0
+			if pages>1: keycap(v,Rect2(174,365,71,21),"%d/%d ▶"%[v.roster+1,pages],"roster","翻頁查看其他成員")
+			for i in mini(6,v.selected.size()-v.roster*6):
+				var a:S.Piece=g.things[v.selected[i+v.roster*6]]
+				var r:=Rect2(17+39*i,390,34,32)
+				portrait(v,a,r)
+				bar(v,Rect2(r.position.x,424,34,3),float(a.hp)/a.total,GREEN if a.hp*3>a.total else v.RED)
+				zone(v,r,"unit%d"%a.id,"點擊定位　Shift 移除　Ctrl 選同類　%d / %d"%[a.hp,a.total])
 		for i in 3: keycap(v,Rect2(17+i*78,434,73,26),["方陣","橫隊","楔形"][i],"shape%d"%i,"下次移動時採用這個隊形",i==g.formations,13)
 	elif k==S.WORKER:
 		keycap(v,Rect2(107,337,128,22),"工坊　O","industry","建築與科技",false,14)
@@ -274,7 +294,7 @@ func commands(v,p:S.Piece) -> void:
 		if p.red: keys=["focus","assault","guards"]
 		elif p.kind in [S.MINE,S.TREE]: keys=["assign","workers","idle"]
 		elif p.kind==S.GUARD:
-			keys=["move","stop","attack","patrol","hold","defend","split","supply","assault"]
+			keys=["move","attack","stop","patrol","hold","defend","split","supply","assault"]
 			if v.g.conquered: keys=keys.slice(0,6)
 			elif not v.marching().is_empty(): keys[7]="follow"
 		elif p.kind==S.WORKER:
@@ -303,7 +323,13 @@ func commands(v,p:S.Piece) -> void:
 		var spec:Array=ACTIONS[key]
 		var short:String=v.controls.label(spec[1])
 		var hint:String=spec[2]
-		if key in ["train","batch","repeat"]: hint+="　每名 %d 金 %d 木"%v.g.train_cost(p)
+		if key in ["train","batch","repeat"]:
+			var price:Array=v.g.train_cost(p)
+			hint+="　每名 %d 金 %d 木"%price
+			if p.queue>=5: hint+="　佇列已滿"
+			elif v.g.pop()>=v.g.cap(): hint+="　需增加人口上限"
+			elif v.g.gold<price[0] or v.g.wood<price[1]: hint+="　資源不足"
+		if key=="supply" and not v.g.front.expected(): hint+="　等待補給車抵達"
 		if key=="corps": hint+="　查看所需建築與資源"
 		if short: hint+="　["+short+"]"
 		var active:bool=v.action==key or (key=="plan_mode" and v.plan_mode) or (key=="repeat" and p.repeating)
@@ -408,7 +434,7 @@ func draw(v) -> void:
 	for i in 6:
 		var team:Array=v.members(KEY_4+i)
 		var slot:=Rect2(900+i*42,674,36,33)
-		var hint:="點擊建立編隊 %d"%(i+4) if team.is_empty() else "編隊 %d　·　點選、再點定位，右鍵改編"%(i+4)
+		var hint:="點擊建立編隊 %d"%(i+4) if team.is_empty() else "編隊 %d　·　再點定位，右鍵改編，Shift 追加，Alt 移除"%(i+4)
 		keycap(v,slot,str(i+4) if team.is_empty() else "","squad_"+str(i+4),hint,not team.is_empty() and team==v.selected)
 		if not team.is_empty():
 			v.caption(slot.position+Vector2(2,11),str(i+4),10,BRASS)

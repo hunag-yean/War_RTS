@@ -15,6 +15,11 @@ var config:="user://preferences_27.cfg"
 func prefs(v,write:=false) -> void:
 	var f:=ConfigFile.new()
 	if not write and f.load(config)!=OK: return
+	for field in ["drag_speed","wheel_speed"]:
+		if write: f.set_value("camera",field,v.get(field))
+		else:
+			var value=f.get_value("camera",field,100)
+			if value is int: v.set(field,clampi(value,50,200))
 	for key in OPTIONS:
 		var holder=v.audio if key in ["music","ambience","speech"] else v
 		if write: f.set_value("game",key,holder.get(key))
@@ -79,11 +84,22 @@ func draw(v):
 		for i in items.size():
 			var row:Array=items[i]
 			v.button(Rect2(457,top+(57 if v.pending_save else 62)*i,366,47),row[0],"title_"+row[1],"",i==0,19)
-		v.caption(Vector2(0,681),"V28.0　·　單人即時戰略",15,v.CREAM,1280)
+		v.caption(Vector2(0,681),"V28.1　·　單人即時戰略",15,v.CREAM,1280)
 		return
 	v.draw_rect(Rect2(0,0,1280,720),Color("0611278a"))
 	v.panel(Rect2(282,91,716,538),Color("0c192af8"),v.GOLD,12)
-	if page=="volume":
+	if page=="camera":
+		v.text(Vector2(282,155),"鏡頭與選取",26,v.GOLD,716)
+		for i in 2:
+			var key:String=["drag_speed","wheel_speed"][i]
+			var y:=191+i*66
+			v.text(Vector2(361,y+27),["中鍵拖曳與平移","滾輪縮放"][i],18)
+			v.button(Rect2(647,y,49,40),"－","slow_"+key)
+			v.text(Vector2(704,y+27),str(v.get(key))+"%",18,v.MINT,107)
+			v.button(Rect2(819,y,49,40),"＋","fast_"+key)
+		for i in 5:
+			v.text(Vector2(334,351+i*36),["Ctrl 點選同類單位　·　Shift 點選增減單位","框選優先選士兵，按住 Alt 一併選農民","Ctrl 或 Shift 加 4～9 建立編隊，單按數字選回","Shift 點編隊追加成員，Alt 點編隊移除成員","混編可點頭像篩選兵種，點「成員」查看個別生命"][i],16,v.CREAM,612)
+	elif page=="volume":
 		v.text(Vector2(282,150),"音量設定",27,v.GOLD,716)
 		for i in 4:
 			var y:=196+i*77
@@ -123,15 +139,24 @@ func draw(v):
 		v.text(Vector2(282,521),"自動存檔另行保留，讀取後按空白鍵繼續。",15,v.MUTED,716)
 	if note: v.text(Vector2(282,548),note,16,v.MINT,716)
 	if page=="prefs":
-		v.button(Rect2(368,564,265,42),"音量設定","open_mix")
-		v.button(Rect2(647,564,265,42),"返回　Esc","title_back")
+		v.button(Rect2(337,564,192,42),"音量設定","open_mix")
+		v.button(Rect2(544,564,192,42),"鏡頭與選取","open_camera")
+		v.button(Rect2(751,564,192,42),"返回　Esc","title_back")
 	else: v.button(Rect2(403,564,474,42),"返回　Esc","title_back")
 
 func act(v,key:String):
+	if key=="open_camera":
+		page="camera"
+		return
+	if key.begins_with("fast_") or key.begins_with("slow_"):
+		var field:=key.substr(5)
+		v.set(field,clampi(v.get(field)+(25 if key.begins_with("fast_") else -25),50,200))
+		prefs(v,true)
+		return
 	if key=="open_mix":
 		page="volume"
 		return
-	if key=="title_back" and page=="volume":
+	if key=="title_back" and page in ["camera","volume"]:
 		page="prefs"
 		return
 	if key.begins_with("louder_") or key.begins_with("quieter_"):
