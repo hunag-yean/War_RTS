@@ -2,13 +2,15 @@ extends RefCounted
 ## Two alternating local records. Verify the payload before decoding any values.
 ## The map is deterministic. Only data is stored, never scripts, resources or nodes.
 const S=preload("res://settlement.gd")
-const FORMAT:=1
+const FORMAT:=2
+const CURRENT:="riverwatch_252_"
+const LEGACY:="riverwatch_251_"
 const GAME:=["uid","gold","wood","tick","slain","losses","result","formations","recruited",
 	"built","delivered","red_gold","red_wood","red_delivered","red_trained","conquered",
 	"rebuild_after","garrison_index","keep_found","avoid_bridge","deliveries","incidents","warning_tick"]
 const PIECE:=["id","kind","at","red","prev","hp","progress","variant","task","target","resource",
 	"resume_gather","cargo","cargo_kind","goal","facing","wait","work","animation","last_strike",
-	"shield_until","flash","queue","trained","repeating","rally","home"]
+	"shield_until","flash","queue","trained","repeating","rally","home","intercept"]
 const FRONT:=["phase","lane","until","collecting","collector","blocked","last","supplies"]
 const POST:=["side","claimant","progress","contested"]
 const UI:=["speed","guide_open","selected","groups","muted","enhanced","following","elapsed","workers_open"]
@@ -16,7 +18,7 @@ const LIMIT:=2097152
 var sequence:=0
 var problem:=false
 var recovered:=false
-var prefix:="riverwatch_251_"
+var prefix:=CURRENT
 var enabled:=DisplayServer.get_name()!="headless"
 
 static func fields(obj:Object,names:Array) -> Array:
@@ -43,7 +45,9 @@ static func capture(v) -> Dictionary:
 		"ui":fields(v,UI),"shake":v.fx.shake_enabled,"camera":v.previous_offset if v.atlas else v.offset,
 		"zoom":v.previous_zoom if v.atlas else v.zoom}
 
-static func unpack_piece(row:Variant) -> S.Piece:
+static func unpack_piece(row:Variant,version:int) -> S.Piece:
+	# The pursuit anchor is the only new field. V25.1 never had active patrols.
+	if version==1 and row is Array and row.size()==PIECE.size()-1: row=row+[S.INVALID]
 	if not row is Array or row.size()!=PIECE.size(): return null
 	if not row[0] is int or not row[1] is int or not row[2] is Vector2i: return null
 	var kind:int=row[1]
@@ -55,7 +59,7 @@ static func unpack_piece(row:Variant) -> S.Piece:
 
 static func restore(data:Dictionary) -> S:
 	if not data.has_all(["version","seed","game","units","memory","explored","front","posts","ui","camera","zoom","shake"]): return null
-	if data.version!=FORMAT or not data.seed is int or data.seed<10000 or data.seed>99999: return null
+	if data.version not in [1,FORMAT] or not data.seed is int or data.seed<10000 or data.seed>99999: return null
 	if not data.explored is PackedByteArray or data.explored.size()!=S.W*S.H: return null
 	if not data.units is Array or data.units.is_empty() or data.units.size()>4096: return null
 	if not data.memory is Array or not data.posts is Array or data.posts.size()!=2: return null
@@ -69,14 +73,14 @@ static func restore(data:Dictionary) -> S:
 	g.occupied.clear()
 	g.known.clear()
 	for row in data.units:
-		var p:=unpack_piece(row)
+		var p:=unpack_piece(row,data.version)
 		if not p or g.things.has(p.id) or p.id>g.uid: return null
 		g.things[p.id]=p
 		if p.kind>=S.WORKER:
 			if g.occupied.has(p.at): return null
 			g.occupied[p.at]=p.id
 	for row in data.memory:
-		var p:=unpack_piece(row)
+		var p:=unpack_piece(row,data.version)
 		if not p or p.kind>=S.WORKER: return null
 		g.known[p.id]=p
 	g.sight=S.Vision.new(g.land)
@@ -127,6 +131,16 @@ func write(v) -> bool:
 
 func latest(v) -> Dictionary:
 	if not enabled: return {}
+	var current:=load_pair(v)
+	# A previous match can be continued. All subsequent writes go to V25.2.
+	if current.is_empty() and prefix==CURRENT:
+		prefix=LEGACY
+		current=load_pair(v)
+		prefix=CURRENT
+		if not current.is_empty(): current["legacy"]=true
+	return current
+
+func load_pair(v) -> Dictionary:
 	var candidates:=[]
 	for i in 2:
 		var raw:=read_slot(i)

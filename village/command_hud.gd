@@ -70,6 +70,30 @@ static func location(v,cell:Vector2i) -> String:
 		if cell.distance_squared_to(g.land.posts[i])<=36: return S.Front.ROUTES[i]
 	return v.compass(cell).left(2)
 
+static func groups(v) -> void:
+	var rail:=Rect2(995,503,270,49)
+	v.panel(rail,CARD,Color("475d6b"))
+	v.text(Vector2(999,533),"編隊",14,GOLD,39)
+	for i in 6:
+		var r:=Rect2(1039+37*i,507,34,41)
+		var team:Array=v.members(KEY_4+i)
+		var active:bool=not team.is_empty() and team==v.selected
+		var hot:=r.has_point(v.point)
+		v.panel(r,Color("734820") if active else Color("172f42"),GOLD if hot or active else Color("496174"),4)
+		v.text(r.position+Vector2(0,15),str(i+4),12,GOLD,34)
+		v.text(r.position+Vector2(0,33),"+" if team.is_empty() else str(team.size()),15,SOFT if team.is_empty() else MINT,34)
+		if not team.is_empty():
+			var hp:=0
+			var max_hp:=0
+			for id in team:
+				hp+=v.g.things[id].hp
+				max_hp+=v.g.things[id].total
+			v.draw_rect(Rect2(r.position+Vector2(3,36),Vector2(28.*hp/max_hp,2)),MINT if hp*2>max_hp else HOT)
+		v.zones.append([r,"squad_"+str(i+4)])
+		if hot:
+			v.hover="點擊建立編隊 %d  ·  Shift + %d"%[i+4,i+4] if team.is_empty() else "編隊 %d  ·  點選、再點定位，右鍵改編"%[i+4]
+	v.zones.append([rail,"info"])
+
 static func alarms(v) -> void:
 	var g:S=v.g
 	for i in g.incidents.size():
@@ -82,9 +106,10 @@ static func alarms(v) -> void:
 		var msg:String=S.NAMES[report.kind]+("受襲" if not report.lost else ("被毀" if report.kind<S.WORKER else "陣亡"))
 		v.text(r.position+Vector2(36,26),location(v,report.pos),14,GOLD,31)
 		v.text(r.position+Vector2(72,26),msg,15,Color("fff3e1"))
-		v.text(r.position+Vector2(165,26),"定位 L" if not i else "定位",14,HOT)
+		v.text(r.position+Vector2(174,26),"定位 L" if not i else "定位",14,HOT)
 		v.zones.append([r,"alert_"+str(i)])
 		if hot: v.hover="前往受襲地點 (%d, %d)，保留選取的部隊"%[report.pos.x,report.pos.y]
+		v.button(Rect2(r.end.x+4,r.position.y,61,41),"支援","aid_"+str(i),"只派目前選取的盾衛趕赴現場",false,15)
 
 static func pulses(v,overview:bool) -> void:
 	var g:S=v.g
@@ -126,7 +151,7 @@ static func route(v) -> void:
 	var p:S.Piece
 	for id in v.selected:
 		var unit:S.Piece=g.things.get(id)
-		if unit and not unit.red and unit.task in ["move","secure","scout","assault","attack"]:
+		if unit and not unit.red and unit.task in ["move","secure","scout","assault","attack","advance","patrol","aid"]:
 			p=unit
 			break
 	if not p: return
@@ -142,6 +167,7 @@ static func route(v) -> void:
 	elif p.task=="assault":
 		if not g.keep_found: return
 		f=g.route(Rect2i(g.land.red.hall,S.SIZE[S.HALL]),false,dry)
+	elif p.intercept!=S.INVALID and g.graph.open(p.intercept): f=g.route(Rect2i(p.intercept,Vector2i.ONE),true,dry)
 	elif g.graph.open(dest): f=g.route(Rect2i(dest,Vector2i.ONE),true,dry)
 	if not f: return
 	var cell:=p.at
@@ -153,7 +179,16 @@ static func route(v) -> void:
 		path.append(v.loc(cell))
 	if path.size()<2: return
 	var tint:=MINT if p.task in ["move","secure"] else GOLD
+	if p.task=="patrol": tint=Color("77dcff")
+	if p.task=="aid": tint=HOT
 	v.surface.draw_polyline(path,Color("0b1e25a0"),4,true)
 	v.surface.draw_polyline(path,tint,1.6,true)
 	for i in range(1,path.size(),2): v.surface.draw_circle(path[i],3,tint)
 	if f.distance_at(cell)==0: v.ellipse(path[-1],Vector2(12,8),tint,2)
+	if p.task=="patrol":
+		for end:Vector2i in [p.goal,p.home]:
+			if not g.sight.visible(end): continue
+			var at:Vector2=v.loc(end)
+			v.surface.draw_line(at,at-Vector2(0,32),Color("102537"),4,true)
+			v.surface.draw_line(at,at-Vector2(0,32),tint,1.5,true)
+			v.surface.draw_colored_polygon(PackedVector2Array([at-Vector2(0,32),at+Vector2(18,-26),at-Vector2(0,20)]),tint)

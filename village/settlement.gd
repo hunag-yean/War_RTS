@@ -56,6 +56,7 @@ class Piece:
 	var repeating:=false
 	var rally := INVALID
 	var home := INVALID
+	var intercept := INVALID
 
 	func _init(uid: int, type: int, pos: Vector2i, size: Vector2i) -> void:
 		id = uid
@@ -74,6 +75,7 @@ class Piece:
 		resume_gather=0
 		work = 0
 		goal = INVALID
+		intercept = INVALID
 		home = at
 
 	func near(c: Vector2i) -> int:
@@ -439,7 +441,6 @@ func order(ids: Array, cell: Vector2i, target_id:=0) -> void:
 	# Ground orders into fog should not reveal whether the clicked cell is occupied.
 	if not target and not sight.visible(cell) and not graph.open(cell):
 		cell=destination(cell,{},avoid_bridge)
-	var slots:={}
 	var troops: Array[Piece]=[]
 	for id in ids:
 		var p: Piece=things.get(id)
@@ -468,6 +469,33 @@ func order(ids: Array, cell: Vector2i, target_id:=0) -> void:
 			troops.append(p)
 	if troops.is_empty() and not target and not graph.open(cell):
 		alert("目的地無法通行")
+	arrange(troops,cell,"move")
+	event="order"
+
+# A ground attack, a patrol and a relief force all use the current formation.
+# Never redirect a worker, even if the selection contains both unit types.
+const TACTICS:=["advance","patrol","aid"]
+func deploy(ids:Array,cell:Vector2i,mode:String) -> int:
+	if mode not in TACTICS or not Rect2i(0,0,W,H).has_point(cell): return 0
+	var troops:Array[Piece]=[]
+	for id in ids:
+		var p:Piece=things.get(id)
+		if p and p.kind==GUARD and not p.red and not troops.has(p): troops.append(p)
+	if troops.is_empty():
+		alert("請先選取盾衛")
+		return 0
+	if mode!="aid" and sight.visible(cell) and not graph.open(cell):
+		alert("此處無法通行，請改點附近空地")
+		return 0
+	var sent:=arrange(troops,cell,mode)
+	if sent:
+		var label:String={"advance":"沿路迎敵","patrol":"來回巡邏","aid":"馳援受襲地點"}[mode]
+		alert("%d 名盾衛%s"%[sent,label],"order")
+	else: alert("請選擇較遠且能抵達的空地")
+	return sent
+
+func arrange(troops:Array[Piece],cell:Vector2i,mode:String) -> int:
+	var slots:={}
 	var cols:=ceili(sqrt(troops.size()*1.5))
 	if formations==1: cols=troops.size()
 	if formations==2: cols=2
@@ -476,10 +504,16 @@ func order(ids: Array, cell: Vector2i, target_id:=0) -> void:
 		var where:=cell+Vector2i(2*(i%cols)-mini(cols,troops.size()-row*cols)+1,row*2)
 		if formations==2: where=cell+Vector2i((1 if i%2 else -1)*ceili(i*.5),ceili(i*.5))
 		var d:=destination(where,slots,avoid_bridge)
-		if d!=INVALID:
-			slots[d]=true
-			move(troops[i],d)
-	event="order"
+		if d==INVALID: continue
+		var p:=troops[i]
+		if mode!="move":
+			if mode=="patrol" and p.at.distance_squared_to(d)<=2: continue
+			var path:=route(Rect2i(d,Vector2i.ONE),true,detour(p))
+			if path.distance_at(p.at)==Flow.INF_COST: continue
+		slots[d]=true
+		move(p,d)
+		p.task=mode
+	return slots.size()
 
 func find_red(kind:int) -> Piece:
 	for p:Piece in things.values():
@@ -848,6 +882,64 @@ func secure_target(p:Piece) -> Piece:
 	else: advance(p,path)
 	return null
 
+# Only pursue enemies that can be reached locally. The contact point limits
+# the chase, even if a retreating raider stays just ahead of the squad.
+func intercept_enemy(p:Piece) -> Piece:
+	var best:Piece
+	var score:=100
+	var dry:=detour(p)
+	for q:Piece in things.values():
+		if not q.red or q.near(p.at)>4 or not seen(q): continue
+		if q.kind<=BARRACKS and (p.task!="advance" or q.near(p.at)>2): continue
+		if p.intercept!=INVALID and q.near(p.intercept)>5: continue
+		var priority:=0 if q.kind==RAIDER else (10 if q.kind==WORKER else 20)
+		var distance:=q.near(p.at)
+		if priority+distance>=score: continue
+		if distance>1 and route(q.area,false,dry).distance_at(p.at)>5: continue
+		best=q
+		score=priority+distance
+	return best
+
+func tactical_step(p:Piece) -> Piece:
+	# Relief forces avoid distractions until they reach the threatened area.
+	if p.task!="aid" or p.at.distance_squared_to(p.goal)<=25:
+		var enemy:=intercept_enemy(p)
+		if enemy:
+			if p.intercept==INVALID: p.intercept=p.at
+			p.target=enemy.id
+			return enemy
+	p.target=0
+	var dry:=detour(p)
+	if p.intercept!=INVALID and p.at.distance_squared_to(p.intercept)<=2: p.intercept=INVALID
+	# Return to the encounter after a pursuit before seeking another target.
+	if p.intercept!=INVALID:
+		var back:=route(Rect2i(p.intercept,Vector2i.ONE),true,dry)
+		if back.distance_at(p.at)<Flow.INF_COST and not occupied.has(p.intercept):
+			advance(p,back)
+			return null
+		p.intercept=INVALID
+	var arrived:=p.at==p.goal or (occupied.has(p.goal) and p.at.distance_squared_to(p.goal)<=2)
+	if arrived:
+		if p.task!="patrol":
+			p.stop()
+			return null
+		var other:=p.home
+		p.home=p.goal
+		p.goal=other
+	if not graph.open(p.goal) or (avoid_bridge and land.bridge.has_point(p.goal)):
+		var alternative:=destination(p.goal,{},avoid_bridge)
+		if alternative==INVALID:
+			p.stop()
+			alert("道路阻斷，請重新下令")
+			return null
+		p.goal=alternative
+	var path:=route(Rect2i(p.goal,Vector2i.ONE),true,dry)
+	if path.distance_at(p.at)==Flow.INF_COST:
+		p.stop()
+		alert("道路阻斷，請重新下令")
+	else: advance(p,path)
+	return null
+
 func fight(p: Piece) -> void:
 	var target: Piece
 	if p.task=="scout" and keep_found:
@@ -856,7 +948,8 @@ func fight(p: Piece) -> void:
 			p.task="assault"
 			p.target=keep.id
 		else: p.stop()
-	if p.task=="secure": target=secure_target(p)
+	if p.task in TACTICS: target=tactical_step(p)
+	elif p.task=="secure": target=secure_target(p)
 	elif p.kind==RAIDER:
 		target=enemy_target(p)
 		if not target and p.task!="raid": return_to_post(p)

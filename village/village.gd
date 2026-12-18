@@ -754,6 +754,9 @@ func hud_selection() -> void:
 		elif p.queue: desc="訓練中 × %d"%p.queue if g.pop()<=g.cap() else "人口不足，訓練暫停"
 	elif k==MINE or k==TREE: desc="剩餘資源"
 	elif selected.size()>1: desc="農民 %d  ·  盾衛 %d"%[work,guard]
+	if k==GUARD and p.task in Sim.TACTICS:
+		desc={"advance":"沿路迎敵","patrol":"來回巡邏","aid":"前往支援"}[p.task]
+		if p.target: desc+="  ·  交戰中"
 	text(Vector2(306,696),desc,13,MUTED)
 	if k in [GUARD,WORKER]:
 		for i in mini(8,selected.size()):
@@ -788,10 +791,12 @@ func hud_selection() -> void:
 				if i==1: delta=Vector2((j-2.5)*7.8,0)
 				if i==2: delta=Vector2((j-2.5)*7.5,absf(j-2.5)*8-9)
 				draw_circle(r.get_center()+delta,2.9,CREAM)
-		button(Rect2(914,632,153,62),"守住前線  C","defend","在主城通往敵營的路上集結")
+		button(Rect2(914,620,153,40),"沿路迎敵  A","attack","點地面沿路迎敵，點敵人集火",action=="attack",16)
+		button(Rect2(1078,620,179,40),"來回巡邏  U","patrol","點終點，盾衛會在原地和終點間巡邏",action=="patrol",16)
+		button(Rect2(914,666,153,40),"回防主城  C","defend","讓選取的盾衛回主城前線",false,16)
 		if not g.conquered:
-			button(Rect2(1078,632,179,62),"進攻主堡  X" if g.keep_found else "尋找敵營  X","assault","盾衛前往敵營，沿路迎敵")
-		else: button(Rect2(1078,632,179,62),"建造兵營  B","barracks")
+			button(Rect2(1078,666,179,40),"進攻主堡  X" if g.keep_found else "尋找敵營  X","assault","盾衛前往敵營，沿路迎敵")
+		else: button(Rect2(1078,666,179,40),"建造兵營  B","barracks")
 	elif k<=BARRACKS:
 		if k!=FARM and p.progress>=1:
 			CommandHud.production(self,p)
@@ -872,7 +877,7 @@ func hud() -> void:
 	for i in 6:
 		var key:String=["move","attack","hold","stop","build","work"][i]
 		var r:=Rect2(12,79+i*61,54,54)
-		button(r,"",key,["移動 M","集中攻擊 A","原地防禦 D","停止 S","建造 · 選取農民 F","採集或維修 E"][i],action==key)
+		button(r,"",key,["移動 M","沿路迎敵或集火 A","原地防禦 D","停止 S","建造 · 選取農民 F","採集或維修 E"][i],action==key)
 		icon(key,r.get_center())
 	button(Rect2(12,455,55,41),"農民","workers","F · 全選農民",false,14)
 	button(Rect2(12,504,55,41),"盾衛","guards","G · 全選盾衛",false,14)
@@ -882,6 +887,7 @@ func hud() -> void:
 		if guide_open: opening_card()
 		else: FrontView.hud(self)
 	CommandHud.workers(self)
+	CommandHud.groups(self)
 	CommandHud.alarms(self)
 	var tip:="跟著右上指引發展村莊，或自行選兵下令" if guide_open else "點路名選駐軍　·　Q 主路　W 側路　Y 搶補給"
 	if not selected.is_empty() and g.things[selected[0]].red:
@@ -891,9 +897,9 @@ func hud() -> void:
 	if filtered(WORKER).size()>0: tip="右鍵採集或維修　·　下方選擇建築，左鍵放置"
 	if g.count(HALL)==0: tip="城鎮中心被毀，按 3 派農民重建"
 	if g.tick<g.note_time: tip=g.note
-	if not g.incidents.is_empty(): tip="點左上警報查看現場　·　L 定位最近受襲處"
+	if not g.incidents.is_empty() and g.tick>=g.note_time: tip="L 查看受襲處　·　選盾衛後點「支援」派兵"
 	if paused: tip="已暫停　·　按空白鍵繼續"
-	if action!="": tip={"move":"點地面移動","attack":"點敵人集火","work":"點金礦、樹木或待修建築"}.get(action,"")+"　·　右鍵取消"
+	if action!="": tip={"move":"點地面移動","attack":"點空地沿路迎敵，點敵人集火","patrol":"點地面或小地圖，設定巡邏終點","work":"點金礦、樹木或待修建築"}.get(action,"")+"　·　右鍵取消"
 	if place>=0:
 		var reason:=g.site_problem(place,site())
 		tip="建造"+Sim.NAMES[place]+"　·　點綠點放置　·　右鍵取消"
@@ -915,28 +921,34 @@ func hud() -> void:
 func modal() -> void:
 	zones.clear()
 	draw_rect(Rect2(Vector2.ZERO,VIEW),Color("071323a1"))
-	var panel_rect:=Rect2(342,153,596,385) if help else Rect2(369,222,542,248)
+	var panel_rect:=Rect2(342,103,596,491) if help else Rect2(369,222,542,248)
 	panel(panel_rect,INK,GOLD,11)
 	if confirm=="resume":
 		var saved:Sim=pending_save.simulation
 		text(Vector2(369,279),"繼續上次的戰局？",27,GOLD,542)
 		var summary:="地圖 %05d    ·    %s    ·    盾衛 %d 名"%[saved.land.number,clock_text(saved.tick),saved.count(GUARD)]
 		text(Vector2(369,318),summary,17,CREAM,542)
-		text(Vector2(369,350),"已找回備份存檔" if saves.recovered else "開始新局並進村後，會取代上次的本機存檔。",15,MUTED,542)
+		var notice:="開始新局並進村後，會取代上次的本機存檔。"
+		if saves.recovered: notice="已找回備份存檔"
+		if pending_save.get("legacy",false): notice="可接續 V25.1 的進度，新版會另存一份。"
+		text(Vector2(369,350),notice,15,MUTED,542)
 		button(Rect2(419,377,190,52),"開始新局","fresh")
 		button(Rect2(662,377,199,52),"繼續上次  ▶","resume","",true)
 		return
 	if help:
-		text(Vector2(342,201),"河谷守望　·　攻下赤牙主堡",24,GOLD,596)
+		text(Vector2(342,151),"河谷守望　·　攻下赤牙主堡",24,GOLD,596)
 		var lines:=["1    摧毀赤牙主堡就能獲勝。右上角的按鈕會帶你完成開局。",
 			"2    點「派農民採集」，也可以選農民後右鍵點金礦或樹木。",
 			"3    蓋農舍增加人口，再蓋兵營。選兵營按 T 訓練盾衛。",
 			"4    按 G 選全部盾衛，X 尋找並攻擊敵營，C 返回主城前線。",
 			"5    按 I 找閒置農民，右側 + 或 − 可調派採集人手。",
 			"6    點警報或按 L 看受襲處。每 10 秒自動存檔，可於本機續玩。",
+			"7    選盾衛後按 A 點空地，沿路迎敵。點敵人可集火。",
+			"8    按 U 點巡邏終點，按 S 停止。點警報旁「支援」派兵。",
+			"9    點空白編隊建立小隊，再點選取，連點定位。右鍵改編。",
 			"空白鍵暫停　·　V 全圖　·　J 繞橋　·　Z 分兵　·　Y 搶補給"]
-		for i in lines.size(): text(Vector2(368,239+32*i),lines[i],16,MUTED if i==6 else CREAM)
-		button(Rect2(535,468,210,45),"回到村莊","close","",true)
+		for i in lines.size(): text(Vector2(368,192+33*i),lines[i],16,MUTED if i==9 else CREAM)
+		button(Rect2(535,516,210,45),"回到村莊","close","",true)
 	else:
 		var title:="重新開始？" if confirm=="restart" else "確定拆除這棟建築？"
 		var sub:="本局進度將清除" if confirm=="restart" else "工地退回 75% 資源，完工建築退回 35%"
@@ -1010,7 +1022,7 @@ func chart() -> void:
 	draw_rect(ATLAS.grow(1),GOLD,false,2)
 	icon("star",Vector2(30,31))
 	text(Vector2(56,40),"王國邊境",23,GOLD)
-	text(Vector2(207,40),"V25.1",20,CREAM)
+	text(Vector2(207,40),"V25.2",20,CREAM)
 	text(Vector2(358,39),"64 × 64",18,GOLD)
 	text(Vector2(484,39),"地圖編號  %05d"%g.land.number,16,MUTED)
 	if not started:
@@ -1097,6 +1109,44 @@ func visit_front(key:String) -> void:
 		g.alert("%d 名盾衛前往"%crew.size()+("補給車" if i==2 else Sim.Front.ROUTES[i]+"烽火臺"))
 	focus_at(loc(cell)-Vector2(0,44))
 
+# Use the same keys as the original keyboard groups, so existing saves work.
+func members(key:int) -> Array:
+	var team:Array=groups.get(key,[])
+	return team.filter(func(id):return g.things.has(id) and not g.things[id].red)
+
+func squad(key:int,assign:bool,mouse:=false) -> void:
+	var team:=members(key)
+	if assign or (mouse and team.is_empty()):
+		var crew:=selected.filter(func(id):return g.things.has(id) and not g.things[id].red)
+		if crew.is_empty():
+			if assign and selected.is_empty():
+				groups.erase(key)
+				g.alert("已清空編隊 %d"%(key-KEY_0))
+			else: g.alert("請先選取我方單位或建築")
+		else:
+			groups[key]=crew
+			g.alert("已設定編隊 %d  ·  %d 個單位"%[key-KEY_0,crew.size()])
+		save_delay=.4
+		return
+	if team.is_empty():
+		g.alert("先選取部隊，再點右下方的空白編隊")
+		return
+	cancel()
+	var focus:=selected==team
+	selected=team
+	if focus:
+		var center:=Vector2.ZERO
+		for id in team: center+=loc(g.things[id].area.get_center())
+		focus_at(center/team.size())
+	save_delay=.4
+
+func field_order(cell:Vector2i,mode:String) -> void:
+	var crew:=filtered(GUARD)
+	if g.deploy(crew,cell,mode)>0:
+		tag_pos=loc(cell)
+		tag_time=.88
+		cancel()
+
 func activate(key:String) -> void:
 	if confirm=="resume":
 		if key=="fresh":
@@ -1154,6 +1204,13 @@ func activate(key:String) -> void:
 		return
 	if atlas: leave_chart()
 	if key in ["play","info"]: return
+	if key.begins_with("squad_"):
+		squad(KEY_0+int(key.right(1)),false,true)
+		return
+	if key.begins_with("aid_"):
+		var index:=int(key.right(1))
+		if index<g.incidents.size(): field_order(g.incidents[index].pos,"aid")
+		return
 	if key.begins_with("alert_"):
 		var i:=int(key.right(1))
 		if i<g.incidents.size():
@@ -1164,6 +1221,9 @@ func activate(key:String) -> void:
 	if key in ["map","enemy_base","home"]:
 		following=false
 		if key=="map":
+			if action in ["attack","patrol"]:
+				field_order(tile((point-MAP.position)/MAP.size*WORLD),"patrol" if action=="patrol" else "advance")
+				return
 			minimap_drag=true
 			look_map()
 		else:
@@ -1220,6 +1280,9 @@ func activate(key:String) -> void:
 				selected=crew
 				focus_at(loc(g.things[crew[0]].at))
 		"workers","build": selected=ids(WORKER)
+		"patrol":
+			if filtered(GUARD).is_empty(): g.alert("請先選取盾衛")
+			else: action=key
 		"move","attack","work":
 			if key=="work" and filtered(WORKER).is_empty(): selected=ids(WORKER)
 			if selected.is_empty(): g.alert("請先選取部隊")
@@ -1294,8 +1357,8 @@ func command() -> void:
 	var p:=world(point)
 	var target:=pick(p)
 	if action=="move": target=null
-	if action=="attack" and (not target or not target.red):
-		g.alert("請點選赤牙部隊或建築")
+	if action=="patrol" or (action=="attack" and (not target or not target.red)):
+		field_order(tile(p),"patrol" if action=="patrol" else "advance")
 		return
 	if action=="" and not filtered(GUARD).is_empty() and (not target or not target.red):
 		for i in 3:
@@ -1343,14 +1406,11 @@ func _input(e:InputEvent) -> void:
 			if confirm=="resume" and e.keycode==KEY_ENTER: resume_game()
 			return
 		if e.keycode>=KEY_4 and e.keycode<=KEY_9:
-			if e.ctrl_pressed:
-				groups[e.keycode]=selected.duplicate()
-				g.alert("已設定編隊 %d"%(e.keycode-KEY_0))
-			elif groups.has(e.keycode):
-				cancel()
-				selected=groups[e.keycode].filter(func(id):return g.things.has(id) and g.seen(g.things[id]))
+			if atlas: leave_chart()
+			squad(e.keycode,e.ctrl_pressed or e.shift_pressed)
+			return
 		var keys:={KEY_I:"idle",KEY_L:"alert_0",KEY_Q:"main",KEY_W:"flank",KEY_Y:"supply",KEY_Z:"split",KEY_P:"effects",KEY_K:"shake",KEY_J:"detour",KEY_N:"new_map",KEY_ENTER:"play",KEY_V:"overview",KEY_HOME:"home",KEY_END:"enemy_base",KEY_X:"assault",KEY_SPACE:"pause",KEY_F:"workers",KEY_G:"guards",KEY_C:"defend",KEY_S:"stop",KEY_D:"hold",
-			KEY_A:"attack",KEY_E:"work",KEY_M:"move",KEY_1:"site1",KEY_2:"site2",KEY_3:"site0",
+			KEY_A:"attack",KEY_U:"patrol",KEY_E:"work",KEY_M:"move",KEY_1:"site1",KEY_2:"site2",KEY_3:"site0",
 			KEY_T:"train",KEY_B:"barracks",KEY_H:"help",KEY_R:"restart",KEY_DELETE:"demolish"}
 		if keys.has(e.keycode): activate(keys[e.keycode])
 	if e is InputEventMouseMotion:
@@ -1405,6 +1465,10 @@ func _input(e:InputEvent) -> void:
 			double_press=e.double_click
 	elif not locked:
 		if e.button_index==MOUSE_BUTTON_RIGHT:
+			for zone in zones:
+				if zone[0].has_point(point) and zone[1].begins_with("squad_"):
+					squad(KEY_0+int(zone[1].right(1)),true)
+					return
 			if action!="" or place>=0: cancel()
 			elif MAP.has_point(point): g.order(selected,tile((point-MAP.position)/MAP.size*WORLD))
 			elif FIELD.has_point(point):
