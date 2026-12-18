@@ -69,6 +69,9 @@ class Piece:
 	var waypoints:Array=[]
 	var column:=INVALID
 	var flank:=INVALID
+	var stance:=0
+	var priority:=0
+	var deployed:=0
 	var blocked:=0
 	var closest_step:=Flow.INF_COST
 	var retry:=0
@@ -85,6 +88,7 @@ class Piece:
 
 	func stop() -> void:
 		waypoints.clear()
+		deployed=0
 		blocked=0
 		closest_step=Flow.INF_COST
 		retry=0
@@ -932,6 +936,10 @@ func hit(p: Piece, amount: int) -> void:
 	if p.hp<=0: destroy(p)
 
 func advance(p: Piece, f: Flow) -> void:
+	if p.deployed:
+		p.deployed=0
+		p.wait=maxi(p.wait,tick+2)
+		return
 	if p.kind>=GUARD and p.variant==4 and tick%2: return
 	if p.kind>=GUARD and p.variant==3 and tick%3==0:
 		stride(p,f)
@@ -1280,14 +1288,53 @@ func equip(p:Piece,role:int) -> void:
 
 func heal(p:Piece) -> bool:
 	if p.wait>tick: return false
+	var weakest:Piece
 	for ally:Piece in forces.values():
 		if ally.red!=p.red or ally.kind<WORKER or ally.hp>=ally.total or ally.near(p.at)>5: continue
-		ally.hp=mini(ally.total,ally.hp+26)
-		effect(ally,"＋26",Color("9dffbc"))
-		p.last_strike=tick
-		p.wait=tick+8
-		return true
-	return false
+		if not weakest or ally.hp*weakest.total<weakest.hp*ally.total: weakest=ally
+	if not weakest: return false
+	var amount:=mini(26,weakest.total-weakest.hp)
+	weakest.hp+=amount
+	effect(weakest,"＋%d"%amount,Color("9dffbc"))
+	p.last_strike=tick
+	p.wait=tick+8
+	return true
+
+func watch_target(p:Piece)->Piece:
+	var hold:=p.task=="hold" or p.stance==2
+	var radius:int=Corps.REACH[p.variant] if hold else (13 if p.stance==1 else 9)
+	var best:Piece
+	var score:=Flow.INF_COST
+	for enemy:Piece in forces.values():
+		if not enemy.red or not seen(enemy): continue
+		if enemy.kind!=RAIDER and (p.priority!=3 or enemy.kind>BARRACKS): continue
+		var d:=enemy.near(p.at)
+		if d>radius or (not hold and d>1 and enemy.near(p.home)>radius-1): continue
+		var weight:=d
+		if p.priority==1: weight+=floori(100.*enemy.hp/enemy.total)
+		if p.priority==2 and enemy.kind==RAIDER and enemy.variant in [1,4,5,6]: weight-=20
+		if p.priority==3 and enemy.kind<=BARRACKS: weight-=20
+		if weight<score:
+			score=weight
+			best=enemy
+	return best
+
+func ranged_position(p:Piece,foe:Piece)->bool:
+	if p.kind<GUARD or Corps.MINIMUM[p.variant]==0: return true
+	var distance:=foe.near(p.at)
+	if distance<Corps.MINIMUM[p.variant]:
+		p.deployed=0
+		if p.task=="hold" or p.stance==2: return false
+		var free:=p.at
+		for c:Vector2i in graph.edges[p.at]:
+			if occupied.has(c) or crossings.has(p.at+c) or (detour(p) and not dry_graph.open(c)): continue
+			if foe.near(c)>foe.near(free): free=c
+		if free!=p.at: stride_to(p,free)
+		return false
+	if p.variant==4:
+		if not p.deployed: p.deployed=tick+4
+		if tick<p.deployed: return false
+	return true
 
 func fight(p: Piece) -> void:
 	var target: Piece
@@ -1327,8 +1374,7 @@ func fight(p: Piece) -> void:
 			var enemy:=closest(p,RAIDER,4)
 			if enemy: target=enemy
 	elif p.kind==GUARD:
-		target=closest(p,RAIDER,Corps.REACH[p.variant] if p.task=="hold" else 9)
-		if target and target.near(p.at)>1 and target.near(p.home)>8: target=null
+		target=watch_target(p)
 		if not target: return_to_post(p)
 	elif p.kind==WORKER:
 		target=closest(p,GUARD if p.red else RAIDER,1)
@@ -1351,6 +1397,7 @@ func fight(p: Piece) -> void:
 	if target.near(p.at)>Corps.REACH[p.variant]:
 		approach(p,target)
 		return
+	if not ranged_position(p,target): return
 	p.facing=target.area.get_center()-p.at
 	if p.wait>tick: return
 	p.wait=tick+(5 if p.kind==GUARD else 6)
@@ -1370,6 +1417,8 @@ func fight(p: Piece) -> void:
 		if p.variant==3 and target.kind>=GUARD and target.variant in [1,5,6]: damage+=18
 		if p.variant==4 and target.kind<=BARRACKS: damage*=3
 
+	if p.kind>=GUARD and target.kind>=GUARD:
+		damage=Corps.adjust(damage,p.variant,target.variant)
 	if not p.red and not p.banner and tech[1]: damage+=4
 	if not p.red and not p.banner and p.kind==GUARD:
 		if p.variant==0 and tech[4]: damage+=6

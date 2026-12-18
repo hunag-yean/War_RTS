@@ -1287,6 +1287,19 @@ func field_order(cell:Vector2i,mode:String) -> void:
 		cancel()
 
 func activate(key:String) -> void:
+	if key in ["mind","aim"] and selected:
+		var squad_ids:=filtered(GUARD)
+		if not squad_ids: return
+		var first:Sim.Piece=g.forces[squad_ids[0]]
+		var stance:=(first.stance+1)%3
+		var priority:=(first.priority+1)%4
+		for id in squad_ids:
+			var soldier:Sim.Piece=g.forces[id]
+			if key=="mind":
+				soldier.stance=stance
+				if soldier.task in ["idle","hold"]: soldier.stop()
+			else: soldier.priority=priority
+		return
 	if key=="gate" and selected:
 		g.toggle_gate(g.forces.get(selected[0]))
 		return

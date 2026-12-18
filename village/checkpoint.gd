@@ -48,7 +48,10 @@ static func capture(v) -> Dictionary:
 	var blocked:={}
 	for p:S.Piece in g.forces.values():
 		if p.blocked or p.retry or p.closest_step<S.Flow.INF_COST: blocked[p.id]=Vector3i(p.blocked,p.retry,p.closest_step)
-	return {"maintenance":g.maintenance,"exhausted":g.exhausted.duplicate(),"blocked":blocked,"flags":flags,"wings":g.wings.duplicate(true),"teams":g.rules.teams,"spawn":g.rules.spawn,"shots":g.shots.duplicate(true),"stumps":g.stumps.duplicate(),"tech":g.tech.duplicate(),"orders":extra,"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
+	var tactics:={}
+	for p:S.Piece in g.forces.values():
+		if p.stance or p.priority or p.deployed: tactics[p.id]=Vector3i(p.stance,p.priority,p.deployed)
+	return {"tactics":tactics,"maintenance":g.maintenance,"exhausted":g.exhausted.duplicate(),"blocked":blocked,"flags":flags,"wings":g.wings.duplicate(true),"teams":g.rules.teams,"spawn":g.rules.spawn,"shots":g.shots.duplicate(true),"stumps":g.stumps.duplicate(),"tech":g.tech.duplicate(),"orders":extra,"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
 		"rules":fields(g.rules,S.Rules.SAVED),"control":g.front.control,
 		"delivered_gold":g.delivered_gold,"guards":g.guard_history.duplicate(),
 		"plans":g.plans.duplicate(true),"memory":memory,"explored":g.sight.explored,"front":fields(g.front,FRONT),
@@ -181,6 +184,13 @@ static func restore(data:Dictionary) -> S:
 		g.delivered_gold=-1 if g.delivered else 0
 		g.guard_history.clear()
 		g.record_strength()
+	if not data.get("tactics",{}) is Dictionary: return null
+	for id in data.get("tactics",{}):
+		var t=data.tactics[id]
+		if not g.forces.has(id) or not t is Vector3i or t.x not in [0,1,2] or t.y not in [0,1,2,3]: return null
+		g.forces[id].stance=t.x
+		g.forces[id].priority=t.y
+		g.forces[id].deployed=t.z
 	if not data.get("maintenance",false) is bool or not data.get("exhausted",[]) is Array: return null
 	g.maintenance=data.get("maintenance",false)
 	for id in data.get("exhausted",[]):

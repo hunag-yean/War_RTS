@@ -149,6 +149,9 @@ func info(v,p:S.Piece) -> void:
 	if p.red:
 		v.caption(Vector2(0,415),"視野內戰士　%d 名"%v.visible_count(S.RAIDER),15,IVORY,264)
 	elif k==S.GUARD:
+		keycap(v,Rect2(680,674,100,33),"姿態 "+S.Corps.MIND[p.stance],"mind","對選取的部隊切換防禦、主動追擊或固守")
+		keycap(v,Rect2(789,674,100,33),"優先 "+S.Corps.AIM[p.priority],"aim","自動迎敵時優先攻擊最近、殘血、遠程或建築")
+		zone(v,Rect2(105,335,144,29),"info","%s　%s　有效射程 %d～%d"%[S.Corps.PROTECTION[p.variant],S.Corps.ATTACK[p.variant],maxi(1,S.Corps.MINIMUM[p.variant]),S.Corps.REACH[p.variant]])
 		v.caption(Vector2(103,362),"攻擊 %d　射程 %d"%[S.Corps.POWER[p.variant],S.Corps.REACH[p.variant]],14,IVORY,146)
 		var pages:=ceili(v.selected.size()/6.)
 		if v.roster>=pages: v.roster=0

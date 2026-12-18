@@ -27,6 +27,19 @@ const PRICE=[[80,10],[85,30],[70,25],[130,40],[160,95],[110,55],[145,70]]
 const LIFE=[160,85,135,220,185,90,95]
 const POWER=[24,18,22,30,35,9,28]
 const REACH=[1,6,2,1,8,4,5]
+const MINIMUM=[0,2,0,0,3,0,2]
+const PROTECTION=["重甲","輕甲","鎖甲","重甲","機械","布甲","布甲"]
+const ATTACK=["斬擊","穿刺","穿刺","斬擊","攻城","魔法","魔法"]
+const MIND=["防禦","進攻","固守"]
+const AIM=["最近","殘血","遠程","建築"]
+static func adjust(amount:int,role:int,foe:int)->int:
+	var armor:String=PROTECTION[foe]
+	var strike:String=ATTACK[role]
+	if strike=="穿刺" and role==1 and armor=="重甲": return roundi(amount*.72)
+	if strike=="魔法" and armor=="重甲": return roundi(amount*1.3)
+	if strike=="攻城" and armor!="機械": return roundi(amount*.75)
+	if strike=="斬擊" and armor=="布甲": return roundi(amount*1.2)
+	return amount
 const RATE=[5,6,5,5,12,7,8]
 const TIME=[8,8,7,11,15,10,12]
 const HEIGHT=[56,69,71,88,78,71,73,88,73]
@@ -53,6 +66,8 @@ static func draw(v,p,pt:Vector2,tint:Color,fallen:=false):
 	var size:=Vector2(c[2],c[3])*scale
 	var pivot:float=c[4]*scale
 	var flip:=h in [3,4,5]
+	if not fallen and k==4 and p.deployed:
+		v.surface.draw_arc(pt,20,0,TAU*clampf(1-(p.deployed-v.g.tick)/4.,0.,1.),22,v.GOLD,2)
 	if moving and not fallen: pt.y-=2*absf(sin(v.elapsed*PI/.2))
 	var r:=Rect2(pt-Vector2(size.x-pivot if flip else pivot,size.y),size)
 	if flip: r.size.x*=-1
