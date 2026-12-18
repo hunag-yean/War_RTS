@@ -1,4 +1,6 @@
 extends Node2D
+@export var show_title:=false
+var lobby:=preload("res://lobby.gd").new()
 const SkirmishMenu=preload("res://skirmish_menu.gd")
 var setup:=SkirmishMenu.new()
 const BattleReport=preload("res://battle_report.gd")
@@ -117,12 +119,14 @@ func _ready() -> void:
 	add_child(rig)
 	add_child(audio)
 	layout(true)
+	if show_title: lobby.prefs(self)
 	var query=""
 	if OS.has_feature("web"):
 		query=JavaScriptBridge.eval("window.location.search")
 	open_skirmish(query if query is String else "")
 	pending_save=saves.latest(self)
-	if not pending_save.is_empty(): confirm="resume"
+	if show_title and query=="": lobby.enter(self)
+	elif not pending_save.is_empty(): confirm="resume"
 
 func open_skirmish(query:String) -> void:
 	var params:=Sim.Rules.parameters(query)
@@ -152,13 +156,14 @@ func resume_game() -> void:
 	restart(data.seed,data.simulation)
 	Checkpoint.apply_fields(self,Checkpoint.UI,data.ui)
 	layout(data.get("classic",true))
+	var saved_center:=FIELD.get_center()
+	if show_title: lobby.prefs(self)
 	atlas=false
 	preview=false
 	started=true
 	paused=g.result==""
 	zoom=clampf(data.zoom,FULL,2.3)
-	offset=data.camera
-	if data.version<7: offset+=FIELD.get_center()-Vector2(640,304)
+	offset=data.camera+FIELD.get_center()-(Vector2(640,304) if data.version<7 else saved_center)
 	clamp_pan()
 	selected=selected.filter(func(id):return g.things.has(id) and g.seen(g.things[id]))
 	saved_tick=g.tick
@@ -173,6 +178,8 @@ func restart(number:=Sim.Map.DEMO,restored:Sim=null,options:Sim.Rules=null,level
 	saved_tick=-1
 	save_delay=-1.
 	workers_open=true
+	pan=false
+	minimap_drag=false
 	guide_open=not g.rules.beacons
 	following=false
 	WORLD=CELL*g.land.side
@@ -213,6 +220,9 @@ func layout(use_deck:bool) -> void:
 	MAP=Rect2(20,48,224,168) if classic else Rect2(34,609,128,96)
 
 func _process(dt: float) -> void:
+	if lobby.page!="":
+		queue_redraw()
+		return
 	var impacts:=[]
 	var delta:=0.0
 	if not atlas and not help and confirm=="" and g.result=="" and not pan and not minimap_drag:
@@ -1116,7 +1126,7 @@ func chart() -> void:
 	draw_rect(ATLAS.grow(1),GOLD,false,2)
 	icon("star",Vector2(30,31))
 	text(Vector2(56,40),"王國邊境",23,GOLD)
-	text(Vector2(184,39),"V26.7",18,CREAM)
+	button(Rect2(173,10,88,43),"主選單","main_menu","返回主選單　F10",false,15)
 	if not started:
 		button(Rect2(269,12,182,40),"自訂遭遇戰  O","setup","",true,17)
 		button(Rect2(459,12,171,40),"地圖種子  %05d"%g.land.number,"setup")
@@ -1163,6 +1173,9 @@ func chart() -> void:
 
 func _draw() -> void:
 	surface=self
+	if lobby.page!="":
+		lobby.draw(self)
+		return
 	draw_overlay()
 	if atlas: chart()
 	else: hud()
@@ -1253,6 +1266,12 @@ func field_order(cell:Vector2i,mode:String) -> void:
 		cancel()
 
 func activate(key:String) -> void:
+	if key=="main_menu":
+		lobby.enter(self)
+		return
+	if key=="records":
+		lobby.records(self,"battle")
+		return
 	if confirm=="options":
 		if key=="info": return
 		confirm=""
@@ -1314,10 +1333,12 @@ func activate(key:String) -> void:
 	if key in ["music","ambience","speech"]:
 		audio.set(key,not audio.get(key))
 		if key=="speech" and not audio.speech: audio.silence()
+		if show_title: lobby.prefs(self,true)
 		g.alert({"music":"配樂","ambience":"環境音","speech":"角色回應"}[key]+("開啟" if audio.get(key) else "關閉"))
 		return
 	if key=="effects":
 		enhanced=not enhanced
+		if show_title: lobby.prefs(self,true)
 		fx.clear()
 		g.alert("動態光影、骨骼與命中特效已開啟" if enhanced else "原版畫面")
 		return
@@ -1325,6 +1346,7 @@ func activate(key:String) -> void:
 		if atlas: return
 		var center:=world(FIELD.get_center())
 		layout(not classic)
+		if show_title: lobby.prefs(self,true)
 		offset=FIELD.get_center()-center*zoom
 		clamp_pan()
 		down=false
@@ -1434,6 +1456,7 @@ func activate(key:String) -> void:
 		"speed": speed=2 if speed==1 else 1
 		"sound":
 			muted=not muted
+			if show_title: lobby.prefs(self,true)
 			if muted: audio.stop_all()
 		"split": split_force()
 		"main","flank","supply","look_main","look_flank","look_supply": visit_front(key)
@@ -1588,6 +1611,12 @@ func click(additive:bool,twice:bool) -> void:
 var double_press:=false
 func _input(e:InputEvent) -> void:
 	if not g: return
+	if lobby.page!="":
+		lobby.input(self,e)
+		return
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F10:
+		lobby.enter(self)
+		return
 	var locked:=help or confirm!="" or g.result!=""
 	if e is InputEventKey and e.pressed and not e.echo:
 		if confirm=="setup":

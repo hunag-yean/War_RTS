@@ -1,0 +1,166 @@
+extends RefCounted
+## Separate manual records never replace the automatic pair.
+const Store=preload("res://checkpoint.gd")
+const BG=preload("res://art/sunset.webp")
+const OPTIONS=["music","ambience","speech","muted","enhanced","classic"]
+const LABELS=["背景音樂","林間環境音","中文角色回應","全部靜音","光影與打擊特效","左側指令欄"]
+var page:=""
+var previous:=""
+var slots:Array=[]
+var groups:Array=[]
+var chosen:=-1
+var note:=""
+var config:="user://preferences_27.cfg"
+
+func prefs(v,write:=false) -> void:
+	var f:=ConfigFile.new()
+	if not write and f.load(config)!=OK: return
+	for key in OPTIONS:
+		var holder=v.audio if key in ["music","ambience","speech"] else v
+		if write: f.set_value("game",key,holder.get(key))
+		else:
+			var value=f.get_value("game",key,holder.get(key))
+			if value is bool: holder.set(key,value)
+	if write:
+		if f.save(config)!=OK: note="無法寫入偏好設定"
+	else: v.layout(v.classic)
+
+func enter(v):
+	v.cancel()
+	v.audio.stop_all()
+	if v.started:
+		v.save_game()
+	if v.started or not v.pending_save:
+		v.pending_save=v.saves.latest(v)
+	previous=""
+	page="title"
+	note=""
+	chosen=-1
+
+func records(v,source:String):
+	page="records"
+	previous=source
+	chosen=-1
+	note=""
+	slots.clear()
+	groups.clear()
+	for i in 3:
+		var store:=Store.new()
+		store.enabled=v.saves.enabled
+		store.prefix=v.saves.prefix+"manual"+str(i)+"_"
+		groups.append(store)
+		var data:=store.latest(v)
+		slots.append(data)
+
+func draw(v):
+	v.zones.clear()
+	v.hover=""
+	v.draw_texture_rect(BG,Rect2(0,0,1280,720),false)
+	v.draw_rect(Rect2(0,0,1280,720),Color("0d132626"))
+	if page=="title":
+		for side in [-1,1]:
+			v.draw_line(Vector2(640+side*96,176),Vector2(640+side*228,176),v.GOLD,1.4,true)
+			v.draw_circle(Vector2(640+side*96,176),3,v.GOLD)
+		v.draw_string_outline(v.FACE,Vector2(0,137),"王 國 邊 境",HORIZONTAL_ALIGNMENT_CENTER,1280,69,11,Color("191624"))
+		v.text(Vector2(0,137),"王 國 邊 境",69,Color("fff0c0"),1280)
+		v.caption(Vector2(0,186),"河 谷 守 望",27,v.GOLD,1280)
+		v.panel(Rect2(433,237,414,391),Color("0a1423ed"),Color("d9ac67"),9)
+		var items:=[["開始新局","start"],["自訂遭遇戰","custom"],["地圖選擇","atlas"],["讀取存檔","records"],["遊戲設定","preferences"]]
+		if v.pending_save:
+			var sim=v.pending_save.simulation
+			items.push_front(["繼續上次　"+v.clock_text(sim.tick),"continue"])
+		var top:=254 if v.pending_save else 276
+		for i in items.size():
+			var row:Array=items[i]
+			v.button(Rect2(457,top+60*i,366,49),row[0],"title_"+row[1],"",i==0,19)
+		v.caption(Vector2(0,681),"V27.0　·　單人即時戰略",15,v.CREAM,1280)
+		return
+	v.draw_rect(Rect2(0,0,1280,720),Color("0611278a"))
+	v.panel(Rect2(282,91,716,538),Color("0c192af8"),v.GOLD,12)
+	if page=="prefs":
+		v.text(Vector2(282,148),"遊戲設定",27,v.GOLD,716)
+		for i in OPTIONS.size():
+			var k:String=OPTIONS[i]
+			var holder=v.audio if i<3 else v
+			v.text(Vector2(361,202+i*51),LABELS[i],18)
+			v.button(Rect2(722,174+i*51,192,38),"開啟" if holder.get(k) else "關閉","pref_"+k,"",holder.get(k))
+		v.text(Vector2(282,519),"角色回應使用裝置中文語音。無可用語音時僅顯示文字。",15,v.MUTED,716)
+	else:
+		v.text(Vector2(282,148),"戰局存檔",27,v.GOLD,716)
+		for i in 3:
+			var y:=182+104*i
+			var data:Dictionary=slots[i]
+			var label:="空白欄位"
+			var detail:="尚未儲存戰局"
+			if data:
+				var g=data.simulation
+				label="種子 %d　·　%s　·　%s"%[g.land.number,g.rules.MODES[int(g.rules.beacons)],v.clock_text(g.tick)]
+				detail="%s　·　%s　·　%d × %d"%[g.ai.LEVELS[g.ai.level],g.rules.SIDES[g.rules.teams],g.land.side,g.land.side]
+			v.panel(Rect2(318,y,644,92),Color("12253a"),Color("48637b"))
+			v.text(Vector2(343,y+55),str(i+1),24,v.GOLD)
+			v.text(Vector2(383,y+37),label,16)
+			v.text(Vector2(383,y+66),detail,14,v.MUTED)
+			if v.started and previous=="battle":
+				v.button(Rect2(728,y+23,101,46),"確認覆寫" if chosen==i else "儲存","store_"+str(i),"",chosen==i,15)
+			if data: v.button(Rect2(841,y+23,99,46),"讀取","load_"+str(i))
+		v.text(Vector2(282,521),"自動存檔另行保留，讀取後按空白鍵繼續。",15,v.MUTED,716)
+	if note: v.text(Vector2(282,548),note,16,v.MINT,716)
+	v.button(Rect2(403,564,474,42),"返回　Esc","title_back")
+
+func act(v,key:String):
+	if key.begins_with("pref_"):
+		var k:=key.trim_prefix("pref_")
+		var holder=v.audio if k in ["music","ambience","speech"] else v
+		holder.set(k,not holder.get(k))
+		if k=="classic": v.layout(v.classic)
+		prefs(v,true)
+		return
+	if key.begins_with("store_"):
+		var i:=int(key.right(1))
+		if slots[i] and chosen!=i:
+			chosen=i
+			note="再按一次確認覆寫第 %d 格"%(i+1)
+			return
+		chosen=-1
+		if groups[i].write(v):
+			slots[i]=groups[i].latest(v)
+			note="已儲存到第 %d 格"%(i+1)
+		else: note="無法儲存，請檢查本機儲存空間"
+		return
+	if key.begins_with("load_"):
+		v.pending_save=slots[int(key.right(1))]
+		key="title_continue"
+	match key:
+		"title_back":
+			if previous=="battle":
+				page=""
+				v.confirm="options"
+			else: page="title"
+			slots.clear()
+		"title_records": records(v,"title")
+		"title_preferences":
+			page="prefs"
+			note=""
+			previous="title"
+		"title_continue":
+			if not v.pending_save: return
+			page=""
+			v.resume_game()
+			slots.clear()
+		"title_custom","title_start","title_atlas":
+			page=""
+			v.restart(v.Sim.Map.DEMO,null,v.Sim.Rules.new(),1)
+			if key=="title_custom": v.activate("setup")
+			elif key=="title_start": v.activate("play")
+
+func input(v,e:InputEvent):
+	if e is InputEventMouseMotion: v.point=e.position
+	elif e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
+		for zone in v.zones:
+			if zone[0].has_point(e.position):
+				act(v,zone[1])
+				break
+	elif e is InputEventKey and e.pressed and not e.echo:
+		if e.keycode==KEY_ESCAPE and page!="title": act(v,"title_back")
+		elif page=="title" and e.keycode==KEY_ENTER: act(v,"title_continue" if v.pending_save else "title_start")
+		elif page=="title" and e.keycode==KEY_O: act(v,"title_custom")

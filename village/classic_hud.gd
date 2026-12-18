@@ -72,7 +72,7 @@ func keycap(v,r:Rect2,label:String,key:String,hint:="",active:=false,size:=14) -
 	zone(v,r,key,hint)
 
 func menu(v) -> void:
-	var bg:=Rect2(412,107,456,536)
+	var bg:=Rect2(412,82,456,599)
 	v.panel(bg,Color("221b18fc"),BRASS)
 	v.text(Vector2(412,181),"遊戲選單",24,BRASS,456)
 	var actions:=[
@@ -85,7 +85,9 @@ func menu(v) -> void:
 		var option:String=["music","ambience","speech"][i]
 		var title:String=["配樂 F6","環境 F7","回應 F8"][i]
 		keycap(v,Rect2(438+137*i,501,130,44),title,option,"",v.audio.get(option),15)
-	keycap(v,Rect2(438,569,404,48),"回到戰場　Esc","close","",true,17)
+	keycap(v,Rect2(438,554,196,42),"存檔與讀檔","records")
+	keycap(v,Rect2(646,554,196,42),"主選單　F10","main_menu")
+	keycap(v,Rect2(438,610,404,48),"回到戰場　Esc","close","",true,17)
 
 func portrait(v,p:S.Piece,r:Rect2) -> void:
 	v.draw_rect(r,Color("231612") if p.red else Color("1d282e"))

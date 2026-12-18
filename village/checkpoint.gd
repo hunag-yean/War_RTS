@@ -3,7 +3,7 @@ extends RefCounted
 ## The map is deterministic. Only data is stored, never scripts, resources or nodes.
 const S=preload("res://settlement.gd")
 const FORMAT:=9
-const CURRENT:="riverwatch_259_"
+const CURRENT:="riverwatch_270_"
 const GAME:=["uid","gold","wood","tick","slain","losses","result","formations","recruited",
 	"built","delivered","red_gold","red_wood","red_delivered","red_trained","conquered",
 	"rebuild_after","garrison_index","keep_found","avoid_bridge","deliveries","incidents","warning_tick"]
@@ -233,7 +233,7 @@ func latest(v) -> Dictionary:
 	var current:=load_pair(v)
 	# Import the newest compatible older game without ever writing into its slots.
 	if current.is_empty() and prefix==CURRENT:
-		for version in range(FORMAT-1,0,-1):
+		for version in range(9,0,-1):
 			prefix="riverwatch_25%d_"%version
 			current=load_pair(v)
 			prefix=CURRENT
