@@ -5,7 +5,7 @@ var wings:Array=[]
 const Industry=preload("res://industry.gd")
 var maintenance:=false
 var exhausted:Array=[]
-var tech:=[false,false,false]
+var tech:=[false,false,false,false,false,false]
 const Corps=preload("res://companies.gd")
 const Flow = preload("res://flow.gd")
 const STEP := 0.2
@@ -245,12 +245,25 @@ func add(kind: int, pos: Vector2i, red:=false, banner:=0) -> Piece:
 	if kind >= WORKER: occupied[pos]=uid
 	return p
 
+func toggle_gate(gate:Piece)->bool:
+	if not gate or gate.red or gate.banner or gate.kind!=FARM or gate.variant not in [12,13] or gate.progress<1: return false
+	var passage:=Rect2i(gate.at+Vector2i(2,0),Vector2i(1,3))
+	for tile in cells(passage):
+		if occupied.has(tile):
+			alert("門下有單位，請先移開")
+			return false
+	gate.variant=25-gate.variant
+	update_footprint(passage,gate.variant==12)
+	cue("build",gate.at)
+	return true
+
 func refresh_graph() -> void:
 	revision+=1
 	var map := terrain.duplicate(true)
 	for p: Piece in things.values():
 		if p.kind>=WORKER: continue
 		for tile in cells(p.area):
+			if p.kind==FARM and p.variant==13 and tile.x==p.at.x+2: continue
 			map[tile.y][tile.x]=1
 	graph = Flow.new(map)
 	dry_graph=graph
@@ -346,7 +359,7 @@ func pay(k: int, sign_value:=1) -> void:
 	gold-=COST[k][0]*sign_value
 	wood-=COST[k][1]*sign_value
 
-func site_problem(k: int, corner: Vector2i, red:=false,skip:=-1) -> String:
+func site_problem(k: int, corner: Vector2i, red:=false,skip:=-1,special:=0) -> String:
 	var site := Rect2i(corner,SIZE[k])
 	if not land.bounds.encloses(site): return "無法在地圖邊緣建造"
 	for y in range(site.position.y,site.end.y):
@@ -364,6 +377,7 @@ func site_problem(k: int, corner: Vector2i, red:=false,skip:=-1) -> String:
 		return "離赤牙主堡太近"
 	for p: Piece in things.values():
 		if p.kind < WORKER:
+			if special in [11,12] and p.kind==FARM and p.variant>=11 and not p.area.intersects(site): continue
 			if p.area.grow(1).intersects(site): return "與建築、樹木或金礦之間需留一格"
 		elif site.has_point(p.at) or site.has_point(p.prev):
 			return "有單位佔用，請先移開或選擇別處"
@@ -434,8 +448,8 @@ func step_plans() -> void:
 	var job:Dictionary=plans.pop_front()
 	if not build(job.kind,job.at,[id]): plans.push_front(job)
 
-func valid_site(k: int, corner: Vector2i) -> bool:
-	return site_problem(k,corner)==""
+func valid_site(k: int, corner: Vector2i,special:=0) -> bool:
+	return site_problem(k,corner,false,-1,special)==""
 
 func destination_for_building(k:int,plan:Vector2i) -> Vector2i:
 	for radius in range(1,13):
@@ -447,8 +461,8 @@ func destination_for_building(k:int,plan:Vector2i) -> Vector2i:
 	return INVALID
 
 func build(k: int, corner: Vector2i, ids: Array, special:=0) -> bool:
-	if special and (k!=FARM or special not in Industry.BUILD or (special in [3,4,5,6] and not tech[0])): return false
-	var problem:=site_problem(k,corner)
+	if special and (k!=FARM or special not in Industry.BUILD or (special in [3,4,5] and not tech[0]) or (special in [6,11,12] and not tech[3])): return false
+	var problem:=site_problem(k,corner,false,-1,special)
 	if problem!="":
 		alert(problem)
 		return false
@@ -1357,6 +1371,9 @@ func fight(p: Piece) -> void:
 		if p.variant==4 and target.kind<=BARRACKS: damage*=3
 
 	if not p.red and not p.banner and tech[1]: damage+=4
+	if not p.red and not p.banner and p.kind==GUARD:
+		if p.variant==0 and tech[4]: damage+=6
+		elif p.variant in [1,4,6] and tech[5]: damage+=5
 	if Corps.REACH[p.variant]>2:
 		launch(p,target,damage,p.variant)
 		return

@@ -249,6 +249,7 @@ func glyph(v,key:String,at:Vector2,p:S.Piece) -> void:
 		_: v.icon(key,at)
 
 const ACTIONS:={
+	"gate":["開關門","","切換城門，開啟後雙方都可通行"],
 	"move":["移動","M","再點地面，部隊只移動"],
 	"stop":["停止","S","停止目前行動"],"attack":["攻擊","A","點空地沿路迎敵，點敵人集火"],
 	"patrol":["巡邏","U","指定終點，來回巡邏"],"hold":["駐守","D","留在原地防禦"],
@@ -284,6 +285,7 @@ func commands(v,p:S.Piece) -> void:
 				if p.queue: keys[3]="refund"
 				if p.kind==S.BARRACKS: keys[5]="corps"
 			keys[6]="industry"
+			if p.kind==S.FARM and p.variant in [12,13] and p.progress>=1: keys[0]="gate"
 			if p.kind==S.FARM and p.variant==2 and p.progress>=1:
 				keys[0]="tower_7"
 				keys[1]="tower_8"
@@ -310,7 +312,8 @@ func commands(v,p:S.Piece) -> void:
 		v.draw_rect(r,Color("322419") if hot else Color("141618"))
 		v.draw_rect(Rect2(r.position+Vector2(3,3),Vector2(69,43)),Color("282729") if not active else Color("294621"))
 		rim(v,r,GREEN if active else (BRASS if hot else STEEL))
-		if key in ["industry","tower_7","tower_8"]: S.Industry.render(v,1 if key=="industry" else int(key.right(1)),Rect2(r.position+Vector2(15,4),Vector2(46,40)))
+		if key=="gate": S.Industry.render(v,p.variant,Rect2(r.position+Vector2(15,4),Vector2(46,40)))
+		elif key in ["industry","tower_7","tower_8"]: S.Industry.render(v,1 if key=="industry" else int(key.right(1)),Rect2(r.position+Vector2(15,4),Vector2(46,40)))
 		elif key=="corps": S.Corps.icon(v,1,false,Rect2(r.position+Vector2(22,4),Vector2(35,40)))
 		else: glyph(v,key,r.position+Vector2(38,24),p)
 		if short: v.caption(r.position+Vector2(5,17),short,12,BRASS)
@@ -424,7 +427,7 @@ func draw(v) -> void:
 	if v.paused: tip="已暫停　·　按空白鍵繼續"
 	if v.action!="": tip={"move":"點地面移動","attack":"點空地迎敵，點敵人集火","work":"點金礦、樹或待修建築","patrol":"點地面或小地圖設定巡邏終點"}[v.action]+"　·　右鍵取消"
 	if v.place>=0:
-		var why:String=v.g.site_problem(v.place,v.site()) if v.FIELD.has_point(v.point) else ""
+		var why:String=v.g.site_problem(v.place,v.site(),false,-1,v.special) if v.FIELD.has_point(v.point) else ""
 		tip=(why if why!="" else ("預排" if v.plan_mode else "建造")+(S.Industry.NAMES[v.special] if v.special else S.NAMES[v.place]))+"　·　點綠點放置　·　右鍵取消"
 	if v.hover!="": tip=v.hover
 	if tip!="": v.caption(Vector2(280,649),tip,16,Color("ffe293"))

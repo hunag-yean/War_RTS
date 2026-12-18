@@ -1,17 +1,33 @@
 extends RefCounted
 # Special structures share the construction footprint with cottages.
 const ART=preload("res://art/citadel.webp")
-const NAMES=["農舍","鐵匠鋪","哨塔","馬廄","攻城工坊","修道院","法師塔","箭塔","砲塔","伐木場","收集站"]
-const PRICE=[[80,65],[140,90],[90,75],[150,80],[180,130],[160,80],[190,120],[95,55],[140,95],[95,50],[120,60]]
+const NAMES=["農舍","鐵匠鋪","哨塔","馬廄","攻城工坊","修道院","法師塔","箭塔","砲塔","伐木場","收集站","城牆","城門","開啟的城門"]
+const PRICE=[[80,65],[140,90],[90,75],[150,80],[180,130],[160,80],[190,120],[95,55],[140,95],[95,50],[120,60],[45,25],[95,55],[95,55]]
 const ART_ID=[4,7,5,8,9,10,11,5,5,6,13]
 const CUTS=[Rect2(4,35,300,260),Rect2(318,2,298,298),Rect2(631,0,305,309),Rect2(945,31,304,276),Rect2(5,332,296,281),Rect2(351,308,217,305),Rect2(620,329,313,272),Rect2(947,329,301,272),Rect2(3,638,307,288),Rect2(319,635,297,280),Rect2(631,626,300,305),Rect2(946,629,301,303),Rect2(5,951,297,296),Rect2(320,946,300,293)]
 const REQUIRES=[0,0,0,3,4,5,6]
-const RESEARCH=["主城升級要塞","鍛造武器　攻擊 +4","鍛造護甲　減傷 3"]
-const FEES=[[240,160],[160,75],[145,90]]
-const BUILD=[9,10,1,2,3,4,5,6]
+const RESEARCH=["主城升級要塞","鍛造武器　攻擊 +4","鍛造護甲　減傷 3","要塞升級城堡","精英近衛　盾衛攻擊 +6","精準射術　遠攻 +5"]
+const FEES=[[240,160],[160,75],[145,90],[350,220],[220,120],[230,130]]
+const BUILD=[9,10,1,2,3,4,5,6,11,12]
 
 static func render(v,id:int,r:Rect2,tint:=Color.WHITE):
-	var src:Rect2=CUTS[1 if id==-1 else ART_ID[id]]
+	if id>=11:
+		var cell:=Vector2(r.size.x/8,r.size.y*.088)
+		for y in 6:
+			for x in 8:
+				if id==13 and x in [3,4]: continue
+				if y==5 and x%2: continue
+				var stone:=Rect2(r.position.x+cell.x*x,r.end.y-(y+1)*cell.y,cell.x,cell.y)
+				var shade:=Color("7d7773").lightened(.05*((x+y*3)%4))
+				if id==12 and x in [3,4]: shade=Color("904f28")
+				v.surface.draw_rect(stone,shade*tint)
+				v.surface.draw_rect(stone,Color("322934")*tint,false,1)
+				v.surface.draw_line(stone.position,stone.position+Vector2(cell.x,0),Color("ded5ad")*tint,1)
+		if id!=11:
+			for x in [0,5]:
+				v.surface.draw_texture_rect_region(ART,Rect2(r.position+Vector2(cell.x*x,r.size.y*.09),Vector2(cell.x*3,r.size.y*.88)),CUTS[5],tint)
+		return
+	var src:Rect2=CUTS[0 if id==-2 else (1 if id==-1 else ART_ID[id])]
 	var dim:=src.size*minf(r.size.x/src.size.x,r.size.y/src.size.y)
 	var rect:=Rect2(Vector2(r.get_center().x-dim.x*.5,r.end.y-dim.y),dim)
 	v.surface.draw_texture_rect_region(ART,rect,src,tint)
@@ -42,7 +58,10 @@ static func act(v,key:String):
 	v.cancel()
 	var id:=int(key.get_slice("_",1))
 	if key.begins_with("place_") and id in BUILD:
-		if id in [3,4,5,6] and not g.tech[0]:
+		if id in [6,11,12] and not g.tech[3]:
+			g.alert("需要升級城堡")
+			return
+		if id in [3,4,5] and not g.tech[0]:
 			g.alert("需要先升級要塞")
 			return
 		if v.filtered(g.WORKER).is_empty(): v.selected=v.ids(g.WORKER).slice(0,1)
@@ -52,7 +71,10 @@ static func act(v,key:String):
 		v.place=g.FARM
 		v.special=id
 		v.plan_mode=false
-	elif key.begins_with("research_") and id in [0,1,2] and not g.tech[id]:
+	elif key.begins_with("research_") and id>=0 and id<RESEARCH.size() and not g.tech[id]:
+		if id>=3 and not g.tech[0 if id==3 else 3]:
+			g.alert("需要先升級要塞" if id==3 else "需要先升級城堡")
+			return
 		if not g.count(g.HALL,true) or (id and not has_site(g,1)):
 			g.alert("需要城鎮中心與鐵匠鋪" if id else "需要城鎮中心")
 		elif buy(g,FEES[id]):
@@ -65,23 +87,27 @@ static func act(v,key:String):
 
 static func panel(v):
 	var g=v.g
-	v.panel(Rect2(251,53,778,614))
-	v.text(Vector2(251,99),"王國工坊　·　建築與科技",23,v.GOLD,778)
+	v.panel(Rect2(125,48,1030,625))
+	var tier:String="城堡 III" if g.tech[3] else ("要塞 II" if g.tech[0] else "城鎮 I")
+	v.text(Vector2(160,101),"建築與科技　·　"+tier,25,v.GOLD)
+	v.text(Vector2(779,100),"黃金 %d　　木材 %d"%[g.gold,g.wood],18,v.CREAM,340)
 	for i in BUILD.size():
 		var id:int=BUILD[i]
-		var x:=275+i%2*369
-		var y:=123+floori(i/2.)*75
-		var need_keep:bool=id in [3,4,5,6] and not g.tech[0]
-		v.button(Rect2(x,y,357,68),"","place_"+str(id))
-		render(v,id,Rect2(x+9,y+3,68,59))
-		v.text(Vector2(x+91,y+27),NAMES[id]+("　需先升級要塞" if need_keep else ""),17,v.MUTED if need_keep else v.GOLD)
-		v.text(Vector2(x+91,y+52),"%d 金　%d 木"%PRICE[id],15)
-	var row:=123+ceili(BUILD.size()*.5)*75
-	for i in 3:
-		var label:String=RESEARCH[i]+"　"+("已完成" if g.tech[i] else "%d 金　%d 木"%FEES[i])
-		if i and not has_site(g,1) and not g.tech[i]: label+="　需鐵匠鋪"
-		v.button(Rect2(275,row+51*i,727,45),label,"research_"+str(i),"",g.tech[i])
-	v.button(Rect2(275,606,727,42),"返回　Esc","close")
+		var x:=155+i%2*308
+		var y:=135+floori(i/2.)*87
+		var req:="需城堡" if id in [6,11,12] and not g.tech[3] else ("需要塞" if id in [3,4,5] and not g.tech[0] else "")
+		v.button(Rect2(x,y,297,78),"","place_"+str(id))
+		render(v,id,Rect2(x+8,y+5,74,66))
+		v.text(Vector2(x+91,y+32),NAMES[id]+"　"+req,17,v.MUTED if req else v.GOLD)
+		v.text(Vector2(x+91,y+59),"%d 金　%d 木"%PRICE[id],15)
+	for i in RESEARCH.size():
+		var y:=135+i*72
+		var req:="需鐵匠鋪" if i and not has_site(g,1) else ""
+		if i>=3 and not g.tech[0 if i==3 else 3]: req="需要塞" if i==3 else "需城堡"
+		v.button(Rect2(779,y,340,64),"","research_"+str(i),"",g.tech[i])
+		v.text(Vector2(779,y+26),RESEARCH[i],17,v.CREAM,340)
+		v.text(Vector2(779,y+49),"已完成" if g.tech[i] else ("%d 金　%d 木"%FEES[i])+"　"+req,14,v.MINT if g.tech[i] else v.GOLD,340)
+	v.button(Rect2(155,592,964,48),"返回戰場　Esc","close")
 
 static func tower(g,p):
 	if p.variant not in [7,8] or p.wait>g.tick or p.progress<1: return

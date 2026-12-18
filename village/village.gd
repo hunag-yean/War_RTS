@@ -449,12 +449,15 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 		var frame:=Rect2(b.position.x,b.end.y-h,b.size.x,h)
 		if enemy: surface.draw_texture_rect_region(FORT,frame,Rect2(629,946,307,290))
 		else: house(4,frame)
-		if p.progress>.3: show_house(p.kind,b,enemy,Color(1,1,1,(p.progress-.3)*1.4))
+		if p.progress>.3:
+			var stage:=Color(1,1,1,(p.progress-.3)*1.4)
+			if p.kind==FARM and p.variant: Sim.Industry.render(self,p.variant,b,stage)
+			else: show_house(p.kind,b,enemy,stage)
 		if not atlas: caption(Vector2(pt.x-65,pt.y-12),"施工 %d%%"%floori(p.progress*100),14,CREAM,130)
 	else:
 		if p.kind==FARM and p.variant and enemy: surface.draw_texture_rect_region(FORT,b,Rect2(318,938,300,297),tone)
 		elif p.kind==FARM and p.variant: Sim.Industry.render(self,p.variant,b,tone)
-		elif p.kind==HALL and not p.red and g.tech[0]: Sim.Industry.render(self,-1,b,tone)
+		elif p.kind==HALL and not p.red and g.tech[0]: Sim.Industry.render(self,-2 if g.tech[3] else -1,b,tone)
 		else: show_house(p.kind,b,enemy,tone*(Color(.95,.96,1.) if not enemy else Color.WHITE))
 		if not natural and p.hp < p.total*.62: fire(b,12 if p.hp<p.total*.3 else 6)
 		if chosen and p.rally!=Sim.INVALID:
@@ -492,7 +495,7 @@ func draw_sites() -> void:
 		for y in range(zone.position.y,zone.end.y-Sim.SIZE[place].y+1):
 			for x in range(zone.position.x,zone.end.x-Sim.SIZE[place].x+1):
 				var c:=Vector2i(x,y)
-				if g.sight.visible(c) and g.valid_site(place,c):
+				if g.sight.visible(c) and g.valid_site(place,c,special):
 					guides.append(loc(c+Vector2i(Vector2(Sim.SIZE[place])*.5)))
 	for center in guides:
 		surface.draw_circle(center,4.7,Color("123625bc"))
@@ -667,7 +670,7 @@ func draw_overlay() -> void:
 		draw_sites()
 		var corner:=site()
 		var enough:bool=g.gold>=Sim.Industry.PRICE[special][0] and g.wood>=Sim.Industry.PRICE[special][1] if special else (plan_mode or g.afford(place))
-		var tint:=MINT if g.valid_site(place,corner) and enough else RED
+		var tint:=MINT if g.valid_site(place,corner,special) and enough else RED
 		var area:=Rect2(Vector2(corner)*CELL,Vector2(Sim.SIZE[place])*CELL)
 		draw_rect(area,Color(tint,.48))
 		draw_rect(area,tint,false,2)
@@ -1003,7 +1006,7 @@ func hud() -> void:
 	if paused: tip="已暫停　·　按空白鍵繼續"
 	if action!="": tip={"move":"點地面移動","attack":"點空地沿路迎敵，點敵人集火","patrol":"點地面或小地圖，設定巡邏終點","work":"點金礦、樹木或待修建築"}.get(action,"")+"　·　右鍵取消"
 	if place>=0:
-		var reason:=g.site_problem(place,site())
+		var reason:=g.site_problem(place,site(),false,-1,special)
 		tip=("預排" if plan_mode else "建造")+Sim.NAMES[place]+"　·　點綠點放置　·　右鍵取消"
 		if reason!="": tip=reason+"　·　點綠點放置"
 		if guides.is_empty(): tip="空地不足，請先移開部隊或伐木　·　右鍵取消"
@@ -1284,6 +1287,9 @@ func field_order(cell:Vector2i,mode:String) -> void:
 		cancel()
 
 func activate(key:String) -> void:
+	if key=="gate" and selected:
+		g.toggle_gate(g.forces.get(selected[0]))
+		return
 	if key=="ledger" and confirm=="":
 		confirm="ledger"
 		return

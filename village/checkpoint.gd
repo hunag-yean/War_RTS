@@ -106,10 +106,10 @@ static func restore(data:Dictionary) -> S:
 			if not cell is Vector2i or not g.land.bounds.has_point(cell): return null
 		g.stumps=data.stumps.duplicate()
 	if data.has("tech"):
-		if not data.tech is Array or data.tech.size()!=3: return null
+		if not data.tech is Array or data.tech.size() not in [3,6]: return null
 		for t in data.tech:
 			if not t is bool: return null
-		g.tech=data.tech.duplicate()
+		for i in data.tech.size(): g.tech[i]=data.tech[i]
 	if data.version>=6: g.front.control=data.control
 	if not apply_fields(g,GAME,data.game) or not apply_fields(g.front,FRONT,data.front): return null
 	if data.version>=4:
