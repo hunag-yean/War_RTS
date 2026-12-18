@@ -1,3 +1,5 @@
+import {companySheets} from './companyFrames.js';
+import {companyPortrait} from './company.js';
 import {estateView} from './heraldry.js';
 import {portraitPlacement,blitUnit,patrolSizes} from './patrol.js';
 import {valley,book} from './data.js';
@@ -19,7 +21,7 @@ const goods={gold:0,wood:1,people:2,clock:3};
 export const actor={worker:0,guard:1,ranger:2,raider:3,rider:4,catapult:5};
 const panels={crest:6,hold:6,army:3,move:8,attack:9,stop:10,gather:11,build:12,return:13,idle:14,rally:15,redflag:15,advanced:7,back:10};
 export async function loadArt(){
- await Promise.all(['silverGuard','estates','guilds','patrol','land','units','ui','rear','props','clans','fleet','town','portraits','renown','valley','frost','delta','keeps','trades','harbor','march','widevalley','widefrost','widedelta','citadel','ironfang','quarry','sigils','musterD','nobles','aides','groves','walls','faces','highland','pass','works','ridge','ridgeHero','ridgeAid','ridgeSky','ridgeSea','forge0','forge1','forge2','forge3','forge4','forge5','forge6','forge7','forge8','forge9','forge10','forge11','ironpass','stoneford','sentinel','legion0','legion1','legion2','grounding'].map(async key=>{
+ await Promise.all([...companySheets,'silverGuard','estates','guilds','patrol','land','units','ui','rear','props','clans','fleet','town','portraits','renown','valley','frost','delta','keeps','trades','harbor','march','widevalley','widefrost','widedelta','citadel','ironfang','quarry','sigils','musterD','nobles','aides','groves','walls','faces','highland','pass','works','ridge','ridgeHero','ridgeAid','ridgeSky','ridgeSea','forge0','forge1','forge2','forge3','forge4','forge5','forge6','forge7','forge8','forge9','forge10','forge11','ironpass','stoneford','sentinel','legion0','legion1','legion2','grounding'].map(async key=>{
   const img=new Image();img.src=new URL('./art/'+key+'.webp',import.meta.url).href;
   await img.decode();art[key]=img
  }));
@@ -88,8 +90,9 @@ export function paintArtIcon(cv,type,red=false){
   const c=cv.getContext('2d'),bg=c.createRadialGradient(68,60,8,72,72,105);
   bg.addColorStop(0,red?'#b55b38':'#4277a5');bg.addColorStop(1,'#0a1021');
   c.fillStyle=bg;c.fillRect(0,0,144,144);
+  if(art.company&&companyPortrait(c,art,figure))return true;
   const [x,y,k]=portraitPlacement(figure);c.save();c.translate(x,y);
-  blitUnit(c,art.patrol,figure,0,k,art.regalia&&art.silverGuard);c.restore();return true
+  blitUnit(c,art.patrol,figure,0,k,art);c.restore();return true
  }
  let img,rect,full=false;
  const node=trees[+!!red][type],good=type in goods||type==='oil';

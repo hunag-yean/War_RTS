@@ -760,7 +760,7 @@ function init(difficulty='normal',saved=null){
  bg=terrain(game);resize();center(state?.center||(vanguard?{x:game.dx+24.55,y:game.dy+(view.height>14?13.42:12.96)}:null)||{x:game.bases[0]+(game.chapter===3?21:game.chapter===2?19.9:story?18:drill?16:14.5),y:game.dy+(game.chapter===3?16:game.chapter===2?14:16.7)});pause(!!saved);
  $('regionName').textContent=(game.atFord?'渡口交鋒':boards[game.board].title)+'　'+game.W+'×'+game.H;
  $('menuTitle').textContent=ford?'灰石谷　渡口交鋒':game.chapter===3?'第三章　黑潮封鎖':game.chapter===2?'第二章　赤砂軍旗':story?'第一章　烽火渡口':boards[game.board].title+'之戰';
- $('instructions').textContent=ford?'開局 30 秒雙方共享北橋視野。按 A 再點對岸進攻，按 H 返回主堡。突破河防並摧毀敵方主堡即可獲勝。按 F2 比較新版盾衛、建築與 V24.2。':game.chapter===3?'保護西岸船塢與主堡。運回 '+game.mission.goal+' 石油，建造戰艦，殲滅封鎖艦。':game.chapter===2?'在沙洲金圈守住 12 秒。點左上任務選取旗手，限時內將軍旗送回西岸主堡。掉旗時，派一名戰士在原處停留 1 秒即可取回。':story?'按 F 選軍隊，右鍵點金圈內的烽火臺。兩名地面戰士駐守 5 秒後點火，守住主堡與烽火臺 90 秒。也可以直接攻破敵方主堡。':'守住西側主堡，突破河道防線，摧毀東方敵軍的主堡。'+(game.large?fronts:boards)[game.board].description;
+ $('instructions').textContent=ford?'開局 30 秒雙方共享北橋視野。按 A 再點對岸進攻，按 H 返回主堡。突破河防並摧毀敵方主堡即可獲勝。按 F2 比較兩族新兵種與 V24.3。':game.chapter===3?'保護西岸船塢與主堡。運回 '+game.mission.goal+' 石油，建造戰艦，殲滅封鎖艦。':game.chapter===2?'在沙洲金圈守住 12 秒。點左上任務選取旗手，限時內將軍旗送回西岸主堡。掉旗時，派一名戰士在原處停留 1 秒即可取回。':story?'按 F 選軍隊，右鍵點金圈內的烽火臺。兩名地面戰士駐守 5 秒後點火，守住主堡與烽火臺 90 秒。也可以直接攻破敵方主堡。':'守住西側主堡，突破河道防線，摧毀東方敵軍的主堡。'+(game.large?fronts:boards)[game.board].description;
  $('objective').classList.toggle('chapter',story);$('objective').title=game.atFord?'定位北橋交戰區':game.chapter===3?'選取油輪、船塢或艦隊並定位敵艦':game.chapter===2?'定位軍旗或選取旗手':story?'定位烽火臺':'定位我方主堡';
  $('objective').onclick=()=>{
   if(frozen())return;center(game.atFord?{x:game.dx+24.55,y:game.dy+(view.height>14?13.42:12.96)}:game.mission||game.hall(0));
@@ -1113,47 +1113,45 @@ function drawScore(){
 
 function uniform(mode,persist=true){
  if(mode==='realm'&&!globalThis.MoonGate)mode='forge';
- art.regalia=mode==='regalia';
+ art.company=mode==='company';
+ art.regalia=art.company||mode==='regalia';
  art.paintedUnits=art.regalia||mode==='patrol';
  art.realm=(art.paintedUnits||mode==='realm')&&!!globalThis.MoonGate;
  if(art.realm)MoonGate.beginFrame(art,5.8);
  art.forge=mode==='forge'||art.realm||art.paintedUnits;
  document.body.classList.toggle('moon',art.realm);art.relief=art.forge||mode==='ridge';art.epic=art.relief||mode==='epic';art.turn=mode!=='legacy';
- $('titleView').textContent=art.regalia?'B 款　銀甲盾衛':art.paintedUnits?'V24.2　手繪部隊':art.realm?(MoonGate.ready?'月門　即時 3D':'月門　八方向'):art.forge?'v1.3　微縮戰場':art.relief?'v1.2　斜俯視':art.epic?'D　原版視角':art.turn?'v1.1　立體像素':'舊版　手繪';
- $('perspective').textContent=art.regalia?'B 款盾衛':art.paintedUnits?'V24.2':art.realm?(MoonGate.ready?'月門 3D':'月門'):art.forge?'v1.3':art.relief?'v1.2':art.epic?'D 原版':'平面';
- $('perspective').setAttribute('aria-pressed',String(art.regalia));
+ $('titleView').textContent=art.company?'V24.4　兩族部隊':art.regalia?'V24.3　銀甲盾衛':art.paintedUnits?'V24.2　手繪部隊':art.realm?(MoonGate.ready?'月門　即時 3D':'月門　八方向'):art.forge?'v1.3　微縮戰場':art.relief?'v1.2　斜俯視':art.epic?'D　原版視角':art.turn?'v1.1　立體像素':'舊版　手繪';
+ $('perspective').textContent=art.company?'B 款部隊':art.regalia?'V24.3':art.paintedUnits?'V24.2':art.realm?(MoonGate.ready?'月門 3D':'月門'):art.forge?'v1.3':art.relief?'v1.2':art.epic?'D 原版':'平面';
+ $('perspective').setAttribute('aria-pressed',String(art.company));
  $('turnMode').value=mode;
- if(persist)try{localStorage.setItem('frontier.view.24.3',mode)}catch{}
+ if(persist)try{localStorage.setItem('frontier.view.24.4',mode)}catch{}
  document.body.classList.toggle('highlands',art.epic);document.body.classList.toggle('iron',art.forge);
  document.querySelector('.sky').style.setProperty('--highland','url("'+(art.forge?art.ironpass:art.highland).src+'")');
  selectionKey=commandKey=queueKey=null;
  drawIcon($('human').firstChild,art.epic?'hero':'rider',false);drawIcon($('orc').firstChild,'cyclops',true);
- drawIcon($('openRanks').firstChild,art.regalia?'guard':art.paintedUnits?'rider':'cyclops',!art.paintedUnits);
+ drawIcon($('openRanks').firstChild,art.company?'ranger':art.regalia?'guard':art.paintedUnits?'rider':'cyclops',!art.paintedUnits);
  drawIcon($('giantIcon'),'cyclops',true);
  for(const cv of document.querySelectorAll('[data-role-icon]'))drawIcon(cv,cv.dataset.roleIcon,cv.hasAttribute('data-red'));
  if(game&&$('titleScreen').hidden){reframe();icon($('findIdle').firstChild,'worker');ui()}
 }
 function toggleEdition(){
  if(view.grid)gridToggle();
- const show=!(art.regalia&&art.estate);
- styleMode(show?'estate':globalThis.MoonGate?.ready?'keep':'high');
- uniform(show?'regalia':'patrol');
- if(game&&$('titleScreen').hidden)notify(show?'V24.3　·　B 款盾衛與兩族新建築':'V24.2　·　舊版盾衛與建築')
+ const show=!art.company;
+ uniform(show?'company':'regalia');
+ if(game&&$('titleScreen').hidden)notify(show?'V24.4　·　兩族 B 款部隊':'V24.3　·　銀甲盾衛與原部隊')
 }
 function initRanks(){
  const modal=$('ranks'),entry=$('openRanks'),picker=$('rankSelect'),cv=$('turntable'),c=cv.getContext('2d');
  const rows=[['worker'],['guard','raider'],['ranger','spear'],['rider','cyclops'],['rider','cyclops'],['hero'],['cleric','shaman'],['catapult'],['warship'],['flier'],['tanker']];
- let rank=1,orc=false,action=1,freeze=false,clock=0,last=0,raf;
+ let rank=2,orc=false,action=1,freeze=false,clock=0,last=0,raf;
  $('titleView').onclick=$('perspective').onclick=()=>{toggleEdition();audio.play('click')};
- let preset='regalia';
- try{const v=localStorage.getItem('frontier.view.24.3');if(['legacy','eight','epic','ridge','forge','realm','patrol','regalia'].includes(v))preset=v}catch{}
- uniform(globalThis.location?.hash==='#patrol'?'regalia':preset,false);$('turnMode').onchange=e=>uniform(e.target.value);
+ let preset='company';
+ try{const v=localStorage.getItem('frontier.view.24.4');if(['legacy','eight','epic','ridge','forge','realm','patrol','regalia','company'].includes(v))preset=v}catch{}
+ uniform(globalThis.location?.hash==='#patrol'?'company':preset,false);$('turnMode').onchange=e=>uniform(e.target.value);
  $('showStyle').onclick=()=>{
-  if(rank===1&&!orc)uniform(art.regalia?'patrol':'regalia');
-  else if(art.paintedUnits){
-   preset=art.regalia?'regalia':'patrol';
-   uniform('realm')
-  }else uniform(preset==='patrol'?'patrol':'regalia');
+  // The guard already had its new costume in V24.3. Compare it to V24.2.
+  const guard=rank===1&&!orc;
+  uniform(guard&&art.regalia?'patrol':!guard&&art.company?'regalia':'company');
   update()
  };
  let yaw=-.55,tilt=29,grip=null,manual=false,bearing=1;
@@ -1178,15 +1176,17 @@ function initRanks(){
  function update(){
   const illustrated=paintedActor(fighter(rank,0));
   const guard=rank===1&&!orc;
-  $('showStyle').textContent=guard?(art.regalia?'比較 V24.2':'切換 B 款'):art.paintedUnits?'比較 V24':'切換手繪 2D';
+  if(!art.company&&action===3)action=0;
+  $('showStyle').textContent=(guard?art.regalia:art.company)?(guard?'比較 V24.2':'比較 V24.3'):'切換 V24.4';
   cv.setAttribute('aria-label',nameOf(fighter(rank,0))+'動作'+(illustrated?'，左右拖曳切換八方向':''));
   cv.style.cursor=illustrated?'ew-resize':'';
-  $('unitTitle').textContent=guard&&illustrated?(art.regalia?'王國盾衛　·　B 款':'王國盾衛　·　V24.2'):illustrated?'兵種動作　·　手繪 2D':art.realm?'兵種動作　·　月門之誓':art.forge?'兵種動作　·　鐵誓':art.relief?'兵種動作　·　2.5D':art.epic?'兵種動作　·　高嶺史詩':'兵種動作　·　八方向';
+  $('unitTitle').textContent=art.company?'兵種動作　·　V24.4':guard&&illustrated?(art.regalia?'王國盾衛　·　B 款':'王國盾衛　·　V24.2'):illustrated?'兵種動作　·　手繪 2D':art.realm?'兵種動作　·　月門之誓':art.forge?'兵種動作　·　鐵誓':art.relief?'兵種動作　·　2.5D':art.epic?'兵種動作　·　高嶺史詩':'兵種動作　·　八方向';
   picker.replaceChildren();
   rows.forEach((_,i)=>picker.add(new Option(nameOf(fighter(i,2)),i)));picker.value=rank;
   $('otherTeam').textContent=orc?'看星鐵王國':'看赤牙氏族';
   for(const b of modal.querySelectorAll('[data-pose]')){
    b.setAttribute('aria-pressed',String(action===+b.dataset.pose));
+   if(b.dataset.pose==='3'){b.hidden=!art.company;b.textContent=rank===10||rank===8?'沉沒':rank===7?'損毀':'倒下'}
    if(b.dataset.pose==='2')b.textContent=rank===10?'裝卸':rank===0?'採集':rank===8?'砲擊':'攻擊';
    if(b.dataset.pose==='1')b.textContent=rank===9?'飛行':rank===8||rank===10?'航行':'行進'
   }

@@ -67,7 +67,7 @@ function vehicle(c,u,frame){
  c.drawImage(art[sheet],...rect,-w/2,fly?-h*.5-14:-h+3,w,h);c.restore();return true
 }
 export function paintActor(c,u,frame,forgeFrame){
- if(paintedActor(u))return blitUnit(c,art.patrol,u,forgeFrame??[0,1,3,5,7,12,15,18][frame]??0,1,art.regalia&&art.silverGuard);
+ if(paintedActor(u))return blitUnit(c,art.patrol,u,forgeFrame??[0,1,3,5,7,12,15,18][frame]??0,1,art);
  if(model(u))return drawFrame(c,u,forgeFrame??[0,1,3,5,7,12,15,18][frame]??0,drawHeight(u));
  if(art.relief&&vehicle(c,u,frame))return true;
  if(usesHighland(u)){

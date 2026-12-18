@@ -365,6 +365,7 @@ body.red #speech{background-image:var(--grain),linear-gradient(115deg,#4b1c1d,#1
 #ranks::backdrop{background:#010510cc}
 #turntable{display:block;width:100%;height:auto;max-height:53vh;object-fit:contain;border:2px ridge #b18747}
 .rowChoice,#actBar{display:flex;gap:9px;margin:13px 0 0;align-items:center}
+#actBar{flex-wrap:wrap}
 .rowChoice{margin:14px 0}
 .rowChoice select{flex:1;min-width:0;height:38px;font-size:18px}
 #ranks button{padding:6px 13px}

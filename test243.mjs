@@ -11,7 +11,7 @@ globalThis.Path2D=Path2D;globalThis.document={createElement:()=>createCanvas(1,1
 const source=readFileSync('dist/app.js','utf8');
 const html=readFileSync('dist/index.html','utf8');
 assert.match(html,/id="buildArt"><option value="estate"/);
-assert.match(html,/id="turnMode"><option value="regalia"/);
+assert.match(html,/id="turnMode"><option value="company"/);
 for(const key of ['silverGuard','estates','guilds','patrol','sentinel','citadel','ironfang','quarry','works','walls','stoneford','valley','harbor','ironpass']){
  art[key]=await loadImage('dist/art/'+key+'.webp')
 }
@@ -73,22 +73,22 @@ const context={art,structureArt,trees,lineup,paintedActor,nameOf,drawIcon(){},$,
  localStorage:{getItem:k=>prefs.get(k),setItem:(k,v)=>prefs.set(k,v)}};
 runInNewContext(source.slice(source.indexOf('let groupIndex=')),context);
 context.initBook();context.initRanks();
-assert(art.regalia&&art.estate&&!art.keep3D);
+assert(art.company&&art.regalia&&art.estate&&!art.keep3D);
 $('openAtlas').onclick();
 for(const b of tabs){
  b.onclick();
  assert($('atlasRows').children.length>=2);
  if(!ui.previousArt.hidden){ui.previousArt.onclick();ui.switchClan.onclick();ui.previousArt.onclick()}
 }
-$('openRanks').onclick();assert.equal(ui.rankSelect.value,1);
-ui.showStyle.onclick();assert(!art.regalia&&art.estate);
-ui.otherTeam.onclick();ui.showStyle.onclick();assert(!art.paintedUnits);
+$('openRanks').onclick();assert.equal(ui.rankSelect.value,2);
+ui.showStyle.onclick();assert(!art.company&&art.regalia&&art.estate);
+ui.otherTeam.onclick();ui.showStyle.onclick();assert(art.company);
+ui.otherTeam.onclick();ui.rankSelect.value='1';ui.rankSelect.onchange();
 ui.showStyle.onclick();assert(art.paintedUnits&&!art.regalia);
-ui.otherTeam.onclick();
-ui.showStyle.onclick();assert(art.regalia&&art.estate);
-context.toggleEdition();assert(!art.regalia&&art.keep3D&&!art.estate);
-context.initBook();context.initRanks();assert(!art.regalia&&art.keep3D);
-context.toggleEdition();assert(art.regalia&&art.estate);
+ui.showStyle.onclick();assert(art.company&&art.estate);
+context.toggleEdition();assert(!art.company&&art.estate);
+context.initBook();context.initRanks();assert(!art.company&&art.regalia&&art.estate);
+context.toggleEdition();assert(art.company&&art.estate);
 ui.turnMode.onchange({target:{value:'realm'}});assert(art.realm&&!art.paintedUnits&&art.estate);
 ui.buildArt.onchange({target:{value:'fort'}});assert(!art.estate);
 ui.applyArt.onclick();assert(art.estate&&!art.paintedUnits);

@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>王國邊境｜月門之誓 V24.3</title>
+<title>王國邊境｜月門之誓 V24.4</title>
 <meta name="description" content="王國邊境，單人奇幻即時戰略。率領星鐵王國或赤牙氏族，在三座河谷戰場展開陸海空會戰，點燃烽火、奪回軍旗、護送油輪。">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -40,7 +40,7 @@
   <div class="brief" id="brief" aria-live="polite"></div>
   <div class="deploy"><button id="start" disabled>進入戰場</button><button id="loadSave" disabled>讀取戰局</button></div>
  </div>
- <div class="ver">WEB　V24.3</div><button id="titleView" title="點擊切換新版盾衛與建築或 V24.2">B 款　銀甲盾衛</button>
+ <div class="ver">WEB　V24.4</div><button id="titleView" title="切換兩族部隊 V24.4 與 V24.3">V24.4　兩族部隊</button>
  <button id="openAtlas" disabled><canvas></canvas>建築圖鑑</button>
  <button id="openRanks" disabled><canvas></canvas>兵種動作</button>
  <button id="introSound" title="語音、音效、環境與配樂" aria-label="聲音設定"><canvas data-icon="sound"></canvas><span>聲音設定</span></button>
@@ -84,7 +84,7 @@
   <div id="speech" role="status" hidden><canvas></canvas><div><b></b><span></span></div></div>
   <button id="warning" hidden title="查看遭襲地點（J）"><canvas data-icon="attack"></canvas><span></span><kbd>J</kbd></button>
   <div id="stats" hidden></div><div id="notice" aria-live="polite"></div>
-  <button id="cinema" title="隱藏或顯示介面（F4）" aria-pressed="false">觀戰　F4</button><div class="zoom"><button id="perspective" title="比較新版盾衛、建築與 V24.2（F2）" aria-pressed="true">B 款盾衛</button><button id="grid" title="切換色塊與尋路檢視（V）" aria-pressed="false"><i></i>網格檢視</button><button id="zoomout" title="縮小">−</button><button id="scale" title="還原縮放">100%</button><button id="zoomin" title="放大">+</button></div>
+  <button id="cinema" title="隱藏或顯示介面（F4）" aria-pressed="false">觀戰　F4</button><div class="zoom"><button id="perspective" title="比較兩族部隊 V24.4 與 V24.3（F2）" aria-pressed="true">B 款部隊</button><button id="grid" title="切換色塊與尋路檢視（V）" aria-pressed="false"><i></i>網格檢視</button><button id="zoomout" title="縮小">−</button><button id="scale" title="還原縮放">100%</button><button id="zoomin" title="放大">+</button></div>
   <div id="mode" hidden></div>
   <div id="paused" hidden><button id="continue">繼續遊戲</button></div>
   <div id="end" hidden><div class="endcard"><canvas data-icon="crest"></canvas><h2 id="result"></h2><p id="summary"></p><div id="scoreBoard"></div><button id="nextStory" hidden>進入第二章</button><button id="backTitle">選擇陣營</button> <button id="again">再戰一局</button></div></div>
@@ -127,7 +127,7 @@
  <div class="dialoghead"><h2 id="unitTitle">兵種動作</h2><button id="closeRanks" aria-label="關閉兵種動作">×</button></div>
  <div class="rowChoice"><select id="rankSelect" aria-label="選擇兵種"></select><button id="showStyle">切換造型</button><button id="otherTeam">切換陣營</button></div>
  <canvas id="turntable" width="1000" height="540" aria-label="兵種造型與動作示範"></canvas>
- <div id="actBar"><button data-pose="0">待命</button><button data-pose="1">行進</button><button data-pose="2">攻擊</button><button id="freezePose">暫停動作</button></div>
+ <div id="actBar"><button data-pose="0">待命</button><button data-pose="1">行進</button><button data-pose="2">攻擊</button><button data-pose="3">倒下</button><button id="freezePose">暫停動作</button></div>
 </dialog>
 <dialog id="atlasBook" aria-labelledby="atlasTitle">
  <div class="dialoghead"><h2 id="atlasTitle">建築圖鑑</h2><button id="closeAtlas" aria-label="關閉圖鑑">×</button></div>
@@ -194,11 +194,11 @@
   <dt>築城與攻城</dt><dd>選工人，按建造（B）、城防（D），選城牆（Q）拖出最多八段，或選城門（W）預留通道。選取完工的城門按 G 開關，開啟時敵我皆可通行。城牆、城門和塔可按 R 花 30 金、35 木加固一次。選投石車按 P 集中轟擊敵方建築。</dd>
   <dt>隊形</dt><dd>框選兩名以上的部隊，點左側「隊形」或按 C 切換。下達移動或攻擊移動後，部隊會在目的地排成方陣、橫陣或楔形。方陣與楔形優先安排近戰兵站前排，遇到障礙會調整站位。</dd>
   <dt>觸控操作</dt><dd>雙指拖曳移動地圖，捏合或張開縮放。單指拖曳框選部隊，點地面移動、點敵軍攻擊。選工人後點工地協助建造，選油輪後點油田採油，滿載時點船塢或煉油廠卸油。</dd>
-  <dt>盾衛與建築</dt><dd>預設使用 B 款銀甲盾衛和兩族手繪建築。戰場按 F2 可與 V24.2 來回比較，也可在下方分別選擇部隊和建築外觀。主畫面的「兵種動作」可查看八方向示範。</dd>
-  <dt>視野與鏡頭</dt><dd>黑色區域尚未探索，灰霧區只保留地形記憶。將游標移到戰場邊緣、按方向鍵、點小地圖或用滑鼠中鍵拖曳可移動畫面，滾輪縮放。H 回主堡，F 選軍隊，空白鍵暫停。J 跳至遇襲地點，V 切換色塊及尋路檢視，F2 比較新版盾衛、建築與 V24.2，F3 顯示幀率，F4 隱藏或還原介面。點喇叭調整音量，N 快速靜音。</dd>
+  <dt>兩族手繪部隊</dt><dd>預設使用 B 款的 22 種部隊造型。F2 可切換至 V24.3，建築外觀獨立保存。主畫面的「兵種動作」可切換兩族、拖曳轉向，查看攻擊、工作和倒下的動作。</dd>
+  <dt>視野與鏡頭</dt><dd>黑色區域尚未探索，灰霧區只保留地形記憶。將游標移到戰場邊緣、按方向鍵、點小地圖或用滑鼠中鍵拖曳可移動畫面，滾輪縮放。H 回主堡，F 選軍隊，空白鍵暫停。J 跳至遇襲地點，V 切換色塊及尋路檢視，F2 比較兩族部隊 V24.4 與 V24.3，F3 顯示幀率，F4 隱藏或還原介面。點喇叭調整音量，N 快速靜音。</dd>
  </dl>
  <label>建築外觀<select id="buildArt"><option value="estate">V24.3　兩族手繪建築</option><option value="keep">月門　3D 城塞</option><option value="high">D　高嶺城塞</option><option value="fort">立體城塞 v1.1</option><option value="new">聚落風格 v1.0</option><option value="old">舊版造型 v0.7</option></select></label>
- <label>部隊造型<select id="turnMode"><option value="regalia">V24.3　B 款盾衛與 2D 部隊</option><option value="patrol">V24.2　手繪 2D 部隊</option><option value="realm">V24　月門 3D</option><option value="forge">v1.3　暗黑微縮戰場</option><option value="ridge">2.5D　斜俯視</option><option value="epic">D　高嶺史詩</option><option value="eight">八方向立體像素</option><option value="legacy">舊版手繪造型</option></select></label>
+ <label>部隊造型<select id="turnMode"><option value="company">V24.4　兩族 B 款手繪部隊</option><option value="regalia">V24.3　B 款盾衛與 2D 部隊</option><option value="patrol">V24.2　手繪 2D 部隊</option><option value="realm">V24　月門 3D</option><option value="forge">v1.3　暗黑微縮戰場</option><option value="ridge">2.5D　斜俯視</option><option value="epic">D　高嶺史詩</option><option value="eight">八方向立體像素</option><option value="legacy">舊版手繪造型</option></select></label>
  <label>顯示模式（L）<select id="quality"><option value="rich">完整畫質</option><option value="fast">效能優先</option></select></label>
  <label>新對局難度<select id="difficulty"><option value="easy">休閒</option><option value="normal" selected>標準</option><option value="hard">困難</option></select></label>
  <div class="menurow"><button id="leave">選擇陣營</button><button id="restart">重新開局</button><button id="resume">返回戰場</button></div>

@@ -298,7 +298,8 @@ function pawn(c,u,sel,hover,t,fast){
  }
  if(u.elite)twinkle(c,u.type==='cyclops'?3:9,-size*.74,.74+.24*Math.sin(t*5));
  c.restore();
- const top=y-size-z-5+(ship&&animated?(painted?-5:7):fly&&painted?-5:0);
+ const clearance=art.company&&poseId>=9&&poseId<15?({worker:10,cyclops:12,guard:7,rider:11,hero:8,catapult:9}[u.type]||5):0;
+ const top=y-size-z-5-clearance+(ship&&animated?(painted?-5:7):fly&&painted?-5:0);
  if(m.strike&&u.type!=='worker'&&!fast&&['guard','raider','cyclops','rider','hero'].includes(u.type)){
   c.save();c.translate(x,y-size*.39);c.scale(1,.69);c.rotate(m.angle);c.globalAlpha=m.strike*(art.forge?.5:1);
   const heavy=u.type==='cyclops',arc=1.8*(1-m.strike);
@@ -467,7 +468,7 @@ function fxPaint(c,g,e,fast=false){
   c.save();stand(c,y+8);c.translate(x,y+8);
   c.globalAlpha=Math.min(1,(1-f)*3.6);shade(c,0,0,17,5,.76);
   const frame=24+Math.min(3,Math.floor(f*6));
-  const heading=['flier','warship','tanker','catapult'].includes(e.figure.type)?e.figure.heading:Math.cos(e.axis)>0?3:1;
+  const heading=art.company||['flier','warship','tanker','catapult'].includes(e.figure.type)?e.figure.heading:Math.cos(e.axis)>0?3:1;
   paintActor(c,{...e.figure,heading},0,frame);c.restore();return
  }
  if(e.kind==='fall'&&art.realm&&e.figure&&globalThis.MoonGate?.has(e.figure)){
@@ -512,7 +513,8 @@ function fxPaint(c,g,e,fast=false){
  if(fly){
   // Match the release height to the thrower and the arrival to its target.
   // Only the painted arc changes. Visibility and collisions use ground cells.
-  const origin=art.paintedUnits?({flier:35,shaman:30,cleric:30,catapult:32,warship:9}[e.actor]||14):14;
+  const launch=art.company?{ranger:19,spear:26,warship:10,catapult:37,flier:34,shaman:23,cleric:24}:null;
+  const origin=launch?.[e.actor]??(art.paintedUnits?({flier:35,shaman:30,cleric:30,catapult:32,warship:9}[e.actor]||14):14);
   const targetHeight=art.paintedUnits&&e.target?.type==='flier'?36:14;
   const altitude=a=>origin+(targetHeight-origin)*a+(e.kind==='stone'?65*Math.sin(a*Math.PI):0);
   if(!fast&&(e.kind==='stone'||e.magic)){
@@ -524,7 +526,7 @@ function fxPaint(c,g,e,fast=false){
    }
   }
   if(art.paintedUnits&&e.actor==='warship'){
-   const h=y-9-Math.sin(f*Math.PI)*13;
+   const h=y-origin-Math.sin(f*Math.PI)*13;
    oval(c,x,h,4,3.7,'#17192b');oval(c,x-.67,h-1,2.5,2.26,'#5d7394');oval(c,x-1,h-2,1,.86,'#e8eee2');return
   }
   if(e.magic){const h=y-altitude(f);pointLight(c,x,h,16,e.red?'#ff7324dd':'#74d4ffdd');oval(c,x,h,3.2,3.2,'#fff8b2');return}
@@ -533,6 +535,17 @@ function fxPaint(c,g,e,fast=false){
    oval(c,x,y+3,6,3,'#1a160e9c');
    c.save();c.translate(x,h);c.rotate(f*11);
    oval(c,0,0,6,5.5,'#1a1619');oval(c,-.6,-1,4.8,4,'#756753');oval(c,-1.6,-3,3,1.5,'#c4b8a2');c.restore()
+  }else if(art.company&&(e.actor==='spear'||e.actor==='ranger')){
+   const spear=e.actor==='spear',arc=spear?12:5,len=spear?22:14;
+   const dx=(e.tx-e.x)*T,dy=(e.ty-e.y)*T+origin-targetHeight;
+   // The shaft follows the tangent of the same arc used for its tip.
+   c.save();c.translate(x,y-altitude(f)-Math.sin(f*Math.PI)*arc);
+   c.rotate(Math.atan2(dy-Math.cos(f*Math.PI)*arc*Math.PI,dx));
+   path(c,[-len,0,-3,0],spear?'#713727':'#684220',spear?2.5:1.65);
+   path(c,[-len,-.4,-3,-.4],'#efc27c',.65);
+   path(c,[-6,-1.9,0,0,-6,1.9,-4.9,0],'#deecf0');
+   path(c,[-len,-2,-len+4,0,-len,2],spear?'#c54b2c':'#60a4da');
+   c.restore()
   }else{
    c.save();c.translate(x,y-7-(targetHeight-14)*f-Math.sin(f*Math.PI)*6);c.rotate(Math.atan2(e.ty-e.y,e.tx-e.x));
    path(c,[-15,0,0,0],'#4c2a12',1.7);path(c,[-5,-2,1,0,-5,2],'#f9f3ca');c.restore()

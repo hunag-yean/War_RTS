@@ -59,7 +59,7 @@ const context={art,styleMode(mode){art.estate=mode==='estate'},view:{},game:null
 art.ironpass={src:''};
 runInNewContext(source.slice(source.indexOf('function uniform(mode,'),source.indexOf('function initRanks()')),context);
 context.uniform('realm');assert(!paintedActor({type:'guard'}));
-context.uniform('regalia');context.styleMode('estate');assert(paintedActor({type:'guard'}));
-context.toggleEdition();assert(paintedActor({type:'guard'}));assert(!art.estate&&!art.regalia);assert.equal(ui.turnMode.value,'patrol');
-context.toggleEdition();assert(paintedActor({type:'ranger'}));assert(art.regalia&&art.estate);assert.equal(prefs.get('frontier.view.24.3'),'regalia');
+context.uniform('company');context.styleMode('estate');assert(paintedActor({type:'guard'}));
+context.toggleEdition();assert(paintedActor({type:'guard'}));assert(art.estate&&art.regalia&&!art.company);assert.equal(ui.turnMode.value,'regalia');
+context.toggleEdition();assert(paintedActor({type:'ranger'}));assert(art.regalia&&art.estate);assert.equal(prefs.get('frontier.view.24.4'),'company');
 console.log(count+' painted renders, six units, eight headings, actions, portraits, cargo and edition switching passed');
