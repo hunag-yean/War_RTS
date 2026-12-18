@@ -177,7 +177,8 @@ static func restore(data:Dictionary) -> S:
 			var extra=data.orders[id]
 			if not p or not extra is Array or extra.size()!=3 or not extra[0] is Vector2i or not extra[1] is Vector2i or not extra[2] is Array or extra[2].size()>12: return null
 			for leg in extra[2]:
-				if not leg is Array or leg.size()!=2 or not leg[0] is Vector2i or not leg[1] is Vector2i: return null
+				if not leg is Array or leg.size() not in [2,3] or not leg[0] is Vector2i or not leg[1] is Vector2i: return null
+				if leg.size()==3 and (leg[2] not in ["advance","move"] or (leg[2]=="advance" and p.kind!=S.GUARD)): return null
 			p.column=extra[0]
 			p.flank=extra[1]
 			p.waypoints=extra[2].duplicate(true)

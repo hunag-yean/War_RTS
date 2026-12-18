@@ -699,7 +699,7 @@ func order(ids: Array, cell: Vector2i, target_id:=0) -> void:
 # A ground attack, a patrol and a relief force all use the current formation.
 # Never redirect a worker, even if the selection contains both unit types.
 const TACTICS:=["advance","patrol","aid"]
-func deploy(ids:Array,cell:Vector2i,mode:String) -> int:
+func deploy(ids:Array,cell:Vector2i,mode:String,append:=false) -> int:
 	if mode not in TACTICS or not land.bounds.has_point(cell): return 0
 	var troops:Array[Piece]=[]
 	for id in ids:
@@ -711,36 +711,50 @@ func deploy(ids:Array,cell:Vector2i,mode:String) -> int:
 	if mode!="aid" and sight.visible(cell) and not graph.open(cell):
 		alert("此處無法通行，請改點附近空地")
 		return 0
-	var sent:=arrange(troops,cell,mode)
+	var sent:=arrange(troops,cell,mode,append and mode=="advance")
 	if sent:
 		var label:String={"advance":"沿路迎敵","patrol":"來回巡邏","aid":"馳援受襲地點"}[mode]
 		alert("%d 名盾衛%s"%[sent,label],"order")
 	else: alert("請選擇較遠且能抵達的空地")
 	return sent
 
+# Preview and orders use the same rank sorting and local obstacle search.
+# Unseen terrain gets nominal positions only. Never probe hidden occupancy for the UI.
+func layout(troops:Array[Piece],cell:Vector2i,preview:=false) -> Array:
+	var taken:={}
+	var positions:=field_orders.slots(troops,cell,formations)
+	for i in positions.size():
+		var where:Vector2i=positions[i]
+		if preview and not sight.visible(where): continue
+		var d:=destination(where,taken,avoid_bridge)
+		if preview and (d==INVALID or not sight.visible(d)): continue
+		positions[i]=d
+		if d!=INVALID: taken[d]=true
+	return positions
+
 func arrange(troops:Array[Piece],cell:Vector2i,mode:String,append:=false) -> int:
-	var slots:={}
+	var sent:=0
 	var center:=destination(cell,{},avoid_bridge) if troops.size()>=4 and mode=="move" else INVALID
-	var positions:Array=field_orders.slots(troops,cell,formations)
+	var positions:=layout(troops,cell)
 	var pace:int=field_orders.pace(troops)
 	for i in troops.size():
-		var where:Vector2i=positions[i]
-		var d:=destination(where,slots,avoid_bridge)
+		var d:Vector2i=positions[i]
 		if d==INVALID: continue
 		var p:=troops[i]
+		if append and p.waypoints.size()>=12: continue
 		if mode!="move":
 			if mode=="patrol" and p.at.distance_squared_to(d)<=2: continue
 			var path:=route(Rect2i(d,Vector2i.ONE),true,detour(p))
 			if path.distance_at(p.at)==Flow.INF_COST: continue
-		slots[d]=true
+		sent+=1
 		if append and p.task in ["move","advance","attack","aid"]:
-			p.waypoints.append([d,center])
+			p.waypoints.append([d,center,mode])
 			continue
 		move(p,d)
 		p.column=center
 		p.pace=pace
 		p.task=mode
-	return slots.size()
+	return sent
 
 func find_red(kind:int) -> Piece:
 	for p:Piece in forces.values():
@@ -1346,7 +1360,7 @@ func next_leg(p:Piece) -> void:
 		p.stop()
 		return
 	var leg:Array=p.waypoints.pop_front()
-	p.task="move"
+	p.task=leg[2] if leg.size()==3 else "move"
 	p.target=0
 	p.goal=leg[0]
 	p.closest_step=Flow.INF_COST

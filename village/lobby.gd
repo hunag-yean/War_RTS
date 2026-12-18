@@ -20,6 +20,14 @@ func prefs(v,write:=false) -> void:
 		else:
 			var value=f.get_value("camera",field,100)
 			if value is int: v.set(field,clampi(value,50,200))
+	if write:
+		f.set_value("camera","labels",v.label_scale)
+		f.set_value("camera","guides",v.show_guide)
+	else:
+		var scale=f.get_value("camera","labels",100)
+		var guides=f.get_value("camera","guides",true)
+		if scale is int: v.label_scale=clampi(scale,85,115)
+		if guides is bool: v.show_guide=guides
 	for key in OPTIONS:
 		var holder=v.audio if key in ["music","ambience","speech"] else v
 		if write: f.set_value("game",key,holder.get(key))
@@ -87,21 +95,22 @@ func draw(v):
 		for i in items.size():
 			var row:Array=items[i]
 			v.button(Rect2(457,top+(51 if v.pending_save else 54)*i,366,44),row[0],"title_"+row[1],"",i==0,19)
-		v.caption(Vector2(0,681),"V29.0　·　單人即時戰略",15,v.CREAM,1280)
+		v.caption(Vector2(0,681),"V29.1　·　單人即時戰略",15,v.CREAM,1280)
 		return
 	v.draw_rect(Rect2(0,0,1280,720),Color("0611278a"))
 	v.panel(Rect2(282,91,716,538),Color("0c192af8"),v.GOLD,12)
 	if page=="camera":
 		v.text(Vector2(282,155),"鏡頭與選取",26,v.GOLD,716)
-		for i in 2:
-			var key:String=["drag_speed","wheel_speed"][i]
-			var y:=191+i*66
-			v.text(Vector2(361,y+27),["中鍵拖曳與平移","滾輪縮放"][i],18)
+		for i in 3:
+			var key:String=["drag_speed","wheel_speed","label_scale"][i]
+			var y:=175+i*49
+			v.text(Vector2(361,y+27),["中鍵拖曳與平移","滾輪縮放","介面字級"][i],18)
 			v.button(Rect2(647,y,49,40),"－","slow_"+key)
 			v.text(Vector2(704,y+27),str(v.get(key))+"%",18,v.MINT,107)
 			v.button(Rect2(819,y,49,40),"＋","fast_"+key)
-		for i in 5:
-			v.text(Vector2(334,351+i*36),["Ctrl 點選同類單位　·　Shift 點選增減單位","框選優先選士兵，按住 Alt 一併選農民","Ctrl 或 Shift 加 4～9 建立編隊，單按數字選回","Shift 點編隊追加成員，Alt 點編隊移除成員","混編可點頭像篩選兵種，點「成員」查看個別生命"][i],16,v.CREAM,612)
+		v.button(Rect2(359,323,509,37),"隊形落點預覽　"+("開啟" if v.show_guide else "關閉"),"toggle_slots","",v.show_guide)
+		for i in 6:
+			v.text(Vector2(334,387+i*26),["Shift 追加移動或沿路迎敵，Backspace 撤回最後一段","Ctrl 點選同類單位　·　Shift 點選增減單位","框選優先選士兵，按住 Alt 一併選農民","Ctrl 或 Shift 加 4～9 建立編隊，單按數字選回","Shift 點編隊追加成員，Alt 點編隊移除成員","混編可點頭像篩選兵種，點「成員」查看個別生命"][i],16,v.CREAM,612)
 	elif page=="volume":
 		v.text(Vector2(282,150),"音量設定",27,v.GOLD,716)
 		for i in 4:
@@ -156,6 +165,14 @@ func act(v,key:String):
 		return
 	if key=="open_camera":
 		page="camera"
+		return
+	if key=="toggle_slots":
+		v.show_guide=not v.show_guide
+		prefs(v,true)
+		return
+	if key in ["fast_label_scale","slow_label_scale"]:
+		v.label_scale=clampi(v.label_scale+(5 if key=="fast_label_scale" else -5),85,115)
+		prefs(v,true)
 		return
 	if key.begins_with("fast_") or key.begins_with("slow_"):
 		var field:=key.substr(5)

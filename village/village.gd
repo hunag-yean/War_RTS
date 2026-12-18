@@ -81,6 +81,8 @@ var guide_open:=true
 var following:=false
 var g: Sim
 var selected: Array=[]
+var label_scale:=100
+var show_guide:=true
 var drag_speed:=100
 var wheel_speed:=100
 var by_role:=true
@@ -334,7 +336,7 @@ func pick(p:Vector2) -> Sim.Piece:
 		if not g.seen(a): continue
 		var b:=avatar_bounds(a)
 		if a.kind>=WORKER:
-			if not b.grow(3).has_point(p): continue
+			if not b.grow(clampf(5/zoom,2,14)).has_point(p): continue
 			var d:=b.get_center().distance_to(p)
 			if d<dist:
 				dist=d
@@ -726,8 +728,22 @@ func draw_world() -> void:
 			else: Painted.troop(self,e,base,fade,true)
 	var hot:=pick(world(point)) if not atlas and place<0 and FIELD.has_point(point) else null
 	var visible_world:=Rect2(Vector2.ZERO,WORLD) if atlas else Rect2(world(FIELD.position),FIELD.size/zoom)
-	for p in actors:
-		if visible_world.intersects(avatar_bounds(p)): draw_entity(p,p==hot)
+	var marked:={}
+	for p:Sim.Piece in actors:
+		var rect:=avatar_bounds(p)
+		if not visible_world.intersects(rect): continue
+		draw_entity(p,p==hot)
+		if atlas: continue
+		if p.kind>=WORKER and (p==hot or p.id in selected):
+			marked[p]=rect.get_center()
+		elif p.kind<WORKER:
+			for unit in marked:
+				if rect.has_point(marked[unit]):
+					var c:Vector2=marked[unit]
+					var ink:=RED if unit.red else MINT
+					surface.draw_circle(c,10/zoom,INK)
+					surface.draw_arc(c,9/zoom,0,TAU,18,ink,2/zoom,true)
+					surface.draw_circle(c,4/zoom,ink)
 	missiles()
 	for e in g.effects:
 		if not g.sight.sees(e.area): continue
@@ -749,10 +765,35 @@ func draw_world() -> void:
 				caption(at,e.label,17,e.tint,100)
 	surface=self
 
+func draw_slots():
+	if not show_guide or atlas or place>=0 or help or confirm!="" or pan or down or not FIELD.has_point(point): return
+	if action not in ["move","attack","patrol"] and not (action=="" and Input.is_key_pressed(KEY_SHIFT)): return
+	var goal:=tile(world(point))
+	if action!="move" and pick(world(point))!=null: return
+	var troops:Array[Sim.Piece]=[]
+	for id in selected:
+		var p:Sim.Piece=g.forces.get(id)
+		if p and not p.banner and not p.red and (p.kind==GUARD or p.kind==WORKER and action in ["move",""]): troops.append(p)
+	if not troops: return
+	if g.sight.visible(goal) and not g.graph.open(goal):
+		var x:=loc(goal)
+		draw_line(x-Vector2(8,8),x+Vector2(8,8),RED,3,true)
+		draw_line(x-Vector2(-8,8),x+Vector2(-8,8),RED,3,true)
+		return
+	var cells:=g.layout(troops,goal,true)
+	for i in cells.size():
+		if not g.land.bounds.has_point(cells[i]): continue
+		var c:=loc(cells[i])
+		var tint:=GOLD if Sim.Corps.REACH[troops[i].variant]>1 else MINT
+		ellipse(c,Vector2(10,6),INK)
+		ellipse(c,Vector2(9,5),tint,1.8)
+		if action=="attack": draw_circle(c,2.8,RED)
+
 func draw_overlay() -> void:
 	draw_set_transform(display_origin,0,Vector2.ONE*zoom)
 	if not preview: draw_texture_rect(mist.paint(g.sight),Rect2(Vector2.ZERO,WORLD),false)
 	CommandHud.pulses(self,false)
+	draw_slots()
 	for id in selected:
 		var p:Sim.Piece=g.forces.get(id)
 		if not p or p.red or p.goal==Sim.INVALID or (p.waypoints.is_empty() and p.task not in ["move","advance","patrol"]): continue
@@ -764,7 +805,7 @@ func draw_overlay() -> void:
 			if not atlas:
 				draw_circle(to,10/zoom,INK)
 				text(to+Vector2(-14,5)/zoom,str(leg),maxi(10,int(14/zoom)),MINT,28/zoom)
-			draw_dashed_line(from,to,Color("bcf1cdbb"),2.0/zoom,7.0/zoom)
+			draw_dashed_line(from,to,RED if (d.size()==3 and d[2]=="advance") else Color("bcf1cdbb"),2.0/zoom,7.0/zoom)
 			draw_arc(to,10/zoom,0,TAU,20,MINT,1.5/zoom)
 			from=to
 		break
@@ -811,7 +852,12 @@ func panel(rect:Rect2,bg:=INK,edge:=Color("b9945d"),rad:=6) -> void:
 	draw_style_box(style,rect)
 
 func text(pos:Vector2,s:String,size:int,c:=CREAM,w:=0.0) -> void:
-	draw_string(FACE,pos,clan_text(s),HORIZONTAL_ALIGNMENT_CENTER if w>0 else HORIZONTAL_ALIGNMENT_LEFT,
+	s=clan_text(s)
+	if label_scale!=100 and size<=24:
+		var adjusted:=maxi(10,roundi(size*label_scale*.01))
+		while adjusted>size and w>0 and FACE.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,adjusted).x>w: adjusted-=1
+		size=adjusted
+	draw_string(FACE,pos,s,HORIZONTAL_ALIGNMENT_CENTER if w>0 else HORIZONTAL_ALIGNMENT_LEFT,
 		w if w>0 else -1.0,size,c)
 
 func button(rect:Rect2,title:String,key:String,hint:="",active:=false,sz:=16) -> void:
@@ -889,6 +935,17 @@ func hud_map() -> void:
 			draw_circle(pos,3 if a.kind<WORKER else 1.9,color)
 	draw_texture_rect(mist.paint(g.sight),MAP,false)
 	FrontView.minimap(self)
+	for id in selected:
+		var u:Sim.Piece=g.forces.get(id)
+		if not u or u.red or u.banner or u.goal==Sim.INVALID or u.task not in ["advance","move","patrol","aid"]: continue
+		var prev:=map_to_overview(foot(u))
+		for leg in [[u.goal,u.column,u.task]]+u.waypoints:
+			var pos:=map_to_overview(loc(leg[0]))
+			var tone:=RED if leg.size()>2 and leg[2]=="advance" else MINT
+			draw_line(prev,pos,tone,1.5,true)
+			draw_circle(pos,2.6,tone)
+			prev=pos
+		break
 	if g.rules.mission:
 		var objective:=map_to_overview(loc(g.chapter.point(g)))
 		draw_arc(objective,6+sin(g.tick*.65),0,TAU,24,GOLD,2,true)
@@ -1334,10 +1391,13 @@ func _draw() -> void:
 	if not atlas and not help and confirm=="" and g.result=="" and FIELD.has_point(point) and not down and not pan and not minimap_drag and not hover:
 		var symbol:=intent()
 		if symbol:
-			var at:Vector2=(point+Vector2(15,14)).min(VIEW-Vector2(57,31))
+			var at:Vector2=(point+Vector2(15,14)).min(VIEW-Vector2(77,33))
 			var color:=RED if symbol=="攻擊" else GOLD if symbol in ["採金","伐木"] else MINT
-			panel(Rect2(at,Vector2(51,25)),Color("111c21eb"),color,3)
-			text(at+Vector2(0,18),symbol,14,color,51)
+			panel(Rect2(at,Vector2(72,28)),Color("111c21eb"),color,3)
+			draw_set_transform(at+Vector2(15,14),0,Vector2.ONE*.67)
+			icon({"採金":"gold","伐木":"wood","攻擊":"attack","建造":"build","施工":"build","維修":"build","護衛":"hold"}.get(symbol,"move"),Vector2.ZERO)
+			draw_set_transform(Vector2.ZERO)
+			text(at+Vector2(27,19),symbol,14,color,41)
 
 func intent()->String:
 	if place>=0: return "建造"
@@ -1434,9 +1494,9 @@ func squad(key:int,assign:bool,mouse:=false) -> void:
 		focus_at(center/team.size())
 	save_delay=.4
 
-func field_order(cell:Vector2i,mode:String) -> void:
+func field_order(cell:Vector2i,mode:String,append:=false) -> void:
 	var crew:=filtered(GUARD)
-	if g.deploy(crew,cell,mode)>0:
+	if g.deploy(crew,cell,mode,append)>0:
 		tag_pos=loc(cell)
 		tag_time=.88
 		cancel()
@@ -1710,8 +1770,8 @@ func activate(key:String) -> void:
 	if key in ["map","enemy_base","home"]:
 		following=false
 		if key=="map":
-			if action in ["attack","patrol"]:
-				field_order(tile((point-MAP.position)/MAP.size*WORLD),"patrol" if action=="patrol" else "advance")
+			if action in ["move","attack","patrol"]:
+				map_order(Input.is_key_pressed(KEY_SHIFT))
 				return
 			minimap_drag=true
 			look_map()
@@ -1845,6 +1905,23 @@ func focus_at(where:Vector2) -> void:
 	offset=FIELD.get_center()-where*zoom
 	clamp_pan()
 
+func undo_leg():
+	var count:=0
+	for id in selected:
+		var p:Sim.Piece=g.forces.get(id)
+		if p and not p.red and not p.banner and p.waypoints:
+			p.waypoints.pop_back()
+			count+=1
+	if count: g.alert("已撤回最後一段路線","order")
+
+func map_order(append:bool):
+	var dest:=tile((point-MAP.position).clamp(Vector2.ZERO,MAP.size-Vector2.ONE*.01)/MAP.size*WORLD)
+	if action in ["attack","patrol"]:
+		field_order(dest,"patrol" if action=="patrol" else "advance",append)
+	else:
+		g.march(selected,dest,append)
+		cancel()
+
 func look_map() -> void:
 	focus_at((point-MAP.position)/MAP.size*WORLD)
 
@@ -1874,7 +1951,7 @@ func command(append:=false) -> void:
 		cancel()
 		return
 	if action=="patrol" or (action=="attack" and (not target or not target.red)):
-		field_order(tile(p),"patrol" if action=="patrol" else "advance")
+		field_order(tile(p),"patrol" if action=="patrol" else "advance",append)
 		return
 	if action=="" and not filtered(GUARD).is_empty() and (not target or not target.red):
 		for i in 3:
@@ -1907,7 +1984,8 @@ func box_select(area:Rect2,append:bool,include_workers:bool):
 	var workers:=[]
 	for p:Sim.Piece in g.forces.values():
 		if p.red or p.banner or p.kind not in [GUARD,WORKER]: continue
-		if area.has_point(avatar_bounds(p).get_center()) or area.has_point(foot(p)):
+		var box:=avatar_bounds(p)
+		if area.intersection(box).get_area()>=box.get_area()*.3 or area.has_point(box.get_center()) or area.has_point(foot(p)):
 			if p.kind==GUARD: army.append(p.id)
 			else: workers.append(p.id)
 	selected=filtered(GUARD)+filtered(WORKER) if append else []
@@ -1996,6 +2074,9 @@ func _input(e:InputEvent) -> void:
 		if locked:
 			if confirm=="resume" and e.keycode==KEY_ENTER: resume_game()
 			return
+		if e.keycode==KEY_BACKSPACE:
+			undo_leg()
+			return
 		if e.keycode>=KEY_4 and e.keycode<=KEY_9:
 			if atlas: leave_chart()
 			if e.alt_pressed or (e.ctrl_pressed and e.shift_pressed): edit_group(e.keycode,e.alt_pressed)
@@ -2043,14 +2124,15 @@ func _input(e:InputEvent) -> void:
 			down_line=false
 		else:
 			var area:=Rect2(world(start),world(point)-world(start)).abs()
-			box_select(area,e.shift_pressed,e.alt_pressed)
+			box_select(area.intersection(Rect2(world(FIELD.position),FIELD.size/zoom)),e.shift_pressed,e.alt_pressed)
 		return
 	if not e.pressed: return
 	if e.button_index==MOUSE_BUTTON_LEFT:
 		for zone in zones:
 			if zone[0].has_point(point):
 				var code:String=zone[1]
-				if not locked and code.begins_with("squad_") and (e.shift_pressed or e.alt_pressed):
+				if not locked and code=="map" and action in ["move","attack","patrol"]: map_order(e.shift_pressed)
+				elif not locked and code.begins_with("squad_") and (e.shift_pressed or e.alt_pressed):
 					edit_group(KEY_0+int(code.right(1)),e.alt_pressed)
 				elif not locked and code.begins_with("unit") and (e.shift_pressed or e.ctrl_pressed):
 					var member:Sim.Piece=g.forces.get(int(code.substr(4)))
@@ -2070,15 +2152,16 @@ func _input(e:InputEvent) -> void:
 					squad(KEY_0+int(zone[1].right(1)),true)
 					return
 			if action!="" or place>=0: cancel()
-			elif MAP.has_point(point): g.march(selected,tile((point-MAP.position)/MAP.size*WORLD),e.shift_pressed)
+			elif MAP.has_point(point): map_order(e.shift_pressed)
 			elif FIELD.has_point(point):
 				for zone in zones:
 					if zone[0].has_point(point): return
 				command(e.shift_pressed)
 		elif e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-			if not FIELD.has_point(point): return
+			if not FIELD.has_point(point) and not MAP.has_point(point): return
 			following=false
 			var old:=world(point)
 			zoom=clampf(zoom+(.18 if e.button_index==MOUSE_BUTTON_WHEEL_UP else -.18)*wheel_speed*.01,FULL,2.3)
-			offset=point-old*zoom
+			if MAP.has_point(point): look_map()
+			else: offset=point-old*zoom
 			clamp_pan()
