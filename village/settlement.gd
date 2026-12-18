@@ -118,8 +118,12 @@ var front:=Front.new()
 var rebuild_after := 0
 var garrison_index := 0
 
-func _init(number:=Map.DEMO) -> void:
+const Opponent=preload("res://red_command.gd")
+var ai:Opponent
+
+func _init(number:=Map.DEMO,level:=1) -> void:
 	land=Map.new(number)
+	ai=Opponent.new(land,level)
 	sight=Vision.new(land)
 	terrain=land.terrain
 	add(HALL,land.blue.hall)
@@ -630,11 +634,8 @@ func red_strategy() -> void:
 			p.task="gather"
 			if node.kind==MINE: miners+=1
 			else: loggers+=1
-	# Red can spare a raider only with a working economy and a foothold outside camp.
-	# A lost raider must be replaced by training a real unit before another can leave.
+	ai.plan(self,camp)
 	var army:=count(RAIDER,false,true)
-	if army>=RED_ARMY_LIMIT and camp and camp.progress>=1 and red_gold>=350 and red_wood>=100:
-		send_raider()
 	if pop(true)>=cap(true): return
 	if laborers<3 and keep.queue==0 and red_gold>=COST[WORKER][0]:
 		red_gold-=COST[WORKER][0]
@@ -645,15 +646,6 @@ func red_strategy() -> void:
 		red_gold-=RED_COST[0]
 		red_wood-=RED_COST[1]
 		camp.queue=1
-
-func send_raider() -> void:
-	if not front.posts.any(func(post):return post.side==Front.RED): return
-	var scout:Piece
-	for p:Piece in things.values():
-		if p.kind!=RAIDER: continue
-		if p.task=="raid" or (p.task=="idle" and p.last_strike>=tick-10): return
-		if p.task=="idle" and p.hp==p.total: scout=p
-	if scout: scout.task="raid"
 
 func red_train(b:Piece) -> void:
 	if not b.queue or pop(true)>cap(true): return
@@ -950,6 +942,8 @@ func fight(p: Piece) -> void:
 		else: p.stop()
 	if p.task in TACTICS: target=tactical_step(p)
 	elif p.task=="secure": target=secure_target(p)
+	elif p.kind==RAIDER and p.task in Opponent.FIELD and p.goal!=INVALID:
+		target=ai.act(self,p)
 	elif p.kind==RAIDER:
 		target=enemy_target(p)
 		if not target and p.task!="raid": return_to_post(p)
@@ -987,8 +981,8 @@ func fight(p: Piece) -> void:
 	var damage:=24 if p.kind==GUARD else (14 if p.kind==RAIDER else 6)
 	if target.kind<=BARRACKS: damage+=10
 	# Barracks support defenders near their home base. Field patrols and raiders lose that bonus.
-	if p.kind==RAIDER and p.task not in ["raid","secure"] and count(BARRACKS,true,true)>0: damage=22
-	if target.kind==RAIDER and target.task not in ["raid","secure"] and count(BARRACKS,true,true)>0:
+	if p.kind==RAIDER and p.task not in ["raid","flank","recon","withdraw","secure"] and count(BARRACKS,true,true)>0: damage=22
+	if target.kind==RAIDER and target.task not in ["raid","flank","recon","withdraw","secure"] and count(BARRACKS,true,true)>0:
 		damage=maxi(1,damage-6)
 	# Emit the point of contact, including the nearest edge of a large building.
 	var contact:=p.at.clamp(target.area.position,target.area.end-Vector2i.ONE)

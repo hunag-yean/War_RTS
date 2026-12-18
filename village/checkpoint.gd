@@ -2,9 +2,8 @@ extends RefCounted
 ## Two alternating local records. Verify the payload before decoding any values.
 ## The map is deterministic. Only data is stored, never scripts, resources or nodes.
 const S=preload("res://settlement.gd")
-const FORMAT:=2
-const CURRENT:="riverwatch_252_"
-const LEGACY:="riverwatch_251_"
+const FORMAT:=3
+const CURRENT:="riverwatch_253_"
 const GAME:=["uid","gold","wood","tick","slain","losses","result","formations","recruited",
 	"built","delivered","red_gold","red_wood","red_delivered","red_trained","conquered",
 	"rebuild_after","garrison_index","keep_found","avoid_bridge","deliveries","incidents","warning_tick"]
@@ -39,7 +38,7 @@ static func capture(v) -> Dictionary:
 	var memory:=[]
 	for p in g.things.values(): units.append(fields(p,PIECE))
 	for p in g.known.values(): memory.append(fields(p,PIECE))
-	return {"version":FORMAT,"seed":g.land.number,"game":fields(g,GAME),"units":units,
+	return {"version":FORMAT,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
 		"memory":memory,"explored":g.sight.explored,"front":fields(g.front,FRONT),
 		"posts":[fields(g.front.posts[0],POST),fields(g.front.posts[1],POST)],
 		"ui":fields(v,UI),"shake":v.fx.shake_enabled,"camera":v.previous_offset if v.atlas else v.offset,
@@ -59,13 +58,17 @@ static func unpack_piece(row:Variant,version:int) -> S.Piece:
 
 static func restore(data:Dictionary) -> S:
 	if not data.has_all(["version","seed","game","units","memory","explored","front","posts","ui","camera","zoom","shake"]): return null
-	if data.version not in [1,FORMAT] or not data.seed is int or data.seed<10000 or data.seed>99999: return null
+	if not data.version is int or data.version<1 or data.version>FORMAT or not data.seed is int or data.seed<10000 or data.seed>99999: return null
 	if not data.explored is PackedByteArray or data.explored.size()!=S.W*S.H: return null
 	if not data.units is Array or data.units.is_empty() or data.units.size()>4096: return null
 	if not data.memory is Array or not data.posts is Array or data.posts.size()!=2: return null
 	if not data.camera is Vector2 or not data.zoom is float or not data.shake is bool: return null
 	var g:=S.new(data.seed)
 	if not apply_fields(g,GAME,data.game) or not apply_fields(g.front,FRONT,data.front): return null
+	if data.version>=3:
+		if not apply_fields(g.ai,S.Opponent.SAVED,data.get("ai")): return null
+		if g.ai.level not in [0,1,2] or g.ai.lane not in [0,1]: return null
+	else: g.ai.next_scout=g.tick+S.Opponent.FIRST[1]
 	if g.tick<0 or g.front.lane not in [0,1] or g.front.supplies.size()!=2: return null
 	for i in 2:
 		if not apply_fields(g.front.posts[i],POST,data.posts[i]): return null
@@ -132,12 +135,15 @@ func write(v) -> bool:
 func latest(v) -> Dictionary:
 	if not enabled: return {}
 	var current:=load_pair(v)
-	# A previous match can be continued. All subsequent writes go to V25.2.
+	# Import the newest compatible older game without ever writing into its slots.
 	if current.is_empty() and prefix==CURRENT:
-		prefix=LEGACY
-		current=load_pair(v)
-		prefix=CURRENT
-		if not current.is_empty(): current["legacy"]=true
+		for version in range(FORMAT-1,0,-1):
+			prefix="riverwatch_25%d_"%version
+			current=load_pair(v)
+			prefix=CURRENT
+			if not current.is_empty():
+				current["legacy"]="V25.%d"%version
+				break
 	return current
 
 func load_pair(v) -> Dictionary:

@@ -17,6 +17,8 @@ func opening() -> bool:
 	var tree=g.things[ids(S.TREE)[0]]
 	g.order([workers[0]],tree.at,tree.id)
 	g.order(workers.slice(1),mine.at,mine.id)
+	# Cover the rear of the hall while the other three guards watch the gate.
+	g.order(ids(S.GUARD).slice(0,3),g.land.blue.center+Vector2i(0,-5))
 	run(460)
 	print("Resources ",g.gold," ",g.wood)
 	if not g.build(S.FARM,g.land.blue.farm,workers):

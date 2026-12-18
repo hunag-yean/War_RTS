@@ -148,7 +148,7 @@ func resume_game() -> void:
 	refresh_display(0,[])
 
 func restart(number:=Sim.Map.DEMO,restored:Sim=null) -> void:
-	g=restored if restored else Sim.new(number)
+	g=restored if restored else Sim.new(number,g.ai.level if g else 1)
 	saved_tick=-1
 	save_delay=-1.
 	workers_open=true
@@ -454,6 +454,8 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 		if chosen and p.rally!=Sim.INVALID:
 			surface.draw_dashed_line(pt,loc(p.rally),MINT,2,7)
 			surface.draw_circle(loc(p.rally),5,MINT)
+	if enemy and p.kind==RAIDER and not atlas and p.task in Sim.Opponent.FIELD:
+		caption(Vector2(pt.x-28,b.position.y-13),Sim.Opponent.LABEL[p.task],14,Color("ffbc84"),56)
 	if not atlas and ((p.hp<p.total and not natural) or hot or p.queue or p.progress<1):
 		var small:=enhanced and p.kind>=WORKER
 		var w:=30 if small else (46 if p.kind>=WORKER else 86)
@@ -742,6 +744,7 @@ func hud_selection() -> void:
 		if k==RAIDER:
 			desc="進攻中" if p.task=="raid" else ("駐防中 · 兵營加成" if g.count(BARRACKS,true,true)>0 else "駐防中")
 			if p.task=="secure": desc="野外搶點"
+			if p.task in Sim.Opponent.FIELD: desc="赤牙"+Sim.Opponent.LABEL[p.task]+"中"
 		text(Vector2(306,696),desc,13,RED)
 		text(Vector2(477,654),"赤牙氏族",17,RED)
 		text(Vector2(477,685),"視野內戰士  × %d"%visible_count(RAIDER),15,MUTED)
@@ -862,7 +865,8 @@ func hud() -> void:
 	button(Rect2(1009,565,90,35),"震動 K","shake","獨立切換命中時的鏡頭震動",enhanced and fx.shake_enabled,15)
 	button(Rect2(1107,565,154,35),"隨機換圖  N","new_map","目前地圖 %05d　·　換圖會結束本局"%g.land.number)
 	icon("star",Vector2(29,24))
-	text(Vector2(54,33),"王國邊境",23,GOLD)
+	text(Vector2(53,33),"王國邊境",21,GOLD)
+	text(Vector2(142,31),Sim.Opponent.LEVELS[g.ai.level],14,MUTED)
 	CommandHud.resources(self)
 	if g.conquered:
 		text(Vector2(506,32),"赤牙主堡已陷落",18,MINT,271)
@@ -889,6 +893,14 @@ func hud() -> void:
 	CommandHud.workers(self)
 	CommandHud.groups(self)
 	CommandHud.alarms(self)
+	var contact:Sim.Piece
+	for enemy:Sim.Piece in actors:
+		if enemy.kind!=RAIDER or not enemy.task in ["recon","raid","flank"] or not g.seen(enemy): continue
+		if not contact or enemy.task=="flank": contact=enemy
+	if contact:
+		var y:=66+47*g.incidents.size()
+		var label:String="發現赤牙"+Sim.Opponent.LABEL[contact.task]+"隊   ·   查看"
+		button(Rect2(81,y,219,37),label,"contact_"+str(contact.id),"定位視野內的赤牙戰士",true,15)
 	var tip:="跟著右上指引發展村莊，或自行選兵下令" if guide_open else "點路名選駐軍　·　Q 主路　W 側路　Y 搶補給"
 	if not selected.is_empty() and g.things[selected[0]].red:
 		tip="摧毀兵營可中斷補兵，並解除赤牙駐軍的加成"
@@ -926,11 +938,11 @@ func modal() -> void:
 	if confirm=="resume":
 		var saved:Sim=pending_save.simulation
 		text(Vector2(369,279),"繼續上次的戰局？",27,GOLD,542)
-		var summary:="地圖 %05d    ·    %s    ·    盾衛 %d 名"%[saved.land.number,clock_text(saved.tick),saved.count(GUARD)]
+		var summary:="地圖 %05d    ·    %s    ·    盾衛 %d 名    ·    %s"%[saved.land.number,clock_text(saved.tick),saved.count(GUARD),Sim.Opponent.LEVELS[saved.ai.level]]
 		text(Vector2(369,318),summary,17,CREAM,542)
 		var notice:="開始新局並進村後，會取代上次的本機存檔。"
 		if saves.recovered: notice="已找回備份存檔"
-		if pending_save.get("legacy",false): notice="可接續 V25.1 的進度，新版會另存一份。"
+		if pending_save.has("legacy"): notice="可接續 %s 的進度，新版會另存一份。"%pending_save.legacy
 		text(Vector2(369,350),notice,15,MUTED,542)
 		button(Rect2(419,377,190,52),"開始新局","fresh")
 		button(Rect2(662,377,199,52),"繼續上次  ▶","resume","",true)
@@ -1022,7 +1034,7 @@ func chart() -> void:
 	draw_rect(ATLAS.grow(1),GOLD,false,2)
 	icon("star",Vector2(30,31))
 	text(Vector2(56,40),"王國邊境",23,GOLD)
-	text(Vector2(207,40),"V25.2",20,CREAM)
+	text(Vector2(207,40),"V25.3",20,CREAM)
 	text(Vector2(358,39),"64 × 64",18,GOLD)
 	text(Vector2(484,39),"地圖編號  %05d"%g.land.number,16,MUTED)
 	if not started:
@@ -1047,15 +1059,22 @@ func chart() -> void:
 	text(Vector2(24,658),crossing+"   ·   兩條陸路",15,MINT)
 	var mode:="J   只走陸路" if g.avoid_bridge else "J   允許過橋"
 	text(Vector2(24,687),mode if g.land.bridge.has_area() else "沿河岸繞行",15,GOLD if g.avoid_bridge else MUTED)
-	text(Vector2(1096,454),"勝利條件",19,GOLD)
-	draw_line(Vector2(1096,468),Vector2(1253,468),Color("60533e"),1)
-	text(Vector2(1096,505),"摧毀赤牙主堡",16)
-	text(Vector2(1096,537),"守好我方村莊",16)
-	button(Rect2(1095,548,161,33),"特效開啟  P" if enhanced else "原版畫面  P","effects","",enhanced,14)
-	text(Vector2(1096,606),"先點「開始遊戲」" if not started else "G   選全部盾衛",15,MUTED)
-	text(Vector2(1096,626),"跟著右上角的指引" if not started else "X   偵察進軍",15,MUTED)
-	text(Vector2(1096,654),"分兵搶點可自由選擇",15,MUTED)
-	text(Vector2(1096,682),"V  切換全圖",15,MUTED)
+	text(Vector2(1093,439),"敵軍難度",18,GOLD)
+	draw_line(Vector2(1094,452),Vector2(1256,452),Color("60533e"),1)
+	if not started:
+		for i in 3:
+			var label:String=Sim.Opponent.LEVELS[i]+"    "+["單兵襲擾","雙路突襲","加強包抄"][i]
+			button(Rect2(1088,464+i*46,175,39),label,"difficulty_"+str(i),"",i==g.ai.level,15)
+		text(Vector2(1094,627),["較晚偵察，適合練習","留兵守住村莊兩側","偵察早，三人分攻"][g.ai.level],15,MINT)
+		text(Vector2(1094,661),"摧毀赤牙主堡獲勝",16)
+		text(Vector2(1094,688),"開局後難度固定",14,MUTED)
+	else:
+		text(Vector2(1094,489),Sim.Opponent.LEVELS[g.ai.level]+"   ·   本局已鎖定",16,MINT)
+		text(Vector2(1094,530),"摧毀赤牙主堡獲勝",16)
+		text(Vector2(1094,575),"C   回防主城",15,MUTED)
+		text(Vector2(1094,608),"G   選全部盾衛",15,MUTED)
+		text(Vector2(1094,640),"X   偵察進軍",15,MUTED)
+		text(Vector2(1094,682),"V   切換全圖",15,MUTED)
 	if help or confirm!="" or g.result!="": modal()
 
 func _draw() -> void:
@@ -1183,6 +1202,9 @@ func activate(key:String) -> void:
 		if atlas and not started: roll_map()
 		else: confirm="new_map"
 		return
+	if key.begins_with("difficulty_"):
+		if atlas and not started: g.ai.configure(int(key.right(1)))
+		return
 	if key=="survey" and atlas and not started:
 		preview=not preview
 		return
@@ -1204,6 +1226,13 @@ func activate(key:String) -> void:
 		return
 	if atlas: leave_chart()
 	if key in ["play","info"]: return
+	if key.begins_with("contact_"):
+		var foe:Sim.Piece=g.things.get(int(key.trim_prefix("contact_")))
+		if foe and g.seen(foe):
+			tag_pos=foot(foe)
+			tag_time=.9
+			focus_at(tag_pos)
+		return
 	if key.begins_with("squad_"):
 		squad(KEY_0+int(key.right(1)),false,true)
 		return

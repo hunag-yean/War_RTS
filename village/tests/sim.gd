@@ -50,8 +50,8 @@ func _initialize():
 		g.step()
 		var marching:=0
 		for p:S.Piece in g.things.values():
-			if p.task=="raid": marching+=1
-		check(marching<=1,"only a single roaming attacker")
+			if p.task in ["raid","flank"]: marching+=1
+		check(marching<=2,"normal difficulty sends at most two attackers")
 		raids=maxi(raids,marching)
 	check(g.result=="" and raids>0 and not g.conquered,"defending alone cannot win")
 	var rebuild=S.new()

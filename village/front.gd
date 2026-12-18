@@ -126,7 +126,7 @@ func dispatch(g) -> void:
 	if expected(): targets.append(g.land.stops[lane])
 	var free:=[]
 	for p in g.things.values():
-		if p.kind!=g.RAIDER or p.task=="raid": continue
+		if p.kind!=g.RAIDER or p.task in g.Opponent.FIELD: continue
 		if p.task=="secure" and p.goal in targets: targets.erase(p.goal)
 		else: free.append(p)
 	for cell in targets:
