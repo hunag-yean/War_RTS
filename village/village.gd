@@ -349,6 +349,9 @@ func shadow(pt:Vector2,scale:Vector2) -> void:
 
 func draw_man(p:Sim.Piece,b:Rect2,tint:Color) -> void:
 	var pt:=foot(p)
+	if p.kind>=GUARD and p.variant:
+		Sim.Corps.draw(self,p,pt,tint)
+		return
 	if enhanced and p.kind==GUARD:
 		rig.render(surface,p,pt,tint,g.tick*Sim.STEP+elapsed)
 		return
@@ -441,7 +444,7 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 		surface.draw_rect(bar.grow(1.5),INK)
 		var f:=float(p.hp)/p.total
 		if p.queue:
-			var delay:int=Sim.RED_TIME if p.red and p.kind==BARRACKS else Sim.TIMES[WORKER if p.kind==HALL else GUARD]
+			var delay:int=Sim.RED_TIME if p.red and p.kind==BARRACKS else (Sim.TIMES[WORKER] if p.kind==HALL else Sim.Corps.TIME[p.variant])
 			f=float(p.trained)/(5*delay)
 		elif p.progress<1: f=p.progress
 		bar.size.x*=clampf(f,0,1)
@@ -946,6 +949,9 @@ func hud() -> void:
 func modal() -> void:
 	zones.clear()
 	draw_rect(Rect2(Vector2.ZERO,VIEW),Color("071323a1"))
+	if confirm=="corps":
+		Sim.Corps.menu(self,g.things[selected[0]])
+		return
 	if confirm=="options":
 		deck.menu(self)
 		return
@@ -1055,7 +1061,7 @@ func chart() -> void:
 	draw_rect(ATLAS.grow(1),GOLD,false,2)
 	icon("star",Vector2(30,31))
 	text(Vector2(56,40),"王國邊境",23,GOLD)
-	text(Vector2(184,39),"V25.9",18,CREAM)
+	text(Vector2(184,39),"V26.0",18,CREAM)
 	if not started:
 		button(Rect2(269,12,182,40),"自訂遭遇戰  O","setup","",true,17)
 		button(Rect2(459,12,171,40),"地圖種子  %05d"%g.land.number,"setup")
@@ -1210,6 +1216,15 @@ func activate(key:String) -> void:
 		return
 	if started and key!="info": save_delay=.4
 	var primary:Sim.Piece=g.things.get(selected[0]) if not selected.is_empty() else null
+	if confirm=="corps" and key.begins_with("role_"):
+		primary.variant=int(key.right(1))
+		g.alert(Sim.Corps.BLUE[primary.variant]+"　按 T 訓練")
+		cancel()
+		return
+	if key=="corps" and confirm=="" and primary and primary.kind==BARRACKS and primary.progress>=1 and not primary.red:
+		if primary.queue: g.alert("請先完成或取消訓練")
+		else: confirm="corps"
+		return
 	if key=="yes":
 		if confirm=="demolish" and primary and g.result=="":
 			g.destroy(primary,true)
@@ -1484,7 +1499,7 @@ func click(additive:bool,twice:bool) -> void:
 		return
 	var a:=pick(p)
 	if a and not a.red and twice and a.kind in [GUARD,WORKER]:
-		selected=ids(a.kind).filter(func(id):return FIELD.has_point(foot(g.things[id])*zoom+offset))
+		selected=ids(a.kind).filter(func(id):return g.things[id].variant==a.variant and FIELD.has_point(foot(g.things[id])*zoom+offset))
 	elif a and not a.red and additive and a.kind in [GUARD,WORKER]:
 		selected=filtered(GUARD)+filtered(WORKER)
 		if selected.has(a.id): selected.erase(a.id)
@@ -1520,7 +1535,7 @@ func _input(e:InputEvent) -> void:
 			return
 		var keys:={KEY_O:"setup",KEY_I:"idle",KEY_L:"alert_0",KEY_Q:"main",KEY_W:"flank",KEY_Y:"supply",KEY_Z:"split",KEY_P:"effects",KEY_F2:"layout",KEY_J:"detour",KEY_N:"new_map",KEY_ENTER:"play",KEY_V:"overview",KEY_HOME:"home",KEY_END:"enemy_base",KEY_X:"assault",KEY_SPACE:"pause",KEY_F:"workers",KEY_G:"guards",KEY_C:"defend",KEY_S:"stop",KEY_D:"hold",
 			KEY_A:"attack",KEY_U:"patrol",KEY_E:"work",KEY_M:"move",KEY_1:"site1",KEY_2:"site2",KEY_3:"site0",
-			KEY_T:"train",KEY_B:"barracks",KEY_H:"help",KEY_R:"restart",KEY_DELETE:"demolish"}
+			KEY_K:"corps",KEY_T:"train",KEY_B:"barracks",KEY_H:"help",KEY_R:"restart",KEY_DELETE:"demolish"}
 		if keys.has(e.keycode): activate(keys[e.keycode])
 	if e is InputEventMouseMotion:
 		point=e.position

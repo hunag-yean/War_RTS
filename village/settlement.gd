@@ -1,5 +1,6 @@
 extends RefCounted
 ## Grid simulation for a generated woodland. Rendering interpolates between committed steps.
+const Corps=preload("res://companies.gd")
 const Flow = preload("res://flow.gd")
 const STEP := 0.2
 const Map = preload("res://wilderness.gd")
@@ -449,6 +450,14 @@ func build(k: int, corner: Vector2i, ids: Array) -> bool:
 	alert("開始建造"+NAMES[k],"build")
 	return true
 
+func train_cost(b:Piece)->Array:
+	return COST[WORKER] if b.kind==HALL else Corps.PRICE[b.variant]
+
+func train_payment(b:Piece,m:int)->void:
+	var price:=train_cost(b)
+	gold-=m*price[0]
+	wood-=m*price[1]
+
 func recruit(b: Piece, cancel:=false, requested:=1, quiet:=false) -> void:
 	if not b or not things.has(b.id) or b.red or not b.kind in [HALL,BARRACKS] or b.progress<1: return
 	var k:=WORKER if b.kind==HALL else GUARD
@@ -456,17 +465,17 @@ func recruit(b: Piece, cancel:=false, requested:=1, quiet:=false) -> void:
 		b.repeating=false
 		if b.queue>0:
 			b.queue-=1
-			pay(k,-1)
+			train_payment(b,-1)
 			if b.queue==0: b.trained=0
 			alert("已退回一名訓練的費用，連續訓練已關")
 		return
 	var added:=0
-	while added<requested and b.queue<5 and pop()<cap() and afford(k):
-		pay(k)
+	while added<requested and b.queue<5 and pop()<cap() and gold>=train_cost(b)[0] and wood>=train_cost(b)[1]:
+		train_payment(b,1)
 		b.queue+=1
 		added+=1
 	if quiet: return
-	if added: alert("已排入 %d 名%s"%[added,NAMES[k]],"build")
+	if added: alert("已排入 %d 名%s"%[added,NAMES[k] if k==WORKER else Corps.BLUE[b.variant]],"build")
 	elif pop()>=cap(): alert("人口已滿，請建造農舍" if cap()<GAME_LIMIT else "人口已達上限")
 	elif b.queue>=5: alert("訓練佇列已滿")
 	else: alert("訓練資源不足")
@@ -808,6 +817,7 @@ func red_train(b:Piece) -> void:
 	b.queue=0
 	if soldier:
 		red_trained+=1
+		if tick>=450: equip(a,[0,1,2,3,1,4,5,6][red_trained%8])
 		var goal:=destination(land.red.rank(garrison_index%12),{})
 		garrison_index+=1
 		if goal!=INVALID: move(a,goal)
@@ -858,7 +868,7 @@ func destroy(p: Piece, demolish:=false) -> void:
 				var fraction:=.75 if p.progress<1 else .35
 				gold+=floori(COST[p.kind][0]*fraction)
 				wood+=floori(COST[p.kind][1]*fraction)
-				for i in p.queue: pay(WORKER if p.kind==HALL else GUARD,-1)
+				for i in p.queue: train_payment(p,-1)
 			alert(NAMES[p.kind]+("已拆除" if demolish else "遭到摧毀！"),"crash")
 	update_footprint(p.area,false)
 
@@ -870,6 +880,12 @@ func hit(p: Piece, amount: int) -> void:
 	if p.hp<=0: destroy(p)
 
 func advance(p: Piece, f: Flow) -> void:
+	if p.kind>=GUARD and p.variant==4 and tick%2: return
+	if p.kind>=GUARD and p.variant==3 and tick%3==0:
+		stride(p,f)
+	stride(p,f)
+
+func stride(p: Piece, f: Flow) -> void:
 	var before:=p.at
 	var dest:=f.downhill(before,occupied,crossings)
 	if before==dest and f.distance_at(before)>0 and f.distance_at(before)<Flow.INF_COST:
@@ -983,7 +999,7 @@ func train(b: Piece) -> void:
 	if b.queue==0 or b.progress<1 or pop()>cap(): return
 	var kind:=WORKER if b.kind==HALL else GUARD
 	b.trained+=1
-	if b.trained < TIMES[kind]*5: return
+	if b.trained < (TIMES[kind] if kind==WORKER else Corps.TIME[b.variant])*5: return
 	var exits:=spaces(b.area,true)
 	if exits.is_empty(): return
 	var pos: Vector2i=exits.back()
@@ -991,12 +1007,13 @@ func train(b: Piece) -> void:
 		if c.distance_squared_to(b.at+Vector2i(2,7))<pos.distance_squared_to(b.at+Vector2i(2,7)):
 			pos=c
 	var p:=add(kind,pos)
+	if kind==GUARD: equip(p,b.variant)
 	b.trained=0
 	b.queue-=1
 	recruited+=1
 	if b.rally!=INVALID and graph.open(b.rally):
 		move(p,b.rally)
-	alert(NAMES[kind]+"已就緒","ready")
+	alert((Corps.BLUE[b.variant] if kind==GUARD else NAMES[kind])+"已就緒","ready")
 
 func enemy_target(p: Piece) -> Piece:
 	var best: Piece
@@ -1112,8 +1129,26 @@ func next_leg(p:Piece) -> void:
 	p.flank=INVALID
 	p.intercept=INVALID
 
+func equip(p:Piece,role:int) -> void:
+	p.variant=role
+	if role:
+		p.total=Corps.LIFE[role]
+		p.hp=p.total
+
+func heal(p:Piece) -> bool:
+	if p.wait>tick: return false
+	for ally:Piece in forces.values():
+		if ally.red!=p.red or ally.kind<WORKER or ally.hp>=ally.total or ally.near(p.at)>5: continue
+		ally.hp=mini(ally.total,ally.hp+26)
+		effect(ally,"＋26",Color("9dffbc"))
+		p.last_strike=tick
+		p.wait=tick+8
+		return true
+	return false
+
 func fight(p: Piece) -> void:
 	var target: Piece
+	if p.variant==5 and heal(p): return
 	if p.task=="scout" and keep_found:
 		var keep:=find_red(HALL)
 		if keep:
@@ -1148,20 +1183,23 @@ func fight(p: Piece) -> void:
 			var enemy:=closest(p,RAIDER,4)
 			if enemy: target=enemy
 	elif p.kind==GUARD:
-		target=closest(p,RAIDER,1 if p.task=="hold" else 9)
+		target=closest(p,RAIDER,Corps.REACH[p.variant] if p.task=="hold" else 9)
 		if target and target.near(p.at)>1 and target.near(p.home)>8: target=null
 		if not target: return_to_post(p)
 	elif p.kind==WORKER:
 		target=closest(p,GUARD if p.red else RAIDER,1)
 	if not target: return
-	if p.flank!=INVALID and target.near(p.at)>1:
+	if p.flank!=INVALID and target.near(p.at)>1 and Corps.REACH[p.variant]==1:
 		if target.near(p.flank)==1 and not occupied.has(p.flank) and graph.open(p.flank):
 			var path:=route(Rect2i(p.flank,Vector2i.ONE),true,detour(p))
 			if path.distance_at(p.at)<Flow.INF_COST:
 				advance(p,path)
 				return
 		p.flank=INVALID
-	if not approach(p,target): return
+	if target.near(p.at)>Corps.REACH[p.variant]:
+		approach(p,target)
+		return
+	p.facing=target.area.get_center()-p.at
 	if p.wait>tick: return
 	p.wait=tick+(5 if p.kind==GUARD else 6)
 	p.last_strike=tick
@@ -1173,6 +1211,15 @@ func fight(p: Piece) -> void:
 	if target.kind==RAIDER and target.task not in ["raid","flank","recon","withdraw","secure"] and count(BARRACKS,true,true)>0:
 		damage=maxi(1,damage-6)
 	# Emit the point of contact, including the nearest edge of a large building.
+	if p.variant:
+		p.wait=tick+Corps.RATE[p.variant]
+		damage=Corps.POWER[p.variant]
+		if p.variant==2 and target.kind>=GUARD and target.variant==3: damage*=2
+		if p.variant==3 and target.kind>=GUARD and target.variant in [1,5,6]: damage+=18
+		if p.variant==4 and target.kind<=BARRACKS: damage*=3
+		if p.variant==6:
+			for q:Piece in forces.values():
+				if q!=target and q.red==target.red and q.kind>=WORKER and q.near(target.at)<=2: hit(q,13)
 	var contact:=p.at.clamp(target.area.position,target.area.end-Vector2i.ONE)
 	effects.append({"style":"impact","pos":contact,"area":Rect2i(contact,Vector2i.ONE),
 		"age":tick,"life":2,"red":p.red,"facing":p.facing,"kind":target.kind})

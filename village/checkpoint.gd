@@ -59,7 +59,10 @@ static func unpack_piece(row:Variant,version:int,side:int) -> S.Piece:
 	if kind<0 or kind>S.RAIDER: return null
 	var unit:=S.Piece.new(row[0],kind,row[2],S.SIZE[kind] if kind<S.WORKER else Vector2i.ONE)
 	if not Rect2i(0,0,side,side).encloses(unit.area): return null
-	if not apply_fields(unit,PIECE,row) or unit.hp<=0 or unit.hp>unit.total: return null
+	if not apply_fields(unit,PIECE,row): return null
+	if kind in [S.BARRACKS,S.GUARD,S.RAIDER] and (unit.variant<0 or unit.variant>=S.Corps.BLUE.size()): return null
+	if kind>=S.GUARD and unit.variant: unit.total=S.Corps.LIFE[unit.variant]
+	if unit.hp<=0 or unit.hp>unit.total: return null
 	return unit
 
 static func restore(data:Dictionary) -> S:

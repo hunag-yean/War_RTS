@@ -87,7 +87,8 @@ func portrait(v,p:S.Piece,r:Rect2) -> void:
 	v.draw_rect(r,Color("231612") if p.red else Color("1d282e"))
 	rim(v,r)
 	r=r.grow(-4)
-	if p.kind<=S.MINE: v.show_house(p.kind,r,p.red)
+	if p.kind>=S.GUARD and p.variant: S.Corps.icon(v,p.variant,p.red,r)
+	elif p.kind<=S.MINE: v.show_house(p.kind,r,p.red)
 	elif p.kind==S.TREE: v.show_tree(p.variant,r)
 	elif p.red:
 		var frames:SpriteFrames=v.PEON if p.kind==S.WORKER else v.ENEMY
@@ -112,6 +113,7 @@ func info(v,p:S.Piece) -> void:
 		return
 	var k:=p.kind
 	var title:String=S.RED_NAMES[k] if p.red else S.NAMES[k]
+	if k>=S.GUARD: title=S.Corps.RED[p.variant] if p.red else S.Corps.BLUE[p.variant]
 	var hp:=0
 	var total:=0
 	for id in v.selected:
@@ -127,6 +129,7 @@ func info(v,p:S.Piece) -> void:
 	var status:String={"idle":"待命","move":"移動中","gather":"採集中","return":"搬運中","build":"施工中","attack":"攻擊中","hold":"原地防禦","secure":"駐守據點","scout":"偵察中","assault":"進攻主堡","advance":"沿路迎敵","aid":"前往支援","patrol":"來回巡邏"}.get(p.task,"駐防中")
 	if k<=S.BARRACKS:
 		status=["訓練農民","人口 +6","訓練盾衛"][k]
+		if k==S.BARRACKS: status="訓練"+S.Corps.BLUE[p.variant]
 		if p.queue: status="訓練中 × %d"%p.queue
 		if p.progress<1: status="施工 %d%%"%int(p.progress*100.)
 	if k in [S.MINE,S.TREE]: status="剩餘資源"
@@ -135,7 +138,7 @@ func info(v,p:S.Piece) -> void:
 	if p.red:
 		v.caption(Vector2(0,415),"視野內戰士　%d 名"%v.visible_count(S.RAIDER),15,IVORY,264)
 	elif k==S.GUARD:
-		v.caption(Vector2(103,362),"近戰　攻擊 24",14,IVORY,146)
+		v.caption(Vector2(103,362),"攻擊 %d　射程 %d"%[S.Corps.POWER[p.variant],S.Corps.REACH[p.variant]],14,IVORY,146)
 		for i in mini(6,v.selected.size()):
 			var a:S.Piece=g.things[v.selected[i]]
 			var r:=Rect2(17+39*i,390,34,32)
@@ -157,9 +160,9 @@ func info(v,p:S.Piece) -> void:
 		if p.progress<1: bar(v,Rect2(21,409,219,10),p.progress,BRASS)
 		elif k!=S.FARM:
 			var recruit:=S.WORKER if k==S.HALL else S.GUARD
-			v.caption(Vector2(103,363),v.costs(recruit),14,IVORY,146)
+			v.caption(Vector2(103,363),"%d 金　%d 木"%g.train_cost(p),14,IVORY,146)
 			v.caption(Vector2(0,408),"訓練佇列　%d / 5"%p.queue if g.pop()<=g.cap() else "人口不足，訓練暫停",15,IVORY,264)
-			bar(v,Rect2(21,419,219,7),p.trained*S.STEP/S.TIMES[recruit],GREEN)
+			bar(v,Rect2(21,419,219,7),p.trained*S.STEP/(S.TIMES[recruit] if k==S.HALL else S.Corps.TIME[p.variant]),GREEN)
 			v.caption(Vector2(0,453),"右鍵指定集結點",14,BRASS,264)
 	elif k in [S.MINE,S.TREE]:
 		v.caption(Vector2(0,418),"派農民前來採集",15,IVORY,264)
@@ -238,7 +241,7 @@ const ACTIONS:={
 	"site1":["農舍","1","增加人口上限"],"site2":["兵營","2","訓練盾衛"],"site0":["主城","3","城鎮中心"],
 	"plan_mode":["預排","","切換預排模式，最多預排三座建築"],"pair":["村莊","","預排農舍與兵營，自動選址"],
 	"idle":["閒置","I","找下一名閒置農民"],"home":["主城","","定位我方主城"],
-	"train":["訓練","T","訓練一名"],"batch":["批量","","一次最多訓練五名"],"repeat":["連訓","","切換連續訓練"],
+	"corps":["兵種","K","選擇兵種"],"train":["訓練","T","訓練一名"],"batch":["批量","","一次最多訓練五名"],"repeat":["連訓","","切換連續訓練"],
 	"refund":["取消","","退回一名訓練費用，停止連訓"],"assign":["派工","","派一名農民施工或採集"],
 	"demolish":["拆除","Del","拆除建築，退回部分資源"],"focus":["集火","","所有盾衛集火這個目標"]
 }
@@ -261,6 +264,7 @@ func commands(v,p:S.Piece) -> void:
 				keys[1]="batch"
 				keys[2]="repeat"
 				if p.queue: keys[3]="refund"
+				if p.kind==S.BARRACKS: keys[5]="corps"
 			if p.progress<1 or p.hp<p.total: keys[4]="assign"
 	for i in 9:
 		var r:=Rect2(14+80*(i%3),481+75*floori(i/3.),75,69)
@@ -280,7 +284,8 @@ func commands(v,p:S.Piece) -> void:
 		v.draw_rect(r,Color("322419") if hot else Color("141618"))
 		v.draw_rect(Rect2(r.position+Vector2(3,3),Vector2(69,43)),Color("282729") if not active else Color("294621"))
 		rim(v,r,GREEN if active else (BRASS if hot else STEEL))
-		glyph(v,key,r.position+Vector2(38,24),p)
+		if key=="corps": S.Corps.icon(v,1,false,Rect2(r.position+Vector2(22,4),Vector2(35,40)))
+		else: glyph(v,key,r.position+Vector2(38,24),p)
 		if spec[1]!="": v.caption(r.position+Vector2(5,17),spec[1],12,BRASS)
 		v.caption(r.position+Vector2(0,62),spec[0],15,IVORY,75)
 		zone(v,r,key,hint)
