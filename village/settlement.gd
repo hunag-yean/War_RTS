@@ -109,6 +109,9 @@ var formations := 0
 var recruited := 0
 var built := 0
 var delivered := 0
+var delivered_gold:=0
+const HISTORY_LIMIT:=256
+var guard_history:Array=[]
 var event := ""
 var red_gold := 250
 var red_wood := 165
@@ -185,11 +188,21 @@ func defense_point() -> Vector2i:
 		if graph.open(c): return c
 	return land.blue.gate
 
+# Record changes instead of polling. Collapse all changes in one simulation step.
+func record_strength() -> void:
+	var sample:=Vector2i(tick,count(GUARD))
+	if not guard_history.is_empty() and guard_history.back().x==tick:
+		guard_history[-1]=sample
+	else:
+		guard_history.append(sample)
+		if guard_history.size()>HISTORY_LIMIT: guard_history.pop_front()
+
 func add(kind: int, pos: Vector2i, red:=false) -> Piece:
 	uid += 1
 	var p := Piece.new(uid,kind,pos,SIZE[kind] if kind < WORKER else Vector2i.ONE)
 	p.red=red or kind==RAIDER
 	things[uid]=p
+	if kind==GUARD and not p.red: record_strength()
 	if kind >= WORKER: occupied[pos]=uid
 	return p
 
@@ -742,6 +755,7 @@ func effect(p: Piece, label: String, tint: Color, style := "value", duration:=6)
 func destroy(p: Piece, demolish:=false) -> void:
 	if not things.has(p.id) or (demolish and p.red): return
 	things.erase(p.id)
+	if p.kind==GUARD and not p.red: record_strength()
 	if p.kind>=WORKER:
 		occupied.erase(p.at)
 		effect(p,"",Color.WHITE,"fall",5)
@@ -818,6 +832,7 @@ func carry(p: Piece) -> void:
 	else:
 		if p.cargo_kind==TREE: wood+=p.cargo
 		else: gold+=p.cargo
+		if p.cargo_kind==MINE and delivered_gold>=0: delivered_gold+=p.cargo
 		delivered+=p.cargo
 		deliveries.append(Vector3i(tick,p.cargo if p.cargo_kind==MINE else 0,p.cargo if p.cargo_kind==TREE else 0))
 	effect(p,"+%d %s"%[p.cargo,"木" if p.cargo_kind==TREE else "金"],Color("ffe68e"))

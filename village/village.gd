@@ -1,4 +1,5 @@
 extends Node2D
+const BattleReport=preload("res://battle_report.gd")
 const FrontView=preload("res://front_view.gd")
 const Sim = preload("res://settlement.gd")
 const HALL=Sim.HALL
@@ -233,6 +234,7 @@ func _process(dt: float) -> void:
 				for e in g.effects:
 					if e.age==g.tick and e.style=="impact" and g.sight.sees(e.area): impacts.append(e)
 			if g.result!="": break
+	if not atlas:
 		selected=selected.filter(func(id):return g.things.has(id) and g.seen(g.things[id]))
 		if place>=0 and filtered(WORKER).is_empty(): cancel()
 	if following and not atlas and g.result=="" and not paused and not help and confirm=="":
@@ -944,6 +946,9 @@ func hud() -> void:
 func modal() -> void:
 	zones.clear()
 	draw_rect(Rect2(Vector2.ZERO,VIEW),Color("071323a1"))
+	if g.result!="" or confirm=="report":
+		BattleReport.draw(self)
+		return
 	var panel_rect:=Rect2(342,103,596,491) if help else Rect2(369,222,542,248)
 	panel(panel_rect,INK,GOLD,11)
 	if confirm=="resume":
@@ -978,14 +983,10 @@ func modal() -> void:
 		if confirm=="new_map":
 			title="換一張隨機地圖？"
 			sub="本局進度會清除，雙方起始位置與地形將重新配置"
-		if g.result!="":
-			title="攻下赤牙主堡！" if g.result=="won" else "村莊失守"
-			sub="擊敗 %d 名敵人　·　建成 %d 棟　·　訓練 %d 人"%[g.slain,g.built,g.recruited]
 		text(Vector2(369,284),title,30,GOLD,542)
 		text(Vector2(369,329),sub,17,CREAM,542)
-		if g.result!="lost":
-			button(Rect2(420,377,191,52),"繼續建造" if g.result=="won" else "取消","close")
-		button(Rect2(666 if g.result!="lost" else 545,377,191,52),"再玩一局" if g.result!="" else "確認","yes","",true)
+		button(Rect2(420,377,191,52),"取消","close")
+		button(Rect2(666,377,191,52),"確認","yes","",true)
 
 func show_chart() -> void:
 	if atlas: return
@@ -1045,7 +1046,7 @@ func chart() -> void:
 	draw_rect(ATLAS.grow(1),GOLD,false,2)
 	icon("star",Vector2(30,31))
 	text(Vector2(56,40),"王國邊境",23,GOLD)
-	text(Vector2(207,40),"V25.4",20,CREAM)
+	text(Vector2(207,40),"V25.5",20,CREAM)
 	text(Vector2(358,39),"64 × 64",18,GOLD)
 	text(Vector2(484,39),"地圖編號  %05d"%g.land.number,16,MUTED)
 	if not started:
@@ -1184,6 +1185,12 @@ func activate(key:String) -> void:
 			cancel()
 		elif key in ["resume","close"]: resume_game()
 		return
+	if g.result!="" and key in ["rematch","next_map"]:
+		if key=="rematch":
+			restart(g.land.number)
+			leave_chart()
+		else: roll_map()
+		return
 	if started and key!="info": save_delay=.4
 	var primary:Sim.Piece=g.things.get(selected[0]) if not selected.is_empty() else null
 	if key=="yes":
@@ -1199,6 +1206,9 @@ func activate(key:String) -> void:
 		cancel()
 		return
 	if help or confirm!="" or g.result!="": return
+	if key=="report":
+		if started and not atlas: confirm="report"
+		return
 	if key=="effects":
 		enhanced=not enhanced
 		fx.clear()
@@ -1453,6 +1463,10 @@ func _input(e:InputEvent) -> void:
 	if not g: return
 	var locked:=help or confirm!="" or g.result!=""
 	if e is InputEventKey and e.pressed and not e.echo:
+		if e.keycode==KEY_TAB:
+			if confirm=="report": activate("close")
+			elif not locked: activate("report")
+			return
 		if e.keycode==KEY_ESCAPE:
 			if locked: activate("close")
 			elif atlas: leave_chart()

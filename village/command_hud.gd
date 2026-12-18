@@ -77,11 +77,11 @@ static func workers(v) -> void:
 	v.zones.append([card,"info"])
 	var save_rect:=Rect2(995,card.end.y+10,270,40)
 	v.panel(save_rect,Color("091b2cdd"),Color("475d6b"))
-	v.text(save_rect.position+Vector2(14,26),v.clock_text(g.tick),15,GOLD)
+	v.button(Rect2(save_rect.position+Vector2(6,5),Vector2(96,30)),"戰報 "+v.clock_text(g.tick),"report","Tab  查看戰報，暫停戰局",false,14)
 	var label:String="已存 "+v.clock_text(v.saved_tick) if v.saved_tick>=0 else "自動存檔"
 	if v.saves.problem: label="未能儲存"
-	v.text(save_rect.position+Vector2(73,26),label,14,HOT if v.saves.problem else MINT)
-	v.button(Rect2(save_rect.position+Vector2(186,5),Vector2(76,30)),"存檔","save","立即存到此裝置，重新開啟時可繼續",false,14)
+	v.text(save_rect.position+Vector2(103,26),label,13,HOT if v.saves.problem else MINT,86)
+	v.button(Rect2(save_rect.position+Vector2(191,5),Vector2(71,30)),"存檔","save","立即存到此裝置，重新開啟時可繼續",false,14)
 	v.zones.append([save_rect,"info"])
 
 # Refer to friendly territory or an already discovered landmark, never a hidden base.

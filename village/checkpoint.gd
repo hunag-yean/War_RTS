@@ -2,8 +2,8 @@ extends RefCounted
 ## Two alternating local records. Verify the payload before decoding any values.
 ## The map is deterministic. Only data is stored, never scripts, resources or nodes.
 const S=preload("res://settlement.gd")
-const FORMAT:=4
-const CURRENT:="riverwatch_254_"
+const FORMAT:=5
+const CURRENT:="riverwatch_255_"
 const GAME:=["uid","gold","wood","tick","slain","losses","result","formations","recruited",
 	"built","delivered","red_gold","red_wood","red_delivered","red_trained","conquered",
 	"rebuild_after","garrison_index","keep_found","avoid_bridge","deliveries","incidents","warning_tick"]
@@ -39,6 +39,7 @@ static func capture(v) -> Dictionary:
 	for p in g.things.values(): units.append(fields(p,PIECE))
 	for p in g.known.values(): memory.append(fields(p,PIECE))
 	return {"version":FORMAT,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
+		"delivered_gold":g.delivered_gold,"guards":g.guard_history.duplicate(),
 		"plans":g.plans.duplicate(true),"memory":memory,"explored":g.sight.explored,"front":fields(g.front,FRONT),
 		"posts":[fields(g.front.posts[0],POST),fields(g.front.posts[1],POST)],
 		"ui":fields(v,UI),"shake":v.fx.shake_enabled,"camera":v.previous_offset if v.atlas else v.offset,
@@ -92,6 +93,20 @@ static func restore(data:Dictionary) -> S:
 		if p.kind>=S.WORKER:
 			if g.occupied.has(p.at): return null
 			g.occupied[p.at]=p.id
+	if data.version>=5:
+		if not data.get("delivered_gold") is int or data.delivered_gold < -1 or data.delivered_gold>g.delivered: return null
+		if not data.get("guards") is Array or data.guards.is_empty() or data.guards.size()>S.HISTORY_LIMIT: return null
+		var previous:=-1
+		for point in data.guards:
+			if not point is Vector2i or point.x<=previous or point.x>g.tick or point.y<0 or point.y>S.GAME_LIMIT: return null
+			previous=point.x
+		g.delivered_gold=data.delivered_gold
+		g.guard_history=data.guards.duplicate()
+	else:
+		# The previous formats only stored the total haul. Begin the chart here.
+		g.delivered_gold=-1 if g.delivered else 0
+		g.guard_history.clear()
+		g.record_strength()
 	for row in data.memory:
 		var p:=unpack_piece(row,data.version)
 		if not p or p.kind>=S.WORKER: return null
