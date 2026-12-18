@@ -140,7 +140,7 @@ func info(v,p:S.Piece) -> void:
 	var k:=p.kind
 	var title:String=S.RED_NAMES[k] if p.red else S.NAMES[k]
 	if k>=S.GUARD: title=S.Corps.RED[p.variant] if p.red!=g.rules.clan else S.Corps.BLUE[p.variant]
-	if k==S.FARM: title=S.Industry.NAMES[p.variant]
+	if k==S.FARM: title=S.Industry.title(p.variant,p.red!=g.rules.clan)
 	var hp:=0
 	var total:=0
 	for id in v.selected:
@@ -157,7 +157,7 @@ func info(v,p:S.Piece) -> void:
 	var status:String={"escort":"護衛中","shelter":"避難中","idle":"待命","move":"移動中","gather":"採集中","return":"搬運中","build":"施工中","attack":"攻擊中","hold":"原地防禦","secure":"駐守據點","scout":"偵察中","assault":"進攻主堡","advance":"沿路迎敵","aid":"前往支援","patrol":"來回巡邏"}.get(p.task,"駐防中")
 	if k<=S.BARRACKS:
 		status=["訓練農民","人口 +6","訓練盾衛"][k]
-		if k==S.FARM and p.variant: status="王國設施"
+		if k==S.FARM and p.variant: status="氏族設施" if p.red!=g.rules.clan else "王國設施"
 		if k==S.BARRACKS: status="訓練"+(S.Corps.RED if g.rules.clan else S.Corps.BLUE)[p.variant]
 		if p.queue:
 			status=((S.Corps.RED if g.rules.clan else S.Corps.BLUE)[p.first_role()] if k==S.BARRACKS else "農民")+"　× %d"%p.queue
@@ -493,7 +493,7 @@ func draw(v) -> void:
 	if v.action!="": tip={"escort":"點選友軍或建築護衛","retreat":"點選撤退位置","move":"點地面移動","attack":"點空地迎敵，點敵人集火","work":"點金礦、樹或待修建築","patrol":"點地面或小地圖設定巡邏終點"}[v.action]+"　·　右鍵取消"
 	if v.place>=0 and v.special not in [11,14]:
 		var why:String=v.g.site_problem(v.place,v.site(),false,-1,v.special) if v.FIELD.has_point(v.point) else ""
-		tip=(why if why!="" else ("預排" if v.plan_mode else "建造")+(S.Industry.NAMES[v.special] if v.special else S.NAMES[v.place]))+"　·　點綠點放置　·　右鍵取消"
+		tip=(why if why!="" else ("預排" if v.plan_mode else "建造")+(S.Industry.title(v.special,v.g.rules.clan) if v.special else S.NAMES[v.place]))+"　·　點綠點放置　·　右鍵取消"
 	if v.place>=0 and v.special in [11,14]: tip=v.g.works.plan_hint(v)
 	if v.hover!="": tip=v.hover
 	if tip!="": v.caption(Vector2(280,649),tip,16,Color("ffe293"))

@@ -6,8 +6,8 @@ const LEASH=[-1,0,3,6,12]
 var together:=true
 
 static func rank_of(role:int,shape:int)->int:
-	if shape==2 and role==3: return -1
-	return [0,2,0,1,4,3,3][role]
+	if shape==2 and role in [3,7]: return -1
+	return [0,2,0,1,4,3,3,1,2,0,0][role]
 
 static func position(index:int,n:int,shape:int)->Vector2i:
 	var cols:=ceili(sqrt(n*1.5))
@@ -47,7 +47,7 @@ static func slots(troops:Array,cell:Vector2i,shape:int)->Array:
 func pace(troops:Array)->int:
 	if not together or troops.size()<2: return 0
 	if troops.any(func(p):return p.variant==4): return 2
-	if troops.all(func(p):return p.variant==3): return 0
+	if troops.all(func(p):return p.variant in [3,7]): return 0
 	return 1
 
 func protect(g,ids:Array,mark)->int:
@@ -82,7 +82,7 @@ func cover(g,p):
 			nearest=gap
 			best=enemy
 		if best: return best
-	var spacing:=3 if p.variant in [1,4,5,6] else 2
+	var spacing:=3 if p.variant in [1,4,5,6,8] else 2
 	if distance>spacing: g.approach(p,mark)
 	return null
 

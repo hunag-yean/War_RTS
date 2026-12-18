@@ -6,7 +6,7 @@ const Industry=preload("res://industry.gd")
 var command_tick:=-300
 var maintenance:=false
 var exhausted:Array=[]
-var tech:=[false,false,false,false,false,false]
+var tech:=[false,false,false,false,false,false,false,false]
 const Corps=preload("res://companies.gd")
 const Flow = preload("res://flow.gd")
 const STEP := 0.2
@@ -502,11 +502,12 @@ func build(k: int, corner: Vector2i, ids: Array, special:=0) -> bool:
 	else: pay(k)
 	var target:=add(k,corner)
 	target.variant=special
+	if special==15: target.total=820
 	target.progress=0.0
 	target.hp=ceili(target.total*.1)
 	update_footprint(target.area,true)
 	order(builders,corner,target.id)
-	alert("開始建造"+(Industry.NAMES[special] if special else NAMES[k]),"build")
+	alert("開始建造"+(Industry.title(special,rules.clan) if special else NAMES[k]),"build")
 	return true
 
 func train_cost(b:Piece)->Array:
@@ -957,7 +958,12 @@ func hit(p: Piece, amount: int) -> void:
 	p.hp-=amount
 	p.flash=tick+1
 	effect(p,"−"+str(amount),Color("ffce9b"))
-	if p.hp<=0: destroy(p)
+	if p.hp<=0:
+		if p.red and tech[6] and rules.clan:
+			var loot:=40 if p.kind<=BARRACKS else 12
+			gold+=loot
+			effect(p,"＋%d 金"%loot,Color("ffd965"))
+		destroy(p)
 	elif p.kind==WORKER and not p.red and not p.banner: works.shelter(self,p)
 
 func advance(p: Piece, f: Flow) -> void:
@@ -971,7 +977,7 @@ func advance(p: Piece, f: Flow) -> void:
 		stride(p,f)
 		return
 	if p.kind>=GUARD and p.variant==4 and tick%2: return
-	if p.kind>=GUARD and p.variant==3 and tick%3==0:
+	if p.kind>=GUARD and p.variant in [3,7] and tick%3==0:
 		stride(p,f)
 	stride(p,f)
 
@@ -1013,7 +1019,7 @@ func stride_to(p:Piece,dest:Vector2i):
 	occupied.erase(p.at)
 	occupied[dest]=p.id
 	p.at=dest
-	if p.kind>=GUARD and p.variant==3 and tick%3==1: cue("hooves",dest)
+	if p.kind>=GUARD and p.variant in [3,7] and tick%3==1: cue("hooves",dest)
 	elif p.kind==GUARD and not p.red and tick%3==1: cue("march",dest)
 	p.area.position=dest
 
@@ -1151,7 +1157,7 @@ func labor(p: Piece) -> void:
 		site.hp=mini(site.total,site.hp+ceili(.9*site.total*site.progress)-before)
 		if site.progress>=1.0 and not p.red:
 			built+=1
-			alert((Industry.NAMES[site.variant] if site.kind==FARM else NAMES[site.kind])+"完工！","done")
+			alert((Industry.title(site.variant,rules.clan) if site.kind==FARM else NAMES[site.kind])+"完工！","done")
 	elif p.work%3==1:
 		if (red_wood if p.red else wood)==0:
 			p.stop()
@@ -1159,7 +1165,7 @@ func labor(p: Piece) -> void:
 			return
 		if p.red: red_wood-=1
 		else: wood-=1
-		site.hp=mini(site.total,site.hp+24)
+		site.hp=mini(site.total,site.hp+(40 if not p.red and tech[7] and not rules.clan else 24))
 	if site.hp>=site.total and site.progress>=1:
 		if p.red and site.kind==FARM and site.variant==10 and things.has(site.resource):
 			p.stop()
@@ -1439,6 +1445,7 @@ func fight(p: Piece) -> void:
 	if not ranged_position(p,target): return
 	p.facing=target.area.get_center()-p.at
 	if p.wait>tick: return
+	var charge:=tick-p.last_strike>12
 	p.wait=tick+(5 if p.kind==GUARD else 6)
 	p.last_strike=tick
 	p.animation=tick+2
@@ -1452,15 +1459,33 @@ func fight(p: Piece) -> void:
 	if p.variant:
 		p.wait=tick+Corps.RATE[p.variant]
 		damage=Corps.POWER[p.variant]
-		if p.variant==2 and target.kind>=GUARD and target.variant==3: damage*=2
+		if p.variant==2 and target.kind>=GUARD and target.variant in [3,7]: damage*=2
 		if p.variant==3 and target.kind>=GUARD and target.variant in [1,5,6]: damage+=18
-		if p.variant==4 and target.kind<=BARRACKS: damage*=3
+		if p.variant==4 and target.kind<=BARRACKS:
+			damage*=3
+			if not p.red and not rules.clan and tech[7]: damage+=25
+		if p.variant==7:
+			for ally:Piece in forces.values():
+				if ally.red==p.red and ally.kind>=WORKER and ally.near(p.at)<=3:
+					ally.shield_until=maxi(ally.shield_until,tick+7)
+			cue("ward",p.at)
+		if p.variant==9 and p.hp*2<=p.total: p.wait=tick+3
+		if p.variant==10:
+			if target.kind<=BARRACKS: damage*=3
+			for other:Piece in forces.values():
+				if other!=target and other.kind>=WORKER and other.red!=p.red and other.near(target.at)<=2: hit(other,14)
 
 	if p.kind>=GUARD and target.kind>=GUARD:
 		damage=Corps.adjust(damage,p.variant,target.variant)
 	if not p.red and not p.banner and tech[1]: damage+=4
 	if not p.red and not p.banner and p.kind==GUARD:
 		if rules.clan and tick-command_tick<40: damage+=8
+		if rules.clan and tech[7] and charge and p.variant in [0,3,9,10]: damage+=18
+		if not rules.clan and tech[6]:
+			for ally:Piece in forces.values():
+				if ally!=p and not ally.red and ally.kind==GUARD and ally.near(p.at)<=2:
+					damage+=5
+					break
 		if rules.clan and tech[4] and p.variant in [0,3] and p.hp*2<=p.total: damage+=12
 		if not rules.clan and p.variant==0 and tech[4]: damage+=6
 		elif tech[5] and p.variant in ([2,3,6] if rules.clan else [1,4,6]): damage+=5
@@ -1484,7 +1509,7 @@ func launch(p:Piece,target:Piece,amount:int,style:int):
 	var ticks:=clampi(ceili(start.distance_to(finish)/(2. if style==4 else 3.5)),2,6)
 	shots.append([start,finish,tick,ticks,p.red,target.id,amount,style])
 	if style==4: cue("siege",start)
-	if style==1:
+	if style in [1,8]:
 		cue("draw",start)
 		cue("arrow",start)
 	if style in [5,6]: cue("spell",start)

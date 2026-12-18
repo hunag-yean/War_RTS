@@ -3,7 +3,7 @@ extends RefCounted
 ## The map is deterministic. Only data is stored, never scripts, resources or nodes.
 const S=preload("res://settlement.gd")
 const FORMAT:=11
-const CURRENT:="riverwatch_282_"
+const CURRENT:="riverwatch_286_"
 const GAME:=["uid","gold","wood","tick","slain","losses","result","formations","recruited",
 	"built","delivered","red_gold","red_wood","red_delivered","red_trained","conquered",
 	"rebuild_after","garrison_index","keep_found","avoid_bridge","deliveries","incidents","warning_tick"]
@@ -71,6 +71,7 @@ static func unpack_piece(row:Variant,version:int,side:int) -> S.Piece:
 	if not apply_fields(unit,PIECE,row): return null
 	if kind in [S.BARRACKS,S.GUARD,S.RAIDER] and (unit.variant<0 or unit.variant>=S.Corps.BLUE.size()): return null
 	if kind==S.FARM and (unit.variant<0 or unit.variant>=S.Industry.NAMES.size()): return null
+	if kind==S.FARM and unit.variant==15: unit.total=820
 	if kind>=S.GUARD and unit.variant: unit.total=S.Corps.LIFE[unit.variant]
 	if unit.hp<=0 or unit.hp>unit.total: return null
 	return unit
@@ -115,7 +116,7 @@ static func restore(data:Dictionary) -> S:
 			if not cell is Vector2i or not g.land.bounds.has_point(cell): return null
 		g.stumps=data.stumps.duplicate()
 	if data.has("tech"):
-		if not data.tech is Array or data.tech.size() not in [3,6]: return null
+		if not data.tech is Array or data.tech.size() not in [3,6,8]: return null
 		for t in data.tech:
 			if not t is bool: return null
 		for i in data.tech.size(): g.tech[i]=data.tech[i]
@@ -266,7 +267,7 @@ func latest(v) -> Dictionary:
 	# Import the newest compatible older game without ever writing into its slots.
 	if current.is_empty() and prefix.begins_with(CURRENT):
 		var active:=prefix
-		for legacy in ["280","270"]:
+		for legacy in ["282","280","270"]:
 			prefix=active.replace(CURRENT,"riverwatch_"+legacy+"_")
 			current=load_pair(v)
 			prefix=active

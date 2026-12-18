@@ -273,7 +273,7 @@ func _process(dt: float) -> void:
 			save_game()
 	var voice:Sim.Piece=g.forces.get(selected[0]) if selected else null
 	audio.clan=g.rules.clan
-	audio.speaker=(7 if voice.kind==WORKER else voice.variant) if voice and not voice.red and voice.kind>=WORKER else -1
+	audio.speaker=(11 if voice.kind==WORKER else voice.variant) if voice and not voice.red and voice.kind>=WORKER else -1
 	audio.mix(g,Rect2(world(FIELD.position),FIELD.size/zoom),dt,muted or atlas)
 	tag_time=maxf(0,tag_time-dt)
 	refresh_display(delta,impacts)
@@ -376,7 +376,7 @@ func show_house(k:int,r:Rect2,red:bool,tint:=Color.WHITE) -> void:
 
 func faction_icon(red:bool,worker:bool,r:Rect2):
 	if royal_style and (worker or red!=g.rules.clan):
-		Ranks.portrait(self,red!=g.rules.clan,7 if worker else 0,r)
+		Ranks.portrait(self,red!=g.rules.clan,11 if worker else 0,r)
 	elif red!=g.rules.clan:
 		var tex:AtlasTexture=(PEON if worker else ENEMY).get_frame_texture("idle_se",0) as AtlasTexture
 		surface.draw_texture_rect_region(tex.atlas,r,tex.region)
@@ -652,7 +652,7 @@ func missiles() -> void:
 		var pt:=a.lerp(b,t)-Vector2(0,4*rise*t*(1-t))
 		if not g.sight.visible(tile(pt+Vector2(0,24))): continue
 		var d:=(b-a-Vector2(0,4*rise*(1-2*t))).normalized()
-		if shot[7]==1:
+		if shot[7] in [1,8]:
 			surface.draw_line(pt-d*19,pt,INK,4,true)
 			surface.draw_line(pt-d*18,pt,Color("ebd19b"),1.8,true)
 			surface.draw_colored_polygon([pt+d*4,pt-d*5+d.orthogonal()*3,pt-d*5-d.orthogonal()*3],Color.WHITE)
@@ -1546,7 +1546,7 @@ func activate(key:String) -> void:
 		confirm="industry"
 		return
 	if confirm=="corps" and key.begins_with("role_"):
-		for id in filtered(BARRACKS): g.forces[id].variant=int(key.right(1))
+		for id in filtered(BARRACKS): g.forces[id].variant=int(key.trim_prefix("role_"))
 		g.alert((Sim.Corps.RED if g.rules.clan else Sim.Corps.BLUE)[primary.variant]+"　按 "+controls.label("T")+" 訓練")
 		cancel()
 		return

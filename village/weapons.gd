@@ -21,7 +21,7 @@ static func action(v,p,foot:Vector2):
 	var fade:=1.-smoothstep(.32,1.,f)
 	var gleam:=Color(1,.92,.7,fade)
 	match role:
-		1:
+		1,8:
 			var tip:=hand+dir*12.
 			var back:=hand-dir*(3.+prep*17.)
 			for signum in [-1,1]:

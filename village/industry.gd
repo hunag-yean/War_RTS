@@ -1,19 +1,22 @@
 extends RefCounted
 # Special structures share the construction footprint with cottages.
 const ART=preload("res://art/citadel.webp")
-const NAMES=["農舍","鐵匠鋪","哨塔","馬廄","攻城工坊","修道院","法師塔","箭塔","砲塔","伐木場","收集站","城牆","城門","開啟的城門"]
-const PRICE=[[80,65],[140,90],[90,75],[150,80],[180,130],[160,80],[190,120],[95,55],[140,95],[95,50],[120,60],[45,25],[95,55],[95,55]]
+const NAMES=["農舍","鐵匠鋪","哨塔","馬廄","攻城工坊","修道院","法師塔","箭塔","砲塔","伐木場","收集站","城牆","城門","開啟的城門","道路","皇家堡壘"]
+const PRICE=[[80,65],[140,90],[90,75],[150,80],[180,130],[160,80],[190,120],[95,55],[140,95],[95,50],[120,60],[45,25],[95,55],[95,55],[0,2],[255,165]]
 const ART_ID=[4,7,5,8,9,10,11,5,5,6,13]
 const CUTS=[Rect2(4,35,300,260),Rect2(318,2,298,298),Rect2(631,0,305,309),Rect2(945,31,304,276),Rect2(5,332,296,281),Rect2(351,308,217,305),Rect2(620,329,313,272),Rect2(947,329,301,272),Rect2(3,638,307,288),Rect2(319,635,297,280),Rect2(631,626,300,305),Rect2(946,629,301,303),Rect2(5,951,297,296),Rect2(320,946,300,293)]
-const REQUIRES=[0,0,0,3,4,5,6]
-const RESEARCH=["主城升級要塞","鍛造武器　攻擊 +4","鍛造護甲　減傷 3","要塞升級城堡","精英近衛　盾衛攻擊 +6","精準射術　遠攻 +5"]
-const FEES=[[240,160],[160,75],[145,90],[350,220],[220,120],[230,130]]
-const BUILD=[9,10,1,2,3,4,5,6,11,12]
+const REQUIRES=[0,0,0,3,4,5,6,15,15,15,15]
+const RESEARCH=["主城升級要塞","鍛造武器　攻擊 +4","鍛造護甲　減傷 3","要塞升級城堡","精英近衛　盾衛攻擊 +6","精準射術　遠攻 +5","軍團訓練　結陣 +5","工程技術　維修與投石"]
+const FEES=[[240,160],[160,75],[145,90],[350,220],[220,120],[230,130],[240,100],[230,140]]
+const BUILD=[9,10,1,2,3,4,5,6,11,12,15]
 
 const CLAN=[Rect2(17,43,290,243),Rect2(326,10,291,287),Rect2(627,0,312,302),Rect2(946,15,305,290),Rect2(17,354,293,252),Rect2(360,306,222,319),Rect2(626,345,309,259),Rect2(944,320,307,288),Rect2(3,626,307,299),Rect2(318,627,301,296),Rect2(624,623,314,309),Rect2(944,626,308,304),Rect2(3,951,306,287),Rect2(318,938,300,297)]
-const CLAN_TECH=["氏族要塞","磨刃　攻擊 +4","硬皮　減傷 3","氏族堡壘","嗜血　半血近戰 +12","戰獵　矛、狼、巫 +5"]
+const CLAN_TECH=["氏族要塞","磨刃　攻擊 +4","硬皮　減傷 3","氏族堡壘","嗜血　半血近戰 +12","戰獵　矛、狼、巫 +5","掠奪技術　擊破獲金","野性衝鋒　首次接戰 +18"]
 static func render(v,id:int,r:Rect2,tint:=Color.WHITE,enemy:=false):
 	var clan:bool=v.g.rules.clan!=enemy
+	if id==15:
+		v.Ranks.site(v,clan,14,r,tint)
+		return
 	if v.royal_style and id<11:
 		v.Ranks.site(v,clan,3-id if id<0 else v.Ranks.BLD[id],r,tint)
 		if id in [7,8]:
@@ -67,9 +70,13 @@ static func has_site(g,id:int)->bool:
 		if p.kind==g.FARM and not p.red and p.variant==id and p.progress>=1: return true
 	return false
 
+static func title(id:int,clan:bool)->String:
+	return "戰爭祭壇" if id==15 and clan else NAMES[id]
+
 static func need(g,role:int)->String:
 	var id:int=REQUIRES[role]
-	return NAMES[id] if id and not has_site(g,id) else ""
+	if role>=7 and (role>=9)!=g.rules.clan: return "本族兵種"
+	return title(id,g.rules.clan) if id and not has_site(g,id) else ""
 
 static func buy(g,price:Array)->bool:
 	if g.gold<price[0] or g.wood<price[1]:
@@ -85,7 +92,7 @@ static func act(v,key:String):
 	v.cancel()
 	var id:=int(key.get_slice("_",1))
 	if key.begins_with("place_") and (id in BUILD or id==14):
-		if id in [6,11,12] and not g.tech[3]:
+		if id in [6,11,12,15] and not g.tech[3]:
 			g.alert("需要升級城堡")
 			return
 		if id in [3,4,5] and not g.tech[0]:
@@ -121,23 +128,35 @@ static func panel(v):
 	for i in BUILD.size():
 		var id:int=BUILD[i]
 		var x:=155+i%2*308
-		var y:=135+floori(i/2.)*87
-		var req:="需城堡" if id in [6,11,12] and not g.tech[3] else ("需先升要塞" if id in [3,4,5] and not g.tech[0] else "")
-		v.button(Rect2(x,y,297,78),"","place_"+str(id))
-		render(v,id,Rect2(x+8,y+5,74,66))
-		v.text(Vector2(x+91,y+32),NAMES[id]+"　"+req,17,v.MUTED if req else v.GOLD)
+		var y:=135+floori(i/2.)*74
+		var req:="需城堡" if id in [6,11,12,15] and not g.tech[3] else ("需先升要塞" if id in [3,4,5] and not g.tech[0] else "")
+		v.button(Rect2(x,y,297,69),"","place_"+str(id))
+		render(v,id,Rect2(x+8,y+5,67,60))
+		v.text(Vector2(x+91,y+32),title(id,g.rules.clan)+"　"+req,17,v.MUTED if req else v.GOLD)
 		v.text(Vector2(x+91,y+59),"%d 金　%d 木"%PRICE[id],15)
 	for i in RESEARCH.size():
-		var y:=135+i*72
+		var y:=123+i*58
 		var req:="需鐵匠鋪" if i and not has_site(g,1) else ""
 		if i>=3 and not g.tech[0 if i==3 else 3]: req="需先升要塞" if i==3 else "需城堡"
-		v.button(Rect2(779,y,340,64),"","research_"+str(i),"",g.tech[i])
-		v.text(Vector2(779,y+26),(CLAN_TECH if g.rules.clan else RESEARCH)[i],17,v.CREAM,340)
-		v.text(Vector2(779,y+49),"已完成" if g.tech[i] else ("%d 金　%d 木"%FEES[i])+"　"+req,14,v.MINT if g.tech[i] else v.GOLD,340)
+		v.button(Rect2(779,y,340,55),"","research_"+str(i),"",g.tech[i])
+		v.text(Vector2(779,y+22),(CLAN_TECH if g.rules.clan else RESEARCH)[i],17,v.CREAM,340)
+		v.text(Vector2(779,y+44),"已完成" if g.tech[i] else ("%d 金　%d 木"%FEES[i])+"　"+req,14,v.MINT if g.tech[i] else v.GOLD,340)
 	v.button(Rect2(155,592,462,48),"鋪設道路　拖曳 · 每格 2 木","place_14")
 	v.button(Rect2(628,592,491,48),"返回戰場　Esc","close")
 
 static func tower(g,p):
+	if p.variant==15 and p.progress>=1 and p.wait<=g.tick:
+		p.wait=g.tick+5
+		var clan:bool=p.red!=g.rules.clan
+		var strength:=0
+		for ally in g.forces.values():
+			if ally.red!=p.red or ally.kind<g.GUARD or p.near(ally.at)>5: continue
+			if clan: ally.shield_until=maxi(ally.shield_until,g.tick+6)
+			else: strength+=1
+		if not clan:
+			var target=g.closest(p,g.GUARD if p.red else g.RAIDER,10)
+			if target: g.launch(p,target,30+mini(3,strength)*7,1)
+		return
 	if p.variant not in [7,8] or p.wait>g.tick or p.progress<1: return
 	var foe=g.closest(p,g.GUARD if p.red else g.RAIDER,9)
 	if not foe: return

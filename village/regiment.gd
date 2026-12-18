@@ -1,15 +1,17 @@
 extends RefCounted
 ## Row tables are shared by field, portraits and the recruit screen.
+const ELITE=preload("res://art/elite29.png")
 const RANKS=preload("res://art/ranks29.png")
 const FANG=preload("res://art/fang29.png")
 const SPELL=preload("res://art/mystic29.png")
 const TOWNS=[preload("res://art/bluebuild29.png"),preload("res://art/clanbuild29.png")]
-const SETS=[[0,0,0,0,0,2,2,0],[1,1,1,1,2,2,2,1]]
-const ROW=[[0,1,2,3,4,0,1,0],[1,2,3,4,2,3,4,0]]
-const HEIGHT=[77,68,79,91,78,72,73,58]
+const SETS=[[0,0,0,0,0,2,2,3,3,3,3,0],[1,1,1,1,2,2,2,3,3,3,3,1]]
+const ROW=[[0,1,2,3,4,0,1,0,1,2,3,0],[1,2,3,4,2,3,4,0,1,2,3,0]]
+const HEIGHT=[77,68,79,91,78,72,73,96,78,83,106,58]
 const BLD=[2,6,7,8,9,10,11,7,7,12,13]
 static var spells:Texture2D
 static func sheet(index:int)->Texture2D:
+	if index==3: return ELITE
 	if index!=2: return FANG if index else RANKS
 	if spells==null:
 		# Remove the faint paper matte on the casters before generating mipmaps.
@@ -27,7 +29,7 @@ static func sheet(index:int)->Texture2D:
 
 static func region(f:int,i:int,col:int)->Rect2:
 	var index:int=SETS[f][i]
-	var y:Array=[[0,251,498,751,1003,1254],[0,251,502,751,1003,1254],[0,251,502,734,984,1254]][index]
+	var y:Array=[[0,251,498,751,1003,1254],[0,251,502,751,1003,1254],[0,251,502,734,984,1254],[0,248,506,750,998,1254]][index]
 	var row:int=ROW[f][i]
 	var x:Array=[0,251,497 if index==1 else 502,752,1003,1254]
 	return Rect2(x[col]+2,y[row]+2,x[col+1]-x[col]-4,y[row+1]-y[row]-4)
@@ -35,12 +37,12 @@ static func region(f:int,i:int,col:int)->Rect2:
 static func portrait(v,clan:bool,i:int,r:Rect2):
 	var f:=int(clan)
 	var src:=region(f,i,1)
-	if i not in [3,4]: src=Rect2(src.position+Vector2(37,0),Vector2(177,176))
+	if i not in [3,4,7,10]: src=Rect2(src.position+Vector2(37,0),Vector2(177,176))
 	v.draw_texture_rect_region(sheet(SETS[f][i]),r,src)
 
 static func unit(v,p,at:Vector2,tint:Color):
 	var f:=int(p.red!=v.g.rules.clan)
-	var i:int=7 if p.kind==v.WORKER else p.variant
+	var i:int=11 if p.kind==v.WORKER else p.variant
 	var h:=posmod(roundi(Vector2(p.facing).angle()*4/PI),8)
 	var src:=region(f,i,[2,1,0,1,2,3,4,3][h])
 	var t:float=v.g.tick+v.elapsed/.2
@@ -52,13 +54,13 @@ static func unit(v,p,at:Vector2,tint:Color):
 	elif moving:
 		at.y-=absf(sin(t*PI))*(3. if i==3 else 1.8)
 	elif i!=4: at.y-=.7*sin(t*.89+p.id)
-	if i==7 and p.animation>v.g.tick:
+	if i==11 and p.animation>v.g.tick:
 		at+=dir*absf(sin(t*PI*.6))*4.
 	var dim:=src.size*float(HEIGHT[i])/src.size.y
 	var rect:=Rect2(at-Vector2(dim.x*.5,dim.y),dim)
 	if h in [3,4,5]: rect.size.x*=-1
 	v.surface.draw_texture_rect_region(sheet(SETS[f][i]),rect,src,tint)
-	if i==7 and p.cargo:
+	if i==11 and p.cargo:
 		var load_at:=at+Vector2(15 if dir.x<0 else -15,-26)
 		for j in 3:
 			var c:=load_at+Vector2(4*j-4,-3*abs(j-1))
@@ -68,6 +70,14 @@ static func unit(v,p,at:Vector2,tint:Color):
 			v.surface.draw_circle(end,2.6,Color("ffe7aa"))
 	if i==4 and p.deployed:
 		for side in [-1,1]: v.surface.draw_line(at+Vector2(17*side,-18),at+Vector2(35*side,0),v.GOLD,4,true)
+
+static func fallen(v,p,at:Vector2,tint:Color):
+	var role:int=p.variant
+	var src:=region(int(p.red!=v.g.rules.clan),role,2)
+	var dim:=Vector2(60,60)
+	v.surface.draw_set_transform(v.display_origin+at*v.zoom,-1.35,Vector2.ONE*v.zoom)
+	v.surface.draw_texture_rect_region(ELITE,Rect2(-30,-30,dim.x,dim.y),src,tint)
+	v.surface.draw_set_transform(v.display_origin,0,Vector2.ONE*v.zoom)
 
 static func site(v,clan:bool,id:int,r:Rect2,tint:Color):
 	var src:=Rect2((id%4)*313.5+1,(id/4)*313.5+1,311.5,311.5)
