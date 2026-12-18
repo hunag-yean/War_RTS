@@ -79,7 +79,7 @@ func impact(e:Dictionary,view:Rect2,age:float) -> void:
 	puff.show()
 	puff.restart()
 	puff.emitting=true
-	heat.append({"at":pt,"age":age,"heading":Vector2(e.facing).angle(),"red":e.red})
+	heat.append({"at":pt,"age":age,"weapon":e.get("weapon",0),"building":e.get("kind",Sim.GUARD)<=Sim.BARRACKS,"heading":Vector2(e.facing).angle(),"red":e.red})
 
 func illuminate(i:int,where:Vector2,energy:float,radius:float) -> void:
 	var light:=lights[i]
@@ -120,6 +120,23 @@ func _draw() -> void:
 		var angle:float=hit.heading
 		var shade:=Color("ffbc73") if hit.red else Color("d7f6ff")
 		var axis:=Vector2.from_angle(angle)
+		if hit.weapon in [5,6]:
+			var magic:=Color("ff9662") if hit.red else Color("83eaff")
+			for ring in 2:
+				draw_arc(center,5+t*(27+ring*16),0,TAU,40,Color(magic,1-t),2.4-ring,true)
+			for i in 8:
+				var ray:=axis.rotated(i*PI/4+t*.6)
+				draw_line(center+ray*18*t,center+ray*38*t,Color(magic,1-t),2,true)
+			continue
+		if hit.building or hit.weapon in [1,4,8,10]:
+			var heavy:bool=hit.building or hit.weapon in [4,10]
+			var color:=Color("edb870") if hit.building else (Color("b9b1a5") if heavy else shade)
+			for i in (12 if heavy else 5):
+				var vel:=axis.rotated(sin(i*15.3)*(2.8 if heavy else 1.2))*(19+fmod(i*8.67,24))
+				var tip:=center+vel*t+Vector2(0,50*t*t-29*t)
+				draw_line(tip,tip-vel*.17,Color(color,1.-t),3.2 if heavy else 1.6,true)
+			if heavy: draw_circle(center,8+t*27,Color(color,.25*(1-t)))
+			continue
 		var pivot:=center-axis*26
 		# A tapering sword trail sweeps past the contact point.
 		for j in 10:

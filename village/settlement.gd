@@ -1621,7 +1621,7 @@ func fight(p: Piece) -> void:
 		return
 	var contact:=p.at.clamp(target.area.position,target.area.end-Vector2i.ONE)
 	effects.append({"style":"impact","pos":contact,"area":Rect2i(contact,Vector2i.ONE),
-		"age":tick,"life":2,"red":p.red,"facing":p.facing,"kind":target.kind})
+		"age":tick,"life":2,"red":p.red,"facing":p.facing,"kind":target.kind,"weapon":p.variant})
 	hit(target,damage)
 	if result!="": return
 	cue("siege" if target.kind<=BARRACKS else ("block" if p.red else "blade"),contact)
@@ -1650,7 +1650,7 @@ func resolve_shots():
 		var victim:Piece=things.get(shot[5])
 		var kind:=victim.kind if victim else GUARD
 		effects.append({"style":"impact","pos":cell,"area":Rect2i(cell,Vector2i.ONE),
-			"age":tick,"life":2,"red":shot[4],"facing":cell-shot[0],"kind":kind})
+			"age":tick,"life":2,"red":shot[4],"facing":cell-shot[0],"kind":kind,"weapon":shot[7]})
 		if shot[7]==6:
 			for other:Piece in forces.values():
 				if other.red!=shot[4] and other!=victim and other.kind>=WORKER and other.near(cell)<=2: hit(other,13)
@@ -1658,7 +1658,9 @@ func resolve_shots():
 			hit(victim,shot[6])
 			if shot[4]: report_attack(victim)
 			if result!="": return
-			cue("siege" if shot[7]==4 else "block",cell)
+			var sound:String={1:"bolt",8:"bolt",4:"stone",5:"arcane",6:"arcane"}.get(shot[7],"block")
+			cue(sound,cell)
+			if kind<=BARRACKS: cue("debris",cell)
 
 var broken:=false
 var bridge_job:=0

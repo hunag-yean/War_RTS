@@ -2,8 +2,10 @@ extends Node
 ## Real time limits stay constant at double game speed. Combat and work sounds
 ## share the visible field, while orders, horns and the end cadence have their own voices.
 const S=preload("res://settlement.gd")
-const FIGHT=["blade","block","siege","arrow","shield","pierce","ward","spell","draw","timber"]
+var pans:Array[AudioEffectPanner]=[]
+const FIGHT=["arcane","bolt","debris","stone","blade","block","siege","arrow","shield","pierce","ward","spell","draw","timber"]
 const CLIPS:={
+	"arcane":[3,-13,.32],"bolt":[3,-11,.19],"debris":[3,-11,.38],"stone":[3,-10,.32],
 	"shield":[3,-11,.24],"pierce":[3,-12,.21],"draw":[3,-15,.3],
 	"spell":[3,-14,.35],"ward":[3,-16,.56],"timber":[3,-12,.43],
 	"arrow":[3,-12,.18],"hooves":[3,-16,.40],
@@ -107,6 +109,21 @@ func _ready() -> void:
 		var ch:=AudioStreamPlayer.new()
 		add_child(ch)
 		channels.append(ch)
+		if i<7:
+			var pan:=AudioEffectPanner.new()
+			pans.append(pan)
+			var bus:=AudioServer.bus_count
+			AudioServer.add_bus()
+			AudioServer.set_bus_name(bus,"Field%d_%d"%[get_instance_id(),i])
+			AudioServer.add_bus_effect(bus,pan)
+			ch.bus=AudioServer.get_bus_name(bus)
+			ch.playback_type=AudioServer.PLAYBACK_TYPE_STREAM
+
+func _exit_tree():
+	for i in pans.size():
+		var bus:=AudioServer.get_bus_index("Field%d_%d"%[get_instance_id(),i])
+		if bus>0: AudioServer.remove_bus(bus)
+	pans.clear()
 
 func stop_all() -> void:
 	silence()
@@ -115,7 +132,7 @@ func stop_all() -> void:
 	for ch in channels: ch.stop()
 	cooldown.clear()
 
-func play(key:String,distance:=0.) -> void:
+func play(key:String,distance:=0.,balance:=0.) -> void:
 	if key in ["attack","hurt"]:
 		respond(key)
 		return
@@ -139,6 +156,7 @@ func play(key:String,distance:=0.) -> void:
 			while voice<(4 if combat else 7) and channels[voice].playing: voice+=1
 			if voice==(4 if combat else 7): return
 	var ch:=channels[voice]
+	if voice<pans.size(): pans[voice].pan=clampf(balance,-.78,.78)
 	var index:int=cursor.get(key,0)
 	var count:int=CLIPS[key][0]
 	ch.stream=samples[key][index]
@@ -155,9 +173,19 @@ func mix(g:S,view:Rect2,dt:float,muted:bool) -> void:
 	if not muted:
 		for key in g.cues:
 			if g.result!="" and key!=g.result: continue
+			var best:=INF
+			var balance:=0.
 			for at:Vector2i in g.cues[key]:
-				if at==S.INVALID or (g.sight.visible(at) and view.has_point((Vector2(at)+Vector2(.5,.5))*Vector2(32,24))):
-					var offset:=Vector2(at)*Vector2(32,24)-view.get_center()
-					play(key,0. if at==S.INVALID else offset.length()/maxf(1.,view.size.length()*.5))
+				if at==S.INVALID:
+					best=0.
+					balance=0.
 					break
+				var pos:=(Vector2(at)+Vector2(.5,.5))*Vector2(32,24)
+				if not view.has_point(pos) or not g.sight.visible(at): continue
+				var offset:=pos-view.get_center()
+				var distance:=offset.length()/maxf(1.,view.size.length()*.5)
+				if distance<best:
+					best=distance
+					balance=offset.x/maxf(1.,view.size.x*.5)
+			if best<INF: play(key,best,balance)
 	g.cues.clear()
