@@ -15,21 +15,20 @@ var dry_graph:Flow
 var dry_fields:Dictionary={}
 const RED_NAMES := ["赤牙主堡","赤牙獸欄","赤牙兵營","金礦","樹木","赤牙苦工","盾衛","赤牙戰士"]
 const RED_COST := [55,10]
-const RED_TIME := 4
+const RED_TIME := 8
 const INVALID := Vector2i(-99,-99)
 enum { HALL, FARM, BARRACKS, MINE, TREE, WORKER, GUARD, RAIDER }
 const NAMES := ["城鎮中心","農舍","兵營","金礦","樹木","農民","王國盾衛","赤牙戰士"]
-const SIZE := [Vector2i(8,5),Vector2i(5,3),Vector2i(6,4),Vector2i(6,4),Vector2i(2,2)]
+const SIZE := [Vector2i(8,5),Vector2i(5,3),Vector2i(6,4),Map.MINE_SIZE,Vector2i(2,2)]
 const COST := [[200,160],[80,65],[140,90],[0,0],[0,0],[55,0],[80,10]]
 const TIMES := [18,9,13,0,0,6,8]
 const HEALTH := [1150,360,670,2200,100,74,160,116]
-const WAVES := [5,8,12]
+const RED_ARMY_LIMIT := 9
 const GAME_LIMIT := 36
 
 class Piece:
 	var id: int
 	var red := false
-	var deployed := false
 	var kind: int
 	var area: Rect2i
 	var at: Vector2i
@@ -41,6 +40,7 @@ class Piece:
 	var task := "idle"
 	var target := 0
 	var resource := 0
+	var resume_gather:=0
 	var cargo := 0
 	var cargo_kind := 0
 	var goal := INVALID
@@ -48,6 +48,8 @@ class Piece:
 	var wait := 0
 	var work := 0
 	var animation := 0
+	var last_strike:=-100
+	var shield_until:=0
 	var flash := 0
 	var queue := 0
 	var trained := 0
@@ -68,6 +70,7 @@ class Piece:
 		task = "idle"
 		target = 0
 		resource = 0
+		resume_gather=0
 		work = 0
 		goal = INVALID
 		home = at
@@ -87,13 +90,11 @@ var uid := 0
 var gold := 280
 var wood := 210
 var tick := 0
-var wave := 0
-var attackers := 0
 var slain := 0
-var remaining := -1
 var result := ""
 var note := ""
 var note_time := 0
+var threat_until:=0
 var formations := 0
 var recruited := 0
 var built := 0
@@ -104,7 +105,8 @@ var red_wood := 165
 var red_delivered := 0
 var red_trained := 0
 var conquered := false
-var alarm := false
+const Front=preload("res://front.gd")
+var front:=Front.new()
 var rebuild_after := 0
 var garrison_index := 0
 
@@ -126,6 +128,8 @@ func _init(number:=Map.DEMO) -> void:
 		var a:=add(RAIDER,land.red.rank(i),true)
 		a.facing=land.blue.center-land.red.center
 	refresh_graph()
+	front.begin(tick)
+	front.dispatch(self)
 	red_strategy()
 	update_sight()
 
@@ -141,6 +145,10 @@ func update_sight() -> void:
 		if p.kind==HALL: radius=15
 		if p.progress<1: radius=3
 		observers[Vector3i(c.x,c.y,radius)]=true
+	for i in 2:
+		if front.posts[i].side==Front.BLUE:
+			var c:=land.posts[i]
+			observers[Vector3i(c.x,c.y,11)]=true
 	sight.update(observers)
 	# Remember the appearance of stationary objects, never live data or enemy units.
 	for id in known.keys():
@@ -183,7 +191,10 @@ func refresh_graph() -> void:
 	if land.bridge.has_area():
 		var dry:=map.duplicate(true)
 		for c in cells(land.bridge): dry[c.y][c.x]=1
-		dry_graph=Flow.new(dry)
+		# Both flow fields share immutable neighbour lists except for the deck
+		# and its one-cell rim, including diagonals around a blocked corner.
+		dry_graph=Flow.new(dry,graph.edges.duplicate())
+		for c in cells(land.bridge.grow(1)): dry_graph.rebuild_edges(c)
 	fields.clear()
 	dry_fields.clear()
 
@@ -256,6 +267,8 @@ func site_problem(k: int, corner: Vector2i, red:=false) -> String:
 		for x in range(site.position.x,site.end.x):
 			if not red and not sight.visible(Vector2i(x,y)): return "請先派人偵察整片工地"
 			if terrain[y][x]: return "山崖與水域無法建造"
+	for spot:Vector2i in land.posts+land.stops:
+		if site.has_point(spot): return "烽火臺和補給車停靠處需保持暢通"
 	if land.bridge.has_area() and land.bridge.grow(1).intersects(site): return "橋面與橋頭需保持暢通"
 	if not red and not conquered and site.intersects(Rect2i(land.red.hall,SIZE[HALL]).grow(4)):
 		return "離赤牙主堡太近"
@@ -268,6 +281,15 @@ func site_problem(k: int, corner: Vector2i, red:=false) -> String:
 
 func valid_site(k: int, corner: Vector2i) -> bool:
 	return site_problem(k,corner)==""
+
+func destination_for_building(k:int,plan:Vector2i) -> Vector2i:
+	for radius in range(1,13):
+		for y in range(-radius,radius+1):
+			for x in range(-radius,radius+1):
+				if maxi(absi(x),absi(y))!=radius: continue
+				var c:=plan+Vector2i(x,y)
+				if valid_site(k,c): return c
+	return INVALID
 
 func build(k: int, corner: Vector2i, ids: Array) -> bool:
 	var problem:=site_problem(k,corner)
@@ -395,6 +417,31 @@ func find_red(kind:int) -> Piece:
 		if p.red and p.kind==kind: return p
 	return null
 
+func secure(ids:Array,cell:Vector2i) -> void:
+	if cell not in land.posts and (not front.expected() or cell!=land.stops[front.lane]): return
+	for id in ids:
+		var p:Piece=things.get(id)
+		if not p or p.kind!=GUARD or p.red: continue
+		p.stop()
+		p.task="secure"
+		p.goal=cell
+		p.home=station(p,cell)
+
+# Assign a clear position beside the objective, without blocking or revealing hidden troops.
+func station(p:Piece,cell:Vector2i) -> Vector2i:
+	var used:={}
+	for q:Piece in things.values():
+		if q!=p and not q.red and q.task=="secure": used[q.home]=true
+	var f:=route(Rect2i(cell,Vector2i.ONE),true,detour(p))
+	var offsets:=[Vector2i(-2,0),Vector2i(2,0),Vector2i(0,2),Vector2i(-1,1),Vector2i(1,1),Vector2i(0,-2)]
+	if cell in land.posts:
+		offsets=[Vector2i(-2,1),Vector2i(2,1),Vector2i(0,3),Vector2i(-2,-1),Vector2i(2,-1),Vector2i(-1,2),Vector2i(1,2)]
+	for offset:Vector2i in offsets:
+		var slot:=cell+offset
+		if f.distance_at(slot)<=3 and not used.has(slot) and not land.bridge.has_point(slot): return slot
+	return cell
+	event="order"
+
 func assault(ids:Array) -> void:
 	var keep:=find_red(HALL)
 	if not keep: return
@@ -415,29 +462,6 @@ func scout(p:Piece) -> void:
 	var c:=path[mini(i+7,path.size()-1)]
 	if not graph.open(c): c=destination(c,{},avoid_bridge)
 	if c!=INVALID: advance(p,route(Rect2i(c,Vector2i.ONE),true,detour(p)))
-
-func reserve() -> int:
-	return count(RAIDER,false,true)-attackers
-
-func start_wave() -> void:
-	if wave>=WAVES.size() or attackers>0 or result!="" or conquered: return
-	if wave>0 and remaining>0 and reserve()<WAVES[wave]:
-		alert("敵方仍在集結，可先出兵反攻")
-		return
-	# Only trained warriors take the field. Destroyed supply lines delay attacks.
-	for a:Piece in things.values():
-		if not a.red or a.kind!=RAIDER or a.deployed: continue
-		a.stop()
-		a.deployed=true
-		attackers+=1
-		if attackers>=WAVES[wave]: break
-	if attackers==0:
-		remaining=25
-		alert("赤牙援軍中斷，趁機攻下主堡")
-		return
-	wave+=1
-	remaining=-1
-	alert("第 %d 波來襲！請留意視野邊緣" % wave,"wave")
 
 func red_project(k:int, plan:Vector2i) -> Piece:
 	if red_gold<COST[k][0] or red_wood<COST[k][1] or tick<rebuild_after: return null
@@ -499,17 +523,30 @@ func red_strategy() -> void:
 			p.task="gather"
 			if node.kind==MINE: miners+=1
 			else: loggers+=1
+	# Red can spare a raider only with a working economy and a foothold outside camp.
+	# A lost raider must be replaced by training a real unit before another can leave.
+	var army:=count(RAIDER,false,true)
+	if army>=RED_ARMY_LIMIT and camp and camp.progress>=1 and red_gold>=350 and red_wood>=100:
+		send_raider()
 	if pop(true)>=cap(true): return
 	if laborers<3 and keep.queue==0 and red_gold>=COST[WORKER][0]:
 		red_gold-=COST[WORKER][0]
 		keep.queue=1
 		return
-	if not camp or camp.progress<1 or camp.queue>0 or wave>=WAVES.size(): return
-	if reserve()>=WAVES[wave]+2: return
+	if not camp or camp.progress<1 or camp.queue>0 or army>=RED_ARMY_LIMIT: return
 	if red_gold>=RED_COST[0] and red_wood>=RED_COST[1]:
 		red_gold-=RED_COST[0]
 		red_wood-=RED_COST[1]
 		camp.queue=1
+
+func send_raider() -> void:
+	if not front.posts.any(func(post):return post.side==Front.RED): return
+	var scout:Piece
+	for p:Piece in things.values():
+		if p.kind!=RAIDER: continue
+		if p.task=="raid" or (p.task=="idle" and p.last_strike>=tick-10): return
+		if p.task=="idle" and p.hp==p.total: scout=p
+	if scout: scout.task="raid"
 
 func red_train(b:Piece) -> void:
 	if not b.queue or pop(true)>cap(true): return
@@ -539,19 +576,6 @@ func destroy(p: Piece, demolish:=false) -> void:
 		occupied.erase(p.at)
 		effect(p,"",Color.WHITE,"fall",5)
 		if p.red: slain+=1
-		if p.deployed:
-			attackers-=1
-			if attackers==0:
-				for ally:Piece in things.values():
-					if not ally.red and ally.kind in [GUARD,WORKER]: ally.hp=ally.total
-				if wave==WAVES.size():
-					result="won"
-					event="won"
-				else:
-					remaining=300
-					gold+=55
-					wood+=35
-					alert("守住了！全軍治療，補給 55 金、35 木","won")
 		return
 	if p.kind==TREE:
 		effect(p,"",Color.WHITE,"stump",26)
@@ -560,10 +584,9 @@ func destroy(p: Piece, demolish:=false) -> void:
 		if p.red:
 			if p.kind==HALL:
 				conquered=true
+				front.finish()
 				result="won"
 				event="won"
-				remaining=-1
-				attackers=0
 				for a:Piece in things.values():
 					if not a.red: continue
 					if a.kind>=WORKER: occupied.erase(a.at)
@@ -583,11 +606,7 @@ func destroy(p: Piece, demolish:=false) -> void:
 	refresh_graph()
 
 func hit(p: Piece, amount: int) -> void:
-	if p.red and not alarm:
-		alarm=true
-		if wave==0 and remaining<0:
-			remaining=150
-			alert("赤牙營地響起警報，敵軍即將反擊","wave")
+	if p.shield_until>tick: amount=maxi(1,amount-4)
 	p.hp-=amount
 	p.flash=tick+1
 	effect(p,"−"+str(amount),Color("ffce9b"))
@@ -682,7 +701,10 @@ func labor(p: Piece) -> void:
 		if p.red: red_wood-=1
 		else: wood-=1
 		site.hp=mini(site.total,site.hp+24)
-	if site.hp>=site.total and site.progress>=1: p.stop()
+	if site.hp>=site.total and site.progress>=1:
+		var resume:Piece=things.get(p.resume_gather)
+		p.stop()
+		if resume: order([p.id],resume.at,resume.id)
 
 func train(b: Piece) -> void:
 	if b.queue==0 or b.progress<1 or pop()>cap(): return
@@ -711,7 +733,7 @@ func enemy_target(p: Piece) -> Piece:
 	for q: Piece in things.values():
 		if q.red or q.kind in [MINE,TREE]: continue
 		var d:=q.near(p.at)
-		if not p.deployed and d>1 and (q.near(land.red.center)>13 or d>8 or q.near(p.home)>7): continue
+		if p.task!="raid" and d>1 and (q.near(land.red.center)>13 or d>8 or q.near(p.home)>7): continue
 		if q.kind>=WORKER and d>6:
 			if d<far:
 				far=d
@@ -727,6 +749,26 @@ func return_to_post(p:Piece) -> void:
 	if p.at!=p.home and p.task=="idle" and graph.open(p.home) and not occupied.has(p.home):
 		advance(p,route(Rect2i(p.home,Vector2i.ONE),true,detour(p)))
 
+func secure_target(p:Piece) -> Piece:
+	var radius:=2 if p.goal in land.stops else Front.RADIUS
+	var inside:=p.at.distance_squared_to(p.goal)<=radius*radius
+	var foe:=closest(p,GUARD if p.red else RAIDER,1)
+	if foe: return foe
+	if inside:
+		# Opponents on opposite edges of the same circle must engage.
+		for q:Piece in things.values():
+			if q.red==p.red or q.kind not in [GUARD,RAIDER]: continue
+			if not p.red and not seen(q): continue
+			if q.at.distance_squared_to(p.goal)<=radius*radius: return q
+	if p.at==p.home or (inside and occupied.has(p.home)): return null
+	if not graph.open(p.home): p.home=p.goal
+	var path:=route(Rect2i(p.home,Vector2i.ONE),true,detour(p))
+	if path.distance_at(p.at)==Flow.INF_COST:
+		if not p.red: alert("道路阻斷，無法抵達")
+		p.stop()
+	else: advance(p,path)
+	return null
+
 func fight(p: Piece) -> void:
 	var target: Piece
 	if p.task=="scout" and keep_found:
@@ -735,9 +777,10 @@ func fight(p: Piece) -> void:
 			p.task="assault"
 			p.target=keep.id
 		else: p.stop()
-	if p.kind==RAIDER:
+	if p.task=="secure": target=secure_target(p)
+	elif p.kind==RAIDER:
 		target=enemy_target(p)
-		if not target and not p.deployed: return_to_post(p)
+		if not target and p.task!="raid": return_to_post(p)
 	elif p.task=="scout":
 		target=closest(p,RAIDER,4)
 		if not target:
@@ -767,15 +810,24 @@ func fight(p: Piece) -> void:
 	if not target or not approach(p,target): return
 	if p.wait>tick: return
 	p.wait=tick+(5 if p.kind==GUARD else 6)
+	p.last_strike=tick
 	p.animation=tick+2
-	var damage:=24 if p.kind==GUARD else (11+wave*2 if p.kind==RAIDER else 6)
+	var damage:=24 if p.kind==GUARD else (14 if p.kind==RAIDER else 6)
 	if target.kind<=BARRACKS: damage+=10
-	# Barracks support defenders near their home base. Deployed raiders lose that bonus.
-	if p.kind==RAIDER and not p.deployed and count(BARRACKS,true,true)>0: damage=22
-	if target.kind==RAIDER and not target.deployed and count(BARRACKS,true,true)>0:
+	# Barracks support defenders near their home base. Field patrols and raiders lose that bonus.
+	if p.kind==RAIDER and p.task not in ["raid","secure"] and count(BARRACKS,true,true)>0: damage=22
+	if target.kind==RAIDER and target.task not in ["raid","secure"] and count(BARRACKS,true,true)>0:
 		damage=maxi(1,damage-6)
+	# Emit the point of contact, including the nearest edge of a large building.
+	var contact:=p.at.clamp(target.area.position,target.area.end-Vector2i.ONE)
+	effects.append({"style":"impact","pos":contact,"area":Rect2i(contact,Vector2i.ONE),
+		"age":tick,"life":2,"red":p.red,"facing":p.facing,"kind":target.kind})
 	hit(target,damage)
+	if result!="": return
 	event="strike"
+	if p.red and target.kind<=BARRACKS:
+		if tick>=threat_until: event="warning"
+		threat_until=tick+20
 
 var crossings:={}
 func step() -> void:
@@ -786,10 +838,9 @@ func step() -> void:
 	crossings.clear()
 	while not effects.is_empty() and effects[0].age+effects[0].life<tick:
 		effects.pop_front()
-	if remaining>0:
-		remaining-=1
-		if remaining==0: start_wave()
-	if tick%5==0: red_strategy()
+	if tick%5==0:
+		red_strategy()
+		front.dispatch(self)
 	for p: Piece in things.values():
 		if result!="": break
 		if not things.has(p.id): continue
@@ -813,8 +864,9 @@ func step() -> void:
 			labor(p)
 		else:
 			fight(p)
+	if result=="": front.update(self)
 	update_sight()
 	if result=="" and count(HALL)==0 and (count(WORKER)==0 or not afford(HALL)):
 		result="lost"
 		event="lost"
-
+	if result=="lost": front.finish()

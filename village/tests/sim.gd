@@ -45,12 +45,15 @@ func _initialize():
 	check(g.count(S.GUARD)==7,"train")
 	g.order(guards,g.defense_point())
 	for i in 32:g.step()
-	g.start_wave()
-	for i in 1450:
+	var raids:=0
+	for i in 500:
 		g.step()
-		if g.result!="":break
-	print("Outcome ",g.result," tick ",g.tick," wave ",g.wave," slain ",g.slain," left ",g.attackers)
-	check(g.result!="","combat terminates")
+		var marching:=0
+		for p:S.Piece in g.things.values():
+			if p.task=="raid": marching+=1
+		check(marching<=1,"only a single roaming attacker")
+		raids=maxi(raids,marching)
+	check(g.result=="" and raids>0 and not g.conquered,"defending alone cannot win")
 	var rebuild=S.new()
 	var crew=get_ids(rebuild,S.WORKER)
 	var center:S.Piece=rebuild.things[get_ids(rebuild,S.HALL)[0]]
@@ -67,8 +70,9 @@ func _initialize():
 	check(rebuild.count(S.HALL,true)==1 and rebuild.cap()==10,"town restored")
 	var bare=S.new()
 	for id in get_ids(bare,S.GUARD)+get_ids(bare,S.WORKER):bare.destroy(bare.things[id])
-	bare.start_wave()
-	for i in 480: bare.step()
+	for i in 1000:
+		bare.step()
+		if bare.result!="": break
 	check(bare.result=="lost","unprotected hall falls")
 	print("PASS" if ok else "FAIL")
 	quit(int(not ok))

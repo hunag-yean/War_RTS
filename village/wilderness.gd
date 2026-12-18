@@ -5,7 +5,8 @@ const BOUNDS:=Rect2i(1,2,62,61)
 const DEMO:=60811
 const NONE:=Vector2i(-1,-1)
 const HALL_SIZE:=Vector2i(8,5)
-const MINE_SIZE:=Vector2i(6,4)
+const MINE_SIZE:=Vector2i(5,3)
+const MINE_GATE:=Vector2i(2,3)
 const TREE_SIZE:=Vector2i(2,2)
 const DIRS:=[Vector2i.LEFT,Vector2i.DOWN,Vector2i.RIGHT,Vector2i.UP]
 
@@ -56,6 +57,8 @@ var grass:Array[Vector2i]=[]
 var lakes:Array[Vector2i]=[]
 var main_path:Array[Vector2i]=[]
 var flank_path:Array[Vector2i]=[]
+var posts:Array[Vector2i]=[]
+var stops:Array[Vector2i]=[]
 var scout_path:Array[Vector2i]=[]
 var rng:=RandomNumberGenerator.new()
 var noise:=FastNoiseLite.new()
@@ -79,7 +82,7 @@ func _init(map_number:=DEMO) -> void:
 		if not roads(): continue
 		if not highlands(): continue
 		forest()
-		if connected(): break
+		if connected() and place_posts(): break
 	# Only open the deck after validating both land routes with the final forest in place.
 	for y in range(bridge.position.y,bridge.end.y):
 		for x in range(bridge.position.x,bridge.end.x): terrain[y][x]=0
@@ -295,7 +298,7 @@ func roads() -> bool:
 	road(main_path)
 	road(flank_path)
 	var entrances:Array[Vector2i]=[]
-	for m in mines: entrances.append(m+Vector2i(3,4))
+	for m in mines: entrances.append(m+MINE_GATE)
 	if bridge.has_area():
 		for d in [-3,3]: entrances.append(bridge.get_center()+Vector2i(d,0))
 	for end in entrances:
@@ -344,8 +347,42 @@ func connected() -> bool:
 	for r in footprints: grid.fill_solid_region(r)
 	if trees.size()<135: return false
 	for m in mines:
-		if grid.get_id_path(blue.gate,m+Vector2i(3,4)).is_empty(): return false
+		if grid.get_id_path(blue.gate,m+MINE_GATE).is_empty(): return false
 	return not grid.get_id_path(blue.gate,red.gate).is_empty()
+
+# Put the beacon beside the path and the wagon on the path. Both are walkable.
+# Use the closed-deck grid and no randomness, so bridges are never required.
+func place_posts() -> bool:
+	posts.clear()
+	stops.clear()
+	for path:Array[Vector2i] in [main_path,flank_path]:
+		var best:=INF
+		var post:=NONE
+		var stop:=NONE
+		for i in range(5,path.size()-5):
+			var c:Vector2i=path[i]
+			if c.distance_to(blue.gate)<10 or c.distance_to(red.gate)<10: continue
+			for d:Vector2i in DIRS:
+				var spot:=c+d
+				if grid.is_point_solid(spot) or terrain[spot.y][spot.x] or spot in path: continue
+				if bridge.has_area() and bridge.grow(2).has_point(spot): continue
+				if not posts.is_empty() and spot.distance_to(posts[0])<10: continue
+				var score:=absf(i-(path.size()-1)*.5)+absf(spot.distance_to(blue.gate)-spot.distance_to(red.gate))*.3
+				score+=maxi(0,7-spot.y)*2+(0 if d==Vector2i.UP else 1)
+				if score>=best: continue
+				for sign_value:int in [-1,1]:
+					var crate:=path[i+4*sign_value]
+					if crate.distance_to(spot)<3.5 or crate.distance_to(spot)>6: continue
+					if not posts.is_empty() and (crate.distance_to(posts[0])<7 or spot.distance_to(stops[0])<7): continue
+					if bridge.has_area() and bridge.grow(1).has_point(crate): continue
+					post=spot
+					stop=crate
+					best=score
+					break
+		if post==NONE: return false
+		posts.append(post)
+		stops.append(stop)
+	return true
 
 func decorate() -> void:
 	for i in 280:

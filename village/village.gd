@@ -1,4 +1,5 @@
 extends Node2D
+const FrontView=preload("res://front_view.gd")
 const Sim = preload("res://settlement.gd")
 const HALL=Sim.HALL
 const FARM=Sim.FARM
@@ -51,6 +52,9 @@ const MUTED:=Color("bfced6")
 const MINT:=Color("7ef1a5")
 const RED:=Color("ff8868")
 const FACE=preload("res://art/Village.otf")
+const Opening=preload("res://opening.gd")
+var guide_open:=true
+var following:=false
 var g: Sim
 var selected: Array=[]
 var groups:={}
@@ -80,12 +84,35 @@ var sounds:={}
 var channels: Array[AudioStreamPlayer]=[]
 var audio_index:=0
 
+const TerrainTiles=preload("res://terrain_tiles.gd")
+const Effects=preload("res://field_fx.gd")
+const Guard=preload("res://guard_rig.tscn")
+var tiles:TerrainTiles
+var field:=Node2D.new()
+var fx:=Effects.new()
+var rig:=Guard.instantiate()
+var surface:Node2D
+const METAL:=[preload("res://art/impact_metal_medium_000.ogg"),
+	preload("res://art/impact_metal_medium_002.ogg"),preload("res://art/impact_metal_heavy_002.ogg")]
+const WOOD_HIT:=preload("res://art/impact_wood_heavy_000.ogg")
+var enhanced:=true
+var display_origin:=Vector2.ZERO
+
 func _ready() -> void:
+	light_mask=0
+	field.z_index=-2
+	field.draw.connect(draw_world)
+	add_child(field)
+	fx.z_index=-1
+	add_child(fx)
+	add_child(rig)
 	setup_sound()
 	restart()
 
 func restart(number:=Sim.Map.DEMO) -> void:
 	g=Sim.new(number)
+	guide_open=true
+	following=false
 	mist=Mist.new()
 	preview=true
 	started=false
@@ -93,6 +120,12 @@ func restart(number:=Sim.Map.DEMO) -> void:
 	ground_layer=GroundLayer.new()
 	add_child(ground_layer)
 	ground_layer.paint(g.land)
+	if is_instance_valid(tiles): tiles.queue_free()
+	tiles=TerrainTiles.new()
+	tiles.z_index=-3
+	add_child(tiles)
+	tiles.setup(g.land,ground_layer.get_texture())
+	fx.clear()
 	guide_stamp=Vector3i(-1,-1,-1)
 	selected=ids(GUARD)
 	groups.clear()
@@ -104,6 +137,7 @@ func restart(number:=Sim.Map.DEMO) -> void:
 	atlas=false
 	focus_base(g.land.blue.center)
 	show_chart()
+	refresh_display(0,[])
 	down=false
 	tag_time=0
 	cancel()
@@ -115,9 +149,9 @@ func setup_sound() -> void:
 		ch.volume_db=-17
 		add_child(ch)
 		channels.append(ch)
-	for k in ["build","done","strike","wave","drop","order","crash","won","lost"]:
-		var freq:float={"build":290,"done":690,"strike":190,"wave":136,"drop":820,"order":440,"crash":88,"won":525,"lost":149}[k]
-		var len:float=.7 if k in ["wave","won","lost"] else (.08 if k in ["strike","order"] else .28)
+	for k in ["build","done","strike","warning","drop","order","crash","won","lost"]:
+		var freq:float={"build":290,"done":690,"strike":190,"warning":136,"drop":820,"order":440,"crash":88,"won":525,"lost":149}[k]
+		var len:float=.7 if k in ["warning","won","lost"] else (.08 if k in ["strike","order"] else .28)
 		var bytes:=PackedByteArray()
 		bytes.resize(int(len*22050)*2)
 		for i in bytes.size()/2:
@@ -133,26 +167,76 @@ func setup_sound() -> void:
 		sounds[k]=wav
 
 func _process(dt: float) -> void:
+	var impacts:=[]
+	var delta:=0.0
 	if not atlas and not help and confirm=="" and g.result=="" and not pan and not minimap_drag:
 		var direction:=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 		if direction!=Vector2.ZERO:
+			following=false
 			offset-=direction*dt*680.0
 			clamp_pan()
 	if not atlas and not paused and not help and confirm=="" and g.result=="":
-		elapsed+=minf(.4,dt)*speed
+		delta=minf(.4,dt)*speed
+		elapsed+=delta
 		while elapsed>=Sim.STEP:
 			elapsed-=Sim.STEP
 			g.step()
+			if enhanced:
+				for e in g.effects:
+					if e.age==g.tick and e.style=="impact" and g.sight.sees(e.area): impacts.append(e)
+			if g.result!="": break
 		selected=selected.filter(func(id):return g.things.has(id) and g.seen(g.things[id]))
 		if place>=0 and filtered(WORKER).is_empty(): cancel()
+	if following and not atlas and g.result=="" and not paused and not help and confirm=="":
+		var team:=marching()
+		if team.is_empty():
+			following=false
+		else:
+			var center:=Vector2.ZERO
+			for p in team: center+=foot(p)
+			var dest:=FIELD.get_center()-(center/team.size()-Vector2(0,35))*zoom
+			offset=offset.lerp(dest,1.-exp(-dt*6.))
+			clamp_pan()
 	if g.event!="":
-		if not muted:
-			var channel:=channels[audio_index%channels.size()]
-			channel.stream=sounds[g.event]
-			channel.play()
-			audio_index+=1
+		if not muted: play_event(impacts)
 		g.event=""
 	tag_time=maxf(0,tag_time-dt)
+	refresh_display(delta,impacts)
+
+func play_event(impacts:Array) -> void:
+	# Mix at most one contact sample per rendered step, even for a full squad.
+	var channel:=channels[audio_index%channels.size()]
+	if enhanced and g.event=="strike":
+		var view:=Rect2(world(FIELD.position),FIELD.size/zoom)
+		var audible:=impacts.filter(func(e):return view.has_point(loc(e.pos)))
+		if audible.is_empty(): return
+		var structure:bool=audible.any(func(e):return e.kind<=BARRACKS)
+		channel.stream=WOOD_HIT if structure else METAL[audio_index%METAL.size()]
+		channel.volume_db=-9
+		channel.pitch_scale=.95+.025*(audio_index%5)
+	else:
+		channel.stream=sounds[g.event]
+		channel.pitch_scale=1
+		channel.volume_db=-17
+	channel.play()
+	audio_index+=1
+
+func refresh_display(dt:float,impacts:Array) -> void:
+	var now:=g.tick*Sim.STEP+elapsed
+	var view:=Rect2(world(FIELD.position),FIELD.size/zoom)
+	fx.visible=enhanced and not atlas
+	if fx.visible:
+		fx.update(g,dt,now,view,speed if dt>0 else 0.0)
+		for e in impacts: fx.impact(e,view,0)
+	display_origin=offset
+	if fx.visible:
+		display_origin+=fx.wobble
+		display_origin=display_origin.clamp((FIELD.end-WORLD*zoom).min(FIELD.position),FIELD.position)
+	fx.position=display_origin
+	fx.scale=Vector2.ONE*zoom
+	tiles.update_view(display_origin,zoom,now,enhanced)
+	refresh_actors()
+	field.queue_redraw()
 	queue_redraw()
 
 func ids(kind: int) -> Array:
@@ -173,7 +257,7 @@ func avatar_bounds(p:Sim.Piece) -> Rect2:
 		HALL: size=Vector2(292,265) if p.red else Vector2(303,273)
 		FARM: size=Vector2(164,143)
 		BARRACKS: size=Vector2(206,161)
-		MINE: size=Vector2(215,185)
+		MINE: size=Vector2(172,148)
 		TREE: size=Vector2(113,122) if p.variant!=1 else Vector2(99,143)
 		WORKER: size=Vector2(49,64) if p.red else Vector2(47,59)
 		GUARD: size=Vector2(80,79)
@@ -205,29 +289,29 @@ func site() -> Vector2i:
 func ellipse(center:Vector2, radius:Vector2, color:Color, width:=0.0) -> void:
 	var pts:=PackedVector2Array()
 	for i in 33: pts.append(center+Vector2.from_angle(TAU*i/32)*radius)
-	if width>0: draw_polyline(pts,color,width,true)
-	else: draw_colored_polygon(pts,color)
+	if width>0: surface.draw_polyline(pts,color,width,true)
+	else: surface.draw_colored_polygon(pts,color)
 
 func caption(p:Vector2,s:String,size:int,color:Color,wide:=0.0) -> void:
 	var align:=HORIZONTAL_ALIGNMENT_CENTER if wide>0 else HORIZONTAL_ALIGNMENT_LEFT
 	var w:=wide if wide>0 else -1.0
-	draw_string_outline(FACE,p,s,align,w,size,4,Color("121719c0"))
-	draw_string(FACE,p,s,align,w,size,color)
+	surface.draw_string_outline(FACE,p,s,align,w,size,4,Color("121719c0"))
+	surface.draw_string(FACE,p,s,align,w,size,color)
 
 func sprite(idx:int,rect:Rect2,flip:=false,mod:=Color.WHITE) -> void:
 	if flip:
 		rect.size.x*=-1
-	draw_texture_rect_region(PEOPLE,rect,PRECT[idx],mod)
+	surface.draw_texture_rect_region(PEOPLE,rect,PRECT[idx],mod)
 
 func house(idx:int,rect:Rect2,mod:=Color.WHITE) -> void:
-	draw_texture_rect_region(HOUSES,rect,HREG[idx],mod)
+	surface.draw_texture_rect_region(HOUSES,rect,HREG[idx],mod)
 
 func show_house(k:int,r:Rect2,red:bool,tint:=Color.WHITE) -> void:
-	if red: draw_texture_rect_region(FORT,r,RED_RECT[k],tint)
+	if red: surface.draw_texture_rect_region(FORT,r,RED_RECT[k],tint)
 	else: house(k,r,tint)
 
 func show_tree(v:int,r:Rect2,tint:=Color.WHITE) -> void:
-	if v>=3: draw_texture_rect_region(GROVE,r,TREE_RECT[v-3],tint)
+	if v>=3: surface.draw_texture_rect_region(GROVE,r,TREE_RECT[v-3],tint)
 	else: sprite(12+v,r,false,tint)
 
 func shadow(pt:Vector2,scale:Vector2) -> void:
@@ -236,6 +320,9 @@ func shadow(pt:Vector2,scale:Vector2) -> void:
 
 func draw_man(p:Sim.Piece,b:Rect2,tint:Color) -> void:
 	var pt:=foot(p)
+	if enhanced and p.kind==GUARD:
+		rig.render(surface,p,pt,tint,g.tick*Sim.STEP+elapsed)
+		return
 	var phase:=g.tick+elapsed/Sim.STEP
 	var moving:=p.at!=p.prev
 	var strike:=p.animation>g.tick
@@ -272,7 +359,7 @@ func draw_man(p:Sim.Piece,b:Rect2,tint:Color) -> void:
 		var rect:=Rect2(pt-Vector2(dim.x*.5,dim.y),dim)
 		if left:
 			rect.size.x*=-1
-		draw_texture_rect_region(tex.atlas,rect,tex.region,tint)
+		surface.draw_texture_rect_region(tex.atlas,rect,tex.region,tint)
 
 func fire(b:Rect2,n:int) -> void:
 	var t:=g.tick+elapsed/Sim.STEP
@@ -281,19 +368,22 @@ func fire(b:Rect2,n:int) -> void:
 		var flame:=b.position+Vector2(.22+.56*(i%3)/2.0,.64)*b.size
 		flame+=Vector2(8*sin(11*f+i),-58*f)
 		var r:=11*(1-f)
-		draw_circle(flame+Vector2(5,-32),r*1.7,Color(.16,.13,.11,.33*(1-f)))
-		draw_circle(flame,r,Color(1,.21,.01,.77))
-		draw_circle(flame+Vector2(0,3),r*.62,Color("ffdf60"))
+		surface.draw_circle(flame+Vector2(5,-32),r*1.7,Color(.16,.13,.11,.33*(1-f)))
+		surface.draw_circle(flame,r,Color(1,.21,.01,.77))
+		surface.draw_circle(flame+Vector2(0,3),r*.62,Color("ffdf60"))
 
 func draw_entity(p:Sim.Piece,hot:bool) -> void:
 	var pt:=foot(p)
 	var b:=avatar_bounds(p)
 	var chosen:=not atlas and selected.has(p.id)
-	var tone:=Color(1.65,.64,.52) if p.flash>g.tick else (Color(1.18,1.15,1.06) if hot else Color.WHITE)
+	var flash:=Color(1.22,.78,.7) if enhanced else Color(1.65,.64,.52)
+	var tone:=flash if p.flash>g.tick else (Color(1.18,1.15,1.06) if hot else Color.WHITE)
 	var enemy:=p.red
 	var natural:=p.kind in [TREE,MINE]
 	var r:=Vector2(b.size.x*.42,b.size.y*(.145 if p.kind>=WORKER else .13))
 	shadow(pt-Vector2(0,r.y*.56),r)
+	if p.shield_until>g.tick and not atlas:
+		ellipse(pt-Vector2(0,5),r*1.22,Color("78f9ff"),2)
 	if chosen or hot:
 		var c:=RED if enemy else (GOLD if natural else MINT)
 		ellipse(pt-Vector2(0,r.y*.34),r*1.09,Color("1e302caa"),4.3)
@@ -303,7 +393,7 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 	elif p.progress<1:
 		var h:=b.size.x*.7
 		var frame:=Rect2(b.position.x,b.end.y-h,b.size.x,h)
-		if enemy: draw_texture_rect_region(FORT,frame,Rect2(629,946,307,290))
+		if enemy: surface.draw_texture_rect_region(FORT,frame,Rect2(629,946,307,290))
 		else: house(4,frame)
 		if p.progress>.3: show_house(p.kind,b,enemy,Color(1,1,1,(p.progress-.3)*1.4))
 		if not atlas: caption(Vector2(pt.x-65,pt.y-12),"施工 %d%%"%floori(p.progress*100),14,CREAM,130)
@@ -311,19 +401,20 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 		show_house(p.kind,b,enemy,tone)
 		if not natural and p.hp < p.total*.62: fire(b,12 if p.hp<p.total*.3 else 6)
 		if chosen and p.rally!=Sim.INVALID:
-			draw_dashed_line(pt,loc(p.rally),MINT,2,7)
-			draw_circle(loc(p.rally),5,MINT)
+			surface.draw_dashed_line(pt,loc(p.rally),MINT,2,7)
+			surface.draw_circle(loc(p.rally),5,MINT)
 	if not atlas and ((p.hp<p.total and not natural) or hot or p.queue or p.progress<1):
-		var w:=46 if p.kind>=WORKER else 86
-		var bar:=Rect2(pt.x-w*.5,maxf(world(FIELD.position).y+6,b.position.y-6),w,6)
-		draw_rect(bar.grow(1.5),INK)
+		var small:=enhanced and p.kind>=WORKER
+		var w:=30 if small else (46 if p.kind>=WORKER else 86)
+		var bar:=Rect2(pt.x-w*.5,maxf(world(FIELD.position).y+6,b.position.y-6),w,4 if small else 6)
+		surface.draw_rect(bar.grow(1.5),INK)
 		var f:=float(p.hp)/p.total
 		if p.queue:
 			var delay:int=Sim.RED_TIME if p.red and p.kind==BARRACKS else Sim.TIMES[WORKER if p.kind==HALL else GUARD]
 			f=float(p.trained)/(5*delay)
 		elif p.progress<1: f=p.progress
 		bar.size.x*=clampf(f,0,1)
-		draw_rect(bar,GOLD if p.progress<1 or p.queue or natural else (RED if enemy else MINT))
+		surface.draw_rect(bar,GOLD if p.progress<1 or p.queue or natural else (RED if enemy else MINT))
 
 # Mark valid cursor centers so players can find enough room without guessing.
 func draw_sites() -> void:
@@ -338,11 +429,11 @@ func draw_sites() -> void:
 				if g.valid_site(place,c):
 					guides.append(loc(c+Vector2i(Vector2(Sim.SIZE[place])*.5)))
 	for center in guides:
-		draw_circle(center,4.7,Color("123625bc"))
-		draw_circle(center,2.9,MINT)
+		surface.draw_circle(center,4.7,Color("123625bc"))
+		surface.draw_circle(center,2.9,MINT)
 
 func terrain(r:Rect2) -> void:
-	draw_texture_rect(ground_layer.get_texture(),r,false)
+	surface.draw_texture_rect(ground_layer.get_texture(),r,false)
 
 func highlands() -> void:
 	for low:bool in [false,true]:
@@ -354,41 +445,51 @@ func highlands() -> void:
 			var h:=width*(.35 if low else .55)
 			var point_base:=Vector2(rect.position.x+rect.size.x*.5,rect.end.y)*CELL
 			shadow(point_base-Vector2(0,13),Vector2(width*.47,19 if low else 28))
-			draw_texture_rect_region(HIGHLANDS,Rect2(point_base-Vector2(width*.5,h-6),Vector2(width,h)),regions[i%2])
+			surface.draw_texture_rect_region(HIGHLANDS,Rect2(point_base-Vector2(width*.5,h-6),Vector2(width,h)),regions[i%2])
 	if g.land.bridge.has_area():
 		var center:=loc(g.land.bridge.get_center())
 		shadow(center+Vector2(0,25),Vector2(88,27))
-		draw_texture_rect_region(HIGHLANDS,Rect2(center-Vector2(96,42),Vector2(192,101)),DECKS[g.land.bridge_variant])
+		surface.draw_texture_rect_region(HIGHLANDS,Rect2(center-Vector2(96,42),Vector2(192,101)),DECKS[g.land.bridge_variant])
 
 func scenery() -> void:
 	for pos in g.land.grass:
 		var size:=Vector2(38,24) if pos.x%2==0 else Vector2(27,22)
 		var bounds:=Rect2(loc(pos)-size*.5,size)
-		if pos.y%3: draw_texture_rect_region(DETAILS,bounds,Rect2(945,647,303,269))
-		else: draw_texture_rect_region(GROVE,bounds,Rect2(17,792,333,244))
+		if pos.y%3: surface.draw_texture_rect_region(DETAILS,bounds,Rect2(945,647,303,269))
+		else: surface.draw_texture_rect_region(GROVE,bounds,Rect2(17,792,333,244))
 	for pos in g.land.rocks:
 		var size:=Vector2(63,44)
 		var r:=Rect2(loc(pos)-size*Vector2(.5,.8),size)
-		if pos.y%4==0: draw_texture_rect_region(GROVE,Rect2(r.position-Vector2(0,34),Vector2(78,84)),Rect2(20,371,323,341))
-		elif pos.x%2: draw_texture_rect_region(GROVE,r,Rect2(740,440,326,232))
-		else: draw_texture_rect_region(DETAILS,r,Rect2(634,640,292,270))
+		if pos.y%4==0: surface.draw_texture_rect_region(GROVE,Rect2(r.position-Vector2(0,34),Vector2(78,84)),Rect2(20,371,323,341))
+		elif pos.x%2: surface.draw_texture_rect_region(GROVE,r,Rect2(740,440,326,232))
+		else: surface.draw_texture_rect_region(DETAILS,r,Rect2(634,640,292,270))
 	for v:Vector2i in g.land.water:
 		if (v.x*31+v.y*23)%5==0 and not g.land.water.has(v+Vector2i.UP):
-			draw_texture_rect_region(DETAILS,Rect2(loc(v)-Vector2(19,28),Vector2(38,26)),Rect2(634,640,292,270))
+			surface.draw_texture_rect_region(DETAILS,Rect2(loc(v)-Vector2(19,28),Vector2(38,26)),Rect2(634,640,292,270))
 	highlands()
 	for red in [false,true]:
 		if red and (g.conquered or not g.keep_found): continue
 		var base:Sim.Map.Village=g.land.red if red else g.land.blue
 		var at:=loc(base.center+Vector2i(5*base.side,1))
 		var emblem:=Rect2(805,726,191,344) if red else Rect2(456,727,164,343)
-		draw_texture_rect_region(GROVE,Rect2(at-Vector2(18,85),Vector2(43,86)),emblem)
+		surface.draw_texture_rect_region(GROVE,Rect2(at-Vector2(18,85),Vector2(43,86)),emblem)
+
+func refresh_actors() -> void:
+	actors=[]
+	for actor:Sim.Piece in g.things.values():
+		if g.seen(actor) or (preview and not actor.red): actors.append(actor)
+	if not preview:
+		for memory:Sim.Piece in g.known.values():
+			if not g.sight.sees(memory.area): actors.append(memory)
+	actors.sort_custom(func(a,b):return foot(a).y < foot(b).y)
 
 func draw_world() -> void:
-	draw_set_transform(offset,0,Vector2.ONE*zoom)
-	terrain(Rect2(Vector2.ZERO,WORLD))
+	surface=field
+	surface.draw_set_transform(display_origin,0,Vector2.ONE*zoom)
 	scenery()
+	FrontView.terrain(self)
 	for e in g.effects:
-		if not g.sight.sees(e.area): continue
+		if e.style=="impact" or not g.sight.sees(e.area): continue
 		var t:float=(g.tick+elapsed/Sim.STEP-e.age)/e.life
 		if t>=1: continue
 		var base:Vector2=Vector2(e.area.position.x+e.area.size.x*.5,e.area.end.y)*CELL
@@ -403,16 +504,9 @@ func draw_world() -> void:
 			if e.red:
 				var frames:SpriteFrames=PEON if e.kind==WORKER else ENEMY
 				var tex:=frames.get_frame_texture("fall_se",3) as AtlasTexture
-				draw_texture_rect_region(tex.atlas,body,tex.region,fade)
+				surface.draw_texture_rect_region(tex.atlas,body,tex.region,fade)
 			else: sprite(1 if e.kind==GUARD else 8,body,false,fade)
 	var hot:=pick(world(point)) if not atlas and place<0 and FIELD.has_point(point) else null
-	actors=[]
-	for actor:Sim.Piece in g.things.values():
-		if g.seen(actor) or (preview and not actor.red): actors.append(actor)
-	if not preview:
-		for memory:Sim.Piece in g.known.values():
-			if not g.sight.sees(memory.area): actors.append(memory)
-	actors.sort_custom(func(a,b):return foot(a).y < foot(b).y)
 	var visible_world:=Rect2(Vector2.ZERO,WORLD) if atlas else Rect2(world(FIELD.position),FIELD.size/zoom)
 	for p in actors:
 		if visible_world.intersects(avatar_bounds(p)): draw_entity(p,p==hot)
@@ -424,7 +518,20 @@ func draw_world() -> void:
 			var origin:=loc(e.pos)
 			if e.kind<=BARRACKS: origin=loc(e.area.get_center())
 			var at:=origin-Vector2(50,42+30*progress)
-			caption(at,e.label,17,e.tint,100)
+			if enhanced and e.label.begins_with("−"):
+				# Reserve a lane above the helmet and clear it before the next swing.
+				if progress>.54 or atlas: continue
+				var lane:int=posmod(e.pos.x+e.pos.y,2)
+				at.y=origin.y-89-lane*14-progress*34
+				var tint:=Color("ffe897") if e.red else Color("ffbaa0")
+				tint.a=clampf((.54-progress)*5,0,1)
+				caption(at,e.label,13,tint,100)
+			else:
+				caption(at,e.label,17,e.tint,100)
+	surface=self
+
+func draw_overlay() -> void:
+	draw_set_transform(display_origin,0,Vector2.ONE*zoom)
 	if not preview: draw_texture_rect(mist.paint(g.sight),Rect2(Vector2.ZERO,WORLD),false)
 	if not atlas and tag_time>0: ellipse(tag_pos,Vector2(24,13)*(1.2-tag_time),MINT,2)
 	if not atlas and place>=0:
@@ -438,6 +545,7 @@ func draw_world() -> void:
 			draw_rect(Rect2(Vector2(c)*CELL,CELL),Color(INK,.31),false)
 		house(place,avatar_bounds(Sim.Piece.new(0,place,corner,Sim.SIZE[place])),Color(tint,.74))
 	draw_set_transform(Vector2.ZERO)
+	FrontView.overlay(self)
 	if not atlas and down and point.distance_to(start)>6:
 		var box:=Rect2(start,point-start).abs()
 		draw_rect(box,Color("92ffae39"))
@@ -532,6 +640,7 @@ func hud_map() -> void:
 			draw_circle(pos,4 if a.kind<WORKER else 2.6,INK)
 			draw_circle(pos,3 if a.kind<WORKER else 1.9,color)
 	draw_texture_rect(mist.paint(g.sight),MAP,false)
+	FrontView.minimap(self)
 	draw_rect(Rect2(map_to_overview(world(FIELD.position)),MAP.size*FIELD.size/WORLD/zoom),CREAM,false,1.5)
 	zones.append([MAP.grow(6),"map"])
 
@@ -569,19 +678,20 @@ func hud_selection() -> void:
 	draw_rect(Rect2(307,660,148.*hp/total,14),Color("289760") if not p.red else Color("b54a33"))
 	caption(Vector2(306,672),"%d / %d"%[hp,total],12,CREAM,150)
 	var desc: String={"idle":"待命","move":"移動","build":"施工或維修","return":"搬運資源",
-		"gather":"採集","attack":"攻擊","hold":"駐守","scout":"沿路偵察","assault":"進攻主堡"}.get(p.task,"")
+		"gather":"採集","attack":"攻擊","hold":"駐守","secure":"野外駐守","scout":"沿路偵察","assault":"進攻主堡"}.get(p.task,"")
 	if p.red:
 		if k<=BARRACKS:
 			desc=["敵方指揮中心","供應敵軍人口","訓練赤牙戰士"][k]
 			if p.queue: desc="訓練中"
 			if p.progress<1: desc="施工 %d%%"%floori(p.progress*100)
 		if k==RAIDER:
-			desc="進攻中" if p.deployed else ("駐防中 · 兵營加成" if g.count(BARRACKS,true,true)>0 else "駐防中")
+			desc="進攻中" if p.task=="raid" else ("駐防中 · 兵營加成" if g.count(BARRACKS,true,true)>0 else "駐防中")
+			if p.task=="secure": desc="野外搶點"
 		text(Vector2(306,696),desc,13,RED)
 		text(Vector2(477,654),"赤牙氏族",17,RED)
 		text(Vector2(477,685),"視野內戰士  × %d"%visible_count(RAIDER),15,MUTED)
 		button(Rect2(702,632,215,62),"盾衛集火目標","focus","命令全軍進攻此目標")
-		button(Rect2(932,632,196,62),"進攻主堡  X" if g.keep_found else "偵察進軍  X","assault","盾衛沿路迎敵")
+		button(Rect2(932,632,196,62),"進攻主堡  X" if g.keep_found else "尋找敵營  X","assault","盾衛沿路迎敵")
 		return
 	if k<=BARRACKS:
 		desc=["訓練農民","人口 +6","訓練盾衛"][k]
@@ -620,7 +730,7 @@ func hud_selection() -> void:
 				draw_circle(r.get_center()+delta,2.9,CREAM)
 		button(Rect2(914,632,153,62),"守住前線  C","defend","在主城通往敵營的路上集結")
 		if not g.conquered:
-			button(Rect2(1078,632,179,62),"進攻主堡  X" if g.keep_found else "偵察進軍  X","assault","盾衛前往敵營，沿路迎敵")
+			button(Rect2(1078,632,179,62),"進攻主堡  X" if g.keep_found else "尋找敵營  X","assault","盾衛前往敵營，沿路迎敵")
 		else: button(Rect2(1078,632,179,62),"建造兵營  B","barracks")
 	elif k<=BARRACKS:
 		if k!=FARM and p.progress>=1:
@@ -640,6 +750,31 @@ func visible_count(kind:int) -> int:
 		if p.kind==kind: n+=1
 	return n
 
+func marching() -> Array:
+	return g.things.values().filter(func(p):return p.kind==GUARD and p.task in ["scout","assault"])
+
+func opening_card() -> void:
+	var step:=Opening.next(g)
+	var marching_count:=marching().size()
+	if marching_count:
+		step=Opening.option(5,"部隊進攻中","%d 名盾衛正沿路迎敵。"%marching_count,
+			"返回主城" if following else "跟隨部隊","home" if following else "follow")
+	var r:=Rect2(995,65,270,184)
+	panel(r,Color("091827f5"))
+	text(Vector2(1011,93),"開局指引",16,GOLD)
+	text(Vector2(1192,93),"%d / 5"%step.step,15,MUTED,66)
+	for i in 5:
+		draw_rect(Rect2(1012+i*48,105,44,3),MINT if i<step.step else SLATE)
+	text(Vector2(1011,139),step.title,20,CREAM)
+	text(Vector2(1011,165),step.explain,14,MUTED)
+	var cta:=Rect2(1010,183,240,49)
+	if step.key!="":
+		button(cta,step.label,step.key,"按此執行指引，也可以自行下令",true,17)
+	else:
+		panel(cta,SLATE,Color("435e70"))
+		text(Vector2(1010,214),step.label,16,MUTED,240)
+	zones.append([r,"info"])
+
 func hud() -> void:
 	zones.clear()
 	hover=""
@@ -653,8 +788,9 @@ func hud() -> void:
 		text(Vector2(170,588),"%d%%"%floori(g.sight.discovered*100./4096),15,MUTED,70)
 	if g.land.bridge.has_area():
 		button(Rect2(248,565,117,35),"只走陸路 J" if g.avoid_bridge else "允許過橋 J","detour","切換過橋或繞行，適用全體我軍",g.avoid_bridge,14)
-	text(Vector2(976,588),"地圖 %05d"%g.land.number,15,MUTED)
-	button(Rect2(1107,565,154,35),"隨機換圖  N","new_map","換圖會結束目前戰局")
+	button(Rect2(910,565,91,35),"特效 P","effects","切換動態水面、燈光、骨骼與命中特效",enhanced,15)
+	button(Rect2(1009,565,90,35),"震動 K","shake","獨立切換命中時的鏡頭震動",enhanced and fx.shake_enabled,15)
+	button(Rect2(1107,565,154,35),"隨機換圖  N","new_map","目前地圖 %05d　·　換圖會結束本局"%g.land.number)
 	icon("star",Vector2(29,24))
 	text(Vector2(54,33),"王國邊境",23,GOLD)
 	for i in 3:
@@ -663,21 +799,11 @@ func hud() -> void:
 		text(Vector2(x+21,32),[str(g.gold),str(g.wood),"%d/%d"%[g.pop(),g.cap()]][i],19)
 		zones.append([Rect2(x-16,0,105,47),"info"])
 		if zones.back()[0].has_point(point): hover=["黃金","木材","人口含訓練佇列 / 上限"][i]
-	var attack_text:="第 %d / 3 波"%maxi(1,g.wave)
-	if g.wave==0: attack_text="整備中"
-	if g.remaining>0: attack_text="下波  %d 秒"%ceili(g.remaining*.2)
-	if g.wave>=3 and not g.attackers: attack_text="反攻時機"
-	if g.conquered: attack_text="河谷統一"
-	text(Vector2(521,31),attack_text,16,CREAM,126)
-	if g.conquered: text(Vector2(676,31),"已攻克",17,MINT)
-	elif g.attackers>0: text(Vector2(667,31),"看見敵軍 %d"%visible_count(RAIDER),17,RED)
-	elif g.wave<3:
-		var waiting:bool=g.wave>0 and g.remaining>0 and g.reserve()<Sim.WAVES[g.wave]
-		if waiting:
-			text(Vector2(652,31),"敵軍集結中",16,GOLD,115)
-		else:
-			button(Rect2(657,7,111,36),"迎戰  ▶","wave","立刻迎戰",true)
-	else: button(Rect2(657,7,111,36),"進攻  X" if g.keep_found else "偵察  X","assault","攻下赤牙主堡",true)
+	if g.conquered:
+		text(Vector2(506,32),"赤牙主堡已陷落",18,MINT,271)
+	else:
+		text(Vector2(509,31),"攻下赤牙主堡",17,CREAM,132)
+		button(Rect2(655,7,119,36),"野外爭奪" if guide_open else "開局指引","toggle_guide","切換開局指引和野外搶點面板")
 	button(Rect2(798,7,75,36),"×%d"%int(speed),"speed","遊戲速度")
 	button(Rect2(881,7,84,36),"繼續" if paused else "暫停","pause","空白鍵")
 	button(Rect2(973,7,79,36),"靜音" if muted else "音效","sound","切換音效")
@@ -692,15 +818,18 @@ func hud() -> void:
 	button(Rect2(12,504,55,41),"盾衛","guards","G · 全選盾衛",false,14)
 	hud_map()
 	hud_selection()
-	var tip:="按 X 沿路偵察　·　山崖會遮擋視野"
-	if g.wave>0 or g.alarm: tip="守住三波來敵　·　或攻下赤牙主堡"
+	if not g.conquered:
+		if guide_open: opening_card()
+		else: FrontView.hud(self)
+	var tip:="跟著右上指引發展村莊，或自行選兵下令" if guide_open else "點路名選駐軍　·　Q 主路　W 側路　Y 搶補給"
 	if not selected.is_empty() and g.things[selected[0]].red:
 		tip="摧毀兵營可中斷補兵，並解除赤牙駐軍的加成"
-	if g.wave==3 and not g.attackers: tip="守住河谷　·　按 X 偵察或反攻"
+	if following: tip="鏡頭跟隨部隊　·　點「我方」回主城"
 	if g.conquered: tip="全境平定　·　可繼續建造"
 	if filtered(WORKER).size()>0: tip="右鍵採集或維修　·　下方選擇建築，左鍵放置"
 	if g.count(HALL)==0: tip="城鎮中心被毀，按 3 派農民重建"
 	if g.tick<g.note_time: tip=g.note
+	if g.tick<g.threat_until: tip="村莊遭到攻擊！點「我方」回主城"
 	if paused: tip="已暫停　·　按空白鍵繼續"
 	if action!="": tip={"move":"點地面移動","attack":"點敵人集火","work":"點金礦、樹木或待修建築"}.get(action,"")+"　·　右鍵取消"
 	if place>=0:
@@ -708,6 +837,13 @@ func hud() -> void:
 		tip="建造"+Sim.NAMES[place]+"　·　點綠點放置　·　右鍵取消"
 		if reason!="": tip=reason+"　·　點綠點放置"
 		if guides.is_empty(): tip="空地不足，請先移開部隊或伐木　·　右鍵取消"
+	if FIELD.has_point(point) and place<0 and action=="" and not paused and g.tick>=g.note_time:
+		var cell:=tile(world(point))
+		if g.sight.visible(cell):
+			var feature:=tiles.describe(cell)
+			if feature in ["河流","湖泊"]: tip=feature+"　·　無法涉水，沿岸繞行"
+			if feature in ["山脈","懸崖"]: tip=feature+"　·　擋住視線及去路"
+			if feature=="橋面": tip="橋面　·　按 J 切換陸路繞行"
 	if hover!="": tip=hover
 	var tw:=FACE.get_string_size(tip,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+39
 	panel(Rect2(640-tw*.5,563,tw,35),Color("0c1928e1"),Color("c49d60ca"))
@@ -720,14 +856,14 @@ func modal() -> void:
 	var panel_rect:=Rect2(342,153,596,385) if help else Rect2(369,222,542,248)
 	panel(panel_rect,INK,GOLD,11)
 	if help:
-		text(Vector2(342,201),"河谷守望　·　山河遭遇戰",24,GOLD,596)
-		var lines:=["1    指揮藍軍，守住三波進攻或攻下赤牙主堡。",
-			"2    選農民後右鍵點樹木或金礦。按 F 可全選農民。",
-			"3    按 1 蓋農舍、2 蓋兵營。選兵營按 T 訓練盾衛。",
-			"4    按 G 選盾衛。C 守前線，X 沿路偵察並進攻主堡。",
-			"5    按「迎戰」或突襲敵營開戰。兩波之間可整備 60 秒。",
-			"6    山崖遮蔽視野。按 J 切換過橋或繞行，暗處只留地形記憶。",
-			"V 看全圖　·　點小地圖定位　·　滾輪縮放　·　方向鍵平移"]
+		text(Vector2(342,201),"河谷守望　·　攻下赤牙主堡",24,GOLD,596)
+		var lines:=["1    摧毀赤牙主堡就能獲勝。右上角的按鈕會帶你完成開局。",
+			"2    點「派農民採集」，也可以選農民後右鍵點金礦或樹木。",
+			"3    蓋農舍增加人口，再蓋兵營。選兵營按 T 訓練盾衛。",
+			"4    按 G 選全部盾衛，X 尋找並攻擊敵營，C 返回主城前線。",
+			"5    點上方「野外爭奪」可選擇分兵，搶點並非獲勝條件。",
+			"6    赤牙會採集、訓練和出擊。摧毀敵方兵營可以中斷補兵。",
+			"空白鍵暫停　·　V 查看全圖　·　J 繞橋　·　P 特效　·　K 震動"]
 		for i in lines.size(): text(Vector2(368,239+32*i),lines[i],16,MUTED if i==6 else CREAM)
 		button(Rect2(535,468,210,45),"回到村莊","close","",true)
 	else:
@@ -737,12 +873,12 @@ func modal() -> void:
 			title="換一張隨機地圖？"
 			sub="本局進度會清除，雙方起始位置與地形將重新配置"
 		if g.result!="":
-			title=("攻下赤牙主堡！" if g.conquered else "河谷守住了！") if g.result=="won" else "村莊失守"
+			title="攻下赤牙主堡！" if g.result=="won" else "村莊失守"
 			sub="擊敗 %d 名敵人　·　建成 %d 棟　·　訓練 %d 人"%[g.slain,g.built,g.recruited]
 		text(Vector2(369,284),title,30,GOLD,542)
 		text(Vector2(369,329),sub,17,CREAM,542)
 		if g.result!="lost":
-			button(Rect2(420,377,191,52),("繼續建造" if g.conquered else "繼續反攻") if g.result=="won" else "取消","close")
+			button(Rect2(420,377,191,52),"繼續建造" if g.result=="won" else "取消","close")
 		button(Rect2(666 if g.result!="lost" else 545,377,191,52),"再玩一局" if g.result!="" else "確認","yes","",true)
 
 func show_chart() -> void:
@@ -803,7 +939,7 @@ func chart() -> void:
 	draw_rect(ATLAS.grow(1),GOLD,false,2)
 	icon("star",Vector2(30,31))
 	text(Vector2(56,40),"王國邊境",23,GOLD)
-	text(Vector2(207,40),"山河遭遇戰",21,CREAM)
+	text(Vector2(207,40),"主堡爭奪戰",21,CREAM)
 	text(Vector2(358,39),"64 × 64",18,GOLD)
 	text(Vector2(484,39),"地圖編號  %05d"%g.land.number,16,MUTED)
 	if not started:
@@ -830,16 +966,18 @@ func chart() -> void:
 	text(Vector2(24,687),mode if g.land.bridge.has_area() else "沿河岸繞行",15,GOLD if g.avoid_bridge else MUTED)
 	text(Vector2(1096,454),"勝利條件",19,GOLD)
 	draw_line(Vector2(1096,468),Vector2(1253,468),Color("60533e"),1)
-	text(Vector2(1096,505),"擊退三波進攻",16)
-	text(Vector2(1096,537),"或摧毀赤牙主堡",16)
-	text(Vector2(1096,598),"開戰後迷霧生效" if preview else "暗處保留地形記憶",15,MUTED)
-	text(Vector2(1096,626),"滾輪縮放",15,MUTED)
-	text(Vector2(1096,654),"方向鍵平移",15,MUTED)
+	text(Vector2(1096,505),"摧毀赤牙主堡",16)
+	text(Vector2(1096,537),"守好我方村莊",16)
+	button(Rect2(1095,548,161,33),"特效開啟  P" if enhanced else "原版畫面  P","effects","",enhanced,14)
+	text(Vector2(1096,606),"先點「開始遊戲」" if not started else "G   選全部盾衛",15,MUTED)
+	text(Vector2(1096,626),"跟著右上角的指引" if not started else "X   偵察進軍",15,MUTED)
+	text(Vector2(1096,654),"分兵搶點可自由選擇",15,MUTED)
 	text(Vector2(1096,682),"V  切換全圖",15,MUTED)
 	if help or confirm!="" or g.result!="": modal()
 
 func _draw() -> void:
-	draw_world()
+	surface=self
+	draw_overlay()
 	if atlas: chart()
 	else: hud()
 
@@ -854,6 +992,39 @@ func roll_map() -> void:
 	var number:=randi_range(10000,99999)
 	if number==g.land.number: number=10000+(number-9999)%90000
 	restart(number)
+
+func split_force() -> void:
+	var army:=ids(GUARD)
+	if army.size()<3:
+		g.alert("分兵需至少 3 名盾衛，或用 Q、W 派出小隊")
+		return
+	var size:=roundi(army.size()/3.0)
+	for i in 2:
+		var goal:=g.land.posts[i]
+		army.sort_custom(func(a,b):return g.things[a].at.distance_squared_to(goal)<g.things[b].at.distance_squared_to(goal))
+		g.secure(army.slice(0,size),goal)
+		army=army.slice(size)
+	g.order(army,g.defense_point())
+	selected=army
+	g.alert("兩路各派 %d 人，%d 人回防　·　點路名查看駐軍"%[size,army.size()])
+
+func visit_front(key:String) -> void:
+	var i:=FrontView.ROWS.find(key.trim_prefix("look_"))
+	if i==2 and not g.front.expected():
+		g.alert("留意補給預告")
+		return
+	var cell:=g.land.stops[g.front.lane] if i==2 else g.land.posts[i]
+	if key.begins_with("look_"):
+		var crew:=ids(GUARD).filter(func(id):return g.things[id].task=="secure" and g.things[id].goal==cell)
+		if not crew.is_empty(): selected=crew
+	else:
+		var crew:=filtered(GUARD)
+		if crew.is_empty():
+			g.alert("先點選盾衛，或按 G 選全部盾衛")
+			return
+		g.secure(crew,cell)
+		g.alert("%d 名盾衛前往"%crew.size()+("補給車" if i==2 else Sim.Front.ROUTES[i]+"烽火臺"))
+	focus_at(loc(cell)-Vector2(0,44))
 
 func activate(key:String) -> void:
 	var primary:Sim.Piece=g.things.get(selected[0]) if not selected.is_empty() else null
@@ -870,6 +1041,16 @@ func activate(key:String) -> void:
 		cancel()
 		return
 	if help or confirm!="" or g.result!="": return
+	if key=="effects":
+		enhanced=not enhanced
+		fx.clear()
+		g.alert("動態光影、骨骼與命中特效已開啟" if enhanced else "原版畫面")
+		return
+	if key=="shake":
+		fx.shake_enabled=not fx.shake_enabled
+		fx.pulse=0
+		g.alert("震動已關閉" if not fx.shake_enabled else ("震動已開啟" if enhanced else "按 P 開啟特效後套用震動"))
+		return
 	if key=="new_map":
 		if atlas and not started: roll_map()
 		else: confirm="new_map"
@@ -894,8 +1075,9 @@ func activate(key:String) -> void:
 		help=true
 		return
 	if atlas: leave_chart()
-	if key=="play": return
+	if key in ["play","info"]: return
 	if key in ["map","enemy_base","home"]:
+		following=false
 		if key=="map":
 			minimap_drag=true
 			look_map()
@@ -905,12 +1087,28 @@ func activate(key:String) -> void:
 	cancel()
 	match key:
 		"restart": confirm="restart"
-		"wave":
-			g.start_wave()
-			paused=false
+		"toggle_guide": guide_open=not guide_open
+		"quick_gather": Opening.gather(g)
+		"quick_0","quick_1","quick_2","quick_hall":
+			Opening.construct(g,HALL if key=="quick_hall" else int(key.right(1)))
+		"quick_train","quick_worker":
+			var b:=Opening.friendly(g,BARRACKS if key=="quick_train" else HALL)
+			if b:
+				selected=[b.id]
+				g.recruit(b)
+		"quick_attack":
+			selected=ids(GUARD)
+			g.assault(selected)
+			following=true
+		"follow": following=true
 		"pause": paused=not paused
 		"speed": speed=2 if speed==1 else 1
-		"sound": muted=not muted
+		"sound":
+			muted=not muted
+			if muted:
+				for ch in channels: ch.stop()
+		"split": split_force()
+		"main","flank","supply","look_main","look_flank","look_supply": visit_front(key)
 		"guards": selected=ids(GUARD)
 		"workers","build": selected=ids(WORKER)
 		"move","attack","work":
@@ -971,6 +1169,7 @@ func clamp_pan() -> void:
 	offset=offset.clamp(lower.min(FIELD.position),FIELD.position)
 
 func focus_at(where:Vector2) -> void:
+	following=false
 	zoom=maxf(zoom,1.0)
 	offset=FIELD.get_center()-where*zoom
 	clamp_pan()
@@ -985,6 +1184,15 @@ func command() -> void:
 	if action=="attack" and (not target or not target.red):
 		g.alert("請點選赤牙部隊或建築")
 		return
+	if action=="" and not filtered(GUARD).is_empty() and (not target or not target.red):
+		for i in 3:
+			if i==2 and not g.front.expected(): continue
+			var cell:=g.land.stops[g.front.lane] if i==2 else g.land.posts[i]
+			if Rect2(loc(cell)-Vector2(32,95),Vector2(64,111)).has_point(p):
+				g.secure(filtered(GUARD),cell)
+				tag_pos=loc(cell)
+				tag_time=.76
+				return
 	g.order(selected,tile(p),target.id if target else 0)
 	tag_pos=p
 	tag_time=.76
@@ -1026,7 +1234,7 @@ func _input(e:InputEvent) -> void:
 			elif groups.has(e.keycode):
 				cancel()
 				selected=groups[e.keycode].filter(func(id):return g.things.has(id) and g.seen(g.things[id]))
-		var keys:={KEY_J:"detour",KEY_N:"new_map",KEY_ENTER:"play",KEY_V:"overview",KEY_HOME:"home",KEY_END:"enemy_base",KEY_X:"assault",KEY_SPACE:"pause",KEY_F:"workers",KEY_G:"guards",KEY_C:"defend",KEY_S:"stop",KEY_D:"hold",
+		var keys:={KEY_Q:"main",KEY_W:"flank",KEY_Y:"supply",KEY_Z:"split",KEY_P:"effects",KEY_K:"shake",KEY_J:"detour",KEY_N:"new_map",KEY_ENTER:"play",KEY_V:"overview",KEY_HOME:"home",KEY_END:"enemy_base",KEY_X:"assault",KEY_SPACE:"pause",KEY_F:"workers",KEY_G:"guards",KEY_C:"defend",KEY_S:"stop",KEY_D:"hold",
 			KEY_A:"attack",KEY_E:"work",KEY_M:"move",KEY_1:"site1",KEY_2:"site2",KEY_3:"site0",
 			KEY_T:"train",KEY_B:"barracks",KEY_H:"help",KEY_R:"restart",KEY_DELETE:"demolish"}
 		if keys.has(e.keycode): activate(keys[e.keycode])
@@ -1052,6 +1260,7 @@ func _input(e:InputEvent) -> void:
 		return
 	if e.button_index==MOUSE_BUTTON_MIDDLE:
 		pan=e.pressed
+		following=false
 		return
 	if e.button_index==MOUSE_BUTTON_LEFT and not e.pressed:
 		minimap_drag=false
@@ -1082,9 +1291,13 @@ func _input(e:InputEvent) -> void:
 		if e.button_index==MOUSE_BUTTON_RIGHT:
 			if action!="" or place>=0: cancel()
 			elif MAP.has_point(point): g.order(selected,tile((point-MAP.position)/MAP.size*WORLD))
-			elif FIELD.has_point(point): command()
+			elif FIELD.has_point(point):
+				for zone in zones:
+					if zone[0].has_point(point): return
+				command()
 		elif e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			if not FIELD.has_point(point): return
+			following=false
 			var old:=world(point)
 			zoom=clampf(zoom+(.18 if e.button_index==MOUSE_BUTTON_WHEEL_UP else -.18),FULL,2.3)
 			offset=point-old*zoom

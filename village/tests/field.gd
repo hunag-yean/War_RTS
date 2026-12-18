@@ -19,6 +19,7 @@ func _initialize() -> void:
 			blocked[c]=true
 		if p.kind==S.MINE:
 			mines+=1
+			check(p.area.size==Vector2i(5,3) and p.hp==2200,"compact mine with full reserves")
 			check(g.spaces(p.area).any(func(c):return paths.distance_at(c)<S.Flow.INF_COST),"mine access")
 	check(mines==6 and g.count(S.TREE)>=135,"mines and forest")
 	var camp:=g.find_red(S.BARRACKS)
@@ -32,16 +33,15 @@ func _initialize() -> void:
 	for i in 120: g.step()
 	check(g.count(S.FARM,true,true)==1 and g.red_delivered>0,"red construction and harvest")
 	check(g.gold==280 and g.wood==210 and g.pop()==9 and g.cap()==10,"independent economies")
-	var initial:=g.things.keys()
-	g.start_wave()
-	check(g.attackers==5 and g.reserve()==2 and g.things.keys()==initial,"dispatch existing guards")
+	check(g.count(S.RAIDER,false,true)==7+g.red_trained,"paid soldiers only")
 	for i in 25: g.step()
 	check(g.red_trained>0,"paid reinforcements")
 	var trained:=g.red_trained
 	g.hit(camp,camp.hp)
+	g.destroy(g.find_red(S.RAIDER))
 	for i in 90: g.step()
 	check(not g.find_red(S.BARRACKS) and g.red_trained==trained,"camp loss stops production")
-	for i in 140: g.step() # Workers travel, rebuild, then train a new raider.
+	for i in 215: g.step() # Workers travel, rebuild, then train a new raider.
 	check(g.count(S.BARRACKS,true,true)==1 and g.red_trained>trained,"builders restored camp production")
 	print("Terrain and enemy economy ", "PASS" if ok else "FAIL")
 	quit(int(not ok))

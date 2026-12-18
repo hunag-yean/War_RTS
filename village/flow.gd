@@ -23,13 +23,16 @@ func _init(board: Array, shared_edges := {}) -> void:
 	for y in height:
 		for x in width:
 			var cell := Vector2i(x, y)
-			if not open(cell):
-				continue
-			var neighbors: Array[Vector2i] = []
-			for delta: Vector2i in STEPS:
-				if can_step(cell, cell + delta):
-					neighbors.append(cell + delta)
-			edges[cell] = neighbors
+			rebuild_edges(cell)
+
+func rebuild_edges(cell:Vector2i) -> void:
+	if not open(cell):
+		edges.erase(cell)
+		return
+	var neighbors:Array[Vector2i]=[]
+	for delta:Vector2i in STEPS:
+		if can_step(cell,cell+delta): neighbors.append(cell+delta)
+	edges[cell]=neighbors
 
 func open(p: Vector2i) -> bool:
 	return p.x >= 0 and p.y >= 0 and p.x < width and p.y < height and terrain[p.y][p.x] == 0
@@ -105,4 +108,3 @@ func detour(start: Vector2i, occupied: Dictionary, crossings: Dictionary, slots:
 				return via[b]
 			queue.push_back(b)
 	return start
-

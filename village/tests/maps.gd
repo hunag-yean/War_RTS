@@ -70,7 +70,13 @@ func check_layout(m:Land) -> void:
 			queue.append(next)
 			reached[next]=true
 	verify(reached.has(m.red.gate),n,"landlocked base")
-	for pos in m.mines: verify(reached.has(pos+Vector2i(3,4)),n,"stranded mine")
+	verify(m.posts.size()==2 and m.posts[0].distance_to(m.posts[1])>=10,n,"distinct objectives")
+	for i in 2:
+		var path:=m.main_path if i==0 else m.flank_path
+		verify(reached.has(m.posts[i]) and reached.has(m.stops[i]),n,"stranded beacon or supply")
+		verify(m.stops[i] in path and not m.posts[i] in path,n,"roadside placement")
+		verify(path.any(func(c):return c.distance_to(m.posts[i])==1),n,"off route")
+	for pos in m.mines: verify(reached.has(pos+Land.MINE_GATE),n,"stranded mine")
 	if m.bridge.has_area():
 		for i in [-3,-2,2,3]:
 			verify(reached.has(m.bridge.get_center()+Vector2i(i,0)),n,"stranded bridge")
@@ -82,7 +88,7 @@ func _initialize() -> void:
 	for i in 128: check_layout(Land.new(Land.DEMO+i))
 	var a:=Land.new(Land.DEMO)
 	var b:=Land.new(Land.DEMO)
-	verify(a.trees==b.trees and a.mines==b.mines and a.water==b.water and a.trails==b.trails and a.bridge==b.bridge and a.opaque==b.opaque,a.number,"unstable seed")
+	verify(a.posts==b.posts and a.stops==b.stops and a.trees==b.trees and a.mines==b.mines and a.water==b.water and a.trails==b.trails and a.bridge==b.bridge and a.opaque==b.opaque,a.number,"unstable seed")
 	verify(starts.size()>90 and sides.size()>=4,a.number,"too few different spawns")
 	verify(crossings.size()==3,a.number,"missing crossing variant")
 	print("No bridge ",crossings.get(-1,0)," / stone ",crossings.get(0,0)," / wood ",crossings.get(1,0))
