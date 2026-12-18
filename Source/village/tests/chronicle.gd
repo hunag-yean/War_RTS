@@ -1,0 +1,25 @@
+extends SceneTree
+func _initialize(): call_deferred("run")
+func run():
+	var v=preload("res://main.tscn").instantiate()
+	v.saves.enabled=true
+	v.saves.prefix="campaign_test_%d_"%Time.get_ticks_usec()
+	v.lobby.config="user://"+v.saves.prefix
+	root.add_child(v)
+	v.set_process(false)
+	v.lobby.act(v,"title_start")
+	v.g.step()
+	v.activate("main_menu")
+	v.lobby.act(v,"title_campaign")
+	v.lobby.act(v,"story_start")
+	for n in 12: v.g.step()
+	v.activate("story_map")
+	assert(v.story.resume and v.story.resume.simulation.tick==12)
+	v.lobby.act(v,"story_resume")
+	assert(v.g.tick==12 and v.paused and v.g.rules.mission==1)
+	v.activate("main_menu")
+	v.lobby.act(v,"title_continue")
+	assert(v.g.tick==1 and v.g.rules.mission==0)
+	print("Campaign and skirmish autosave isolation PASS")
+	v.queue_free()
+	quit()
