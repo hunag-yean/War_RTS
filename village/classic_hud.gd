@@ -136,7 +136,7 @@ func info(v,p:S.Piece) -> void:
 	bar(v,Rect2(19,358,78,6),float(hp)/total,Color("ce5131") if p.red else Color("69ae28"))
 	v.caption(Vector2(10,382),"%d / %d"%[hp,total],12,IVORY,96)
 	v.caption(Vector2(103,301),title,18,IVORY,146)
-	var status:String={"shelter":"避難中","idle":"待命","move":"移動中","gather":"採集中","return":"搬運中","build":"施工中","attack":"攻擊中","hold":"原地防禦","secure":"駐守據點","scout":"偵察中","assault":"進攻主堡","advance":"沿路迎敵","aid":"前往支援","patrol":"來回巡邏"}.get(p.task,"駐防中")
+	var status:String={"escort":"護衛中","shelter":"避難中","idle":"待命","move":"移動中","gather":"採集中","return":"搬運中","build":"施工中","attack":"攻擊中","hold":"原地防禦","secure":"駐守據點","scout":"偵察中","assault":"進攻主堡","advance":"沿路迎敵","aid":"前往支援","patrol":"來回巡邏"}.get(p.task,"駐防中")
 	if k<=S.BARRACKS:
 		status=["訓練農民","人口 +6","訓練盾衛"][k]
 		if k==S.FARM and p.variant: status="王國設施"
@@ -183,7 +183,8 @@ func info(v,p:S.Piece) -> void:
 				portrait(v,a,r)
 				bar(v,Rect2(r.position.x,424,34,3),float(a.hp)/a.total,GREEN if a.hp*3>a.total else v.RED)
 				zone(v,r,"unit%d"%a.id,"點擊定位　Shift 移除　Ctrl 選同類　%d / %d"%[a.hp,a.total])
-		for i in 3: keycap(v,Rect2(17+i*78,434,73,26),["方陣","橫隊","楔形"][i],"shape%d"%i,"下次移動時採用這個隊形",i==g.formations,13)
+		keycap(v,Rect2(17,434,130,28),g.field_orders.NAMES[g.formations]+" · 戰術 F4","tactics","切換五種陣型、追擊距離、同步行軍及護衛")
+		keycap(v,Rect2(151,434,94,28),"整隊","regroup","在隊伍中心重組陣型")
 	elif k==S.WORKER:
 		keycap(v,Rect2(107,337,128,22),"工坊　O","industry","建築與科技",false,14)
 		v.caption(Vector2(103,377),"攜帶　%d"%p.cargo if v.selected.size()==1 else "閒置　%d 名"%g.jobs().idle.size(),14,IVORY,146)
@@ -467,7 +468,7 @@ func draw(v) -> void:
 			break
 	var tip:String=v.g.note if v.g.tick<v.g.note_time else ""
 	if v.paused: tip="已暫停　·　按空白鍵繼續"
-	if v.action!="": tip={"move":"點地面移動","attack":"點空地迎敵，點敵人集火","work":"點金礦、樹或待修建築","patrol":"點地面或小地圖設定巡邏終點"}[v.action]+"　·　右鍵取消"
+	if v.action!="": tip={"escort":"點選友軍或建築護衛","retreat":"點選撤退位置","move":"點地面移動","attack":"點空地迎敵，點敵人集火","work":"點金礦、樹或待修建築","patrol":"點地面或小地圖設定巡邏終點"}[v.action]+"　·　右鍵取消"
 	if v.place>=0 and v.special not in [11,14]:
 		var why:String=v.g.site_problem(v.place,v.site(),false,-1,v.special) if v.FIELD.has_point(v.point) else ""
 		tip=(why if why!="" else ("預排" if v.plan_mode else "建造")+(S.Industry.NAMES[v.special] if v.special else S.NAMES[v.place]))+"　·　點綠點放置　·　右鍵取消"

@@ -923,7 +923,7 @@ func hud_selection() -> void:
 	elif guard:
 		panel(Rect2(699,618,202,90),Color("0c1b2be0"))
 		text(Vector2(710,643),"隊形",15,GOLD)
-		text(Vector2(758,643),["方陣","橫隊","楔形"][g.formations],15,CREAM)
+		button(Rect2(752,620,142,31),g.field_orders.NAMES[g.formations]+" · 戰術 F4","tactics")
 		for i in 3:
 			var r:=Rect2(704+i*66,655,59,46)
 			button(r,"","shape%d"%i,["方陣","橫隊","楔形"][i]+" · 下一次移動生效",i==g.formations)
@@ -1063,7 +1063,7 @@ func hud() -> void:
 	if g.tick<g.note_time: tip=g.note
 	if not g.incidents.is_empty() and g.tick>=g.note_time: tip="L 查看受襲處　·　選盾衛後點「支援」派兵"
 	if paused: tip="已暫停　·　按空白鍵繼續"
-	if action!="": tip={"move":"點地面移動","attack":"點空地沿路迎敵，點敵人集火","patrol":"點地面或小地圖，設定巡邏終點","work":"點金礦、樹木或待修建築"}.get(action,"")+"　·　右鍵取消"
+	if action!="": tip={"escort":"點選友軍或建築護衛","retreat":"點選撤退位置","move":"點地面移動","attack":"點空地沿路迎敵，點敵人集火","patrol":"點地面或小地圖，設定巡邏終點","work":"點金礦、樹木或待修建築"}.get(action,"")+"　·　右鍵取消"
 	if place>=0 and special in [11,14]:
 		tip=g.works.plan_hint(self)
 	elif place>=0:
@@ -1087,6 +1087,9 @@ func hud() -> void:
 func modal() -> void:
 	zones.clear()
 	draw_rect(Rect2(Vector2.ZERO,VIEW),Color("071323a1"))
+	if confirm=="tactics":
+		g.field_orders.menu(self)
+		return
 	if confirm=="production":
 		g.works.dashboard(self)
 		return
@@ -1279,6 +1282,8 @@ func _draw() -> void:
 
 func intent()->String:
 	if place>=0: return "建造"
+	if action=="escort": return "護衛"
+	if action=="retreat": return "撤退"
 	if action=="patrol": return "巡邏"
 	if action=="move": return "移動"
 	if not selected: return ""
@@ -1391,6 +1396,15 @@ func activate(key:String) -> void:
 	if key=="by_role":
 		by_role=not by_role
 		roster=0
+		return
+	if confirm=="tactics" or (key=="regroup" and confirm==""):
+		g.field_orders.control(self,key)
+		return
+	if key=="tactics" and confirm=="":
+		if filtered(GUARD):
+			cancel()
+			confirm="tactics"
+		else: g.alert("請先選取部隊")
 		return
 	if key=="production" and confirm in ["","ledger"]:
 		production_page=0
@@ -1761,6 +1775,17 @@ func look_map() -> void:
 func command(append:=false) -> void:
 	var p:=world(point)
 	var target:=pick(p)
+	if action=="escort":
+		if g.field_orders.protect(g,filtered(GUARD),target):
+			cancel()
+			g.alert("開始護衛","order")
+		else: g.alert("請點選其他友軍或我方建築")
+		return
+	if action=="retreat":
+		g.order(filtered(GUARD),tile(p))
+		cancel()
+		g.alert("撤退並重新集結","order")
+		return
 	if action=="move": target=null
 	if append and not target and action in ["","move"]:
 		g.march(selected,tile(p),true)
@@ -1867,6 +1892,9 @@ func _input(e:InputEvent) -> void:
 			return
 		if confirm=="setup":
 			setup.key(self,e)
+			return
+		if not locked and not atlas and e.keycode==KEY_F4:
+			activate("tactics")
 			return
 		if not locked and not atlas and e.keycode==KEY_F3:
 			activate("production")

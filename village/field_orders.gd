@@ -1,0 +1,148 @@
+extends RefCounted
+## Relative to the direction of travel. Positive depth always trails the vanguard.
+const NAMES=["方陣","橫列","楔形","縱隊","分散"]
+const TIPS=["前排掩護遠程","展開正面","騎兵居前","狹道行軍","拉開間距"]
+const LEASH=[-1,0,3,6,12]
+var together:=true
+
+static func rank_of(role:int,shape:int)->int:
+	if shape==2 and role==3: return -1
+	return [0,2,0,1,4,3,3][role]
+
+static func position(index:int,n:int,shape:int)->Vector2i:
+	var cols:=ceili(sqrt(n*1.5))
+	var pitch:=4 if shape==4 else 2
+	if shape==1: cols=mini(n,18)
+	if shape==3: cols=1 if n<=12 else (2 if n<=32 else 3)
+	var row:=floori(float(index)/cols)
+	if shape==2:
+		# Fill from the tip outward. Wrap large wedges into successive chevrons.
+		var wing:=index%13
+		var depth:=ceili(wing*.5)
+		return Vector2i((1 if wing%2 else -1)*depth*2,depth+8*(index/13))
+	var width:=mini(cols,n-row*cols)
+	return Vector2i(roundi((index%cols-(width-1)*.5)*pitch),row*pitch)
+
+static func slots(troops:Array,cell:Vector2i,shape:int)->Array:
+	var result:=[]
+	if not troops: return result
+	var middle:=Vector2.ZERO
+	for p in troops: middle+=Vector2(p.at)
+	var diff:=Vector2(cell)-middle/float(troops.size())
+	var forward:=Vector2i(signi(roundi(diff.x)),0) if absf(diff.x)>absf(diff.y) else Vector2i(0,1 if diff.y>=0 else -1)
+	var right:=Vector2i(-forward.y,forward.x)
+	troops.sort_custom(func(a,b):
+		var ra:=rank_of(a.variant,shape)
+		var rb:=rank_of(b.variant,shape)
+		if ra!=rb: return ra<rb
+		var delta:Vector2i=a.at-b.at
+		var side:=delta.x*right.x+delta.y*right.y
+		return side<0 if side else a.id<b.id)
+	var last:=position(troops.size()-1,troops.size(),shape).y
+	for i in troops.size():
+		var local:=position(i,troops.size(),shape)
+		result.append(cell+right*local.x-forward*(local.y-last/2))
+	return result
+
+func pace(troops:Array)->int:
+	if not together or troops.size()<2: return 0
+	if troops.any(func(p):return p.variant==4): return 2
+	if troops.all(func(p):return p.variant==3): return 0
+	return 1
+
+func protect(g,ids:Array,mark)->int:
+	if not mark or mark.red or mark.banner or not g.forces.has(mark.id): return 0
+	var count:=0
+	for id in ids:
+		var p=g.forces.get(id)
+		if not p or p.red or p.banner or p.kind!=g.GUARD or p==mark: continue
+		p.stop()
+		p.task="escort"
+		p.escort=mark.id
+		p.home=mark.area.get_center()
+		count+=1
+	return count
+
+func cover(g,p):
+	var mark=g.forces.get(p.escort)
+	if not mark or mark.red:
+		p.stop()
+		return null
+	var distance:int=mark.near(p.at)
+	p.home=mark.area.get_center()
+	var leash:int=4 if p.leash<0 else p.leash
+	var reach:int=g.Corps.REACH[p.variant]
+	if distance<=maxi(4,leash+2):
+		var best=null
+		var nearest:=999
+		for enemy in g.forces.values():
+			if not enemy.red or enemy.kind!=g.RAIDER: continue
+			var gap:int=enemy.near(p.at)
+			if gap>=nearest or (gap>reach and mark.near(enemy.at)>leash) or not g.seen(enemy): continue
+			nearest=gap
+			best=enemy
+		if best: return best
+	var spacing:=3 if p.variant in [1,4,5,6] else 2
+	if distance>spacing: g.approach(p,mark)
+	return null
+
+func capture(g)->Dictionary:
+	var units:={}
+	for p in g.forces.values():
+		if p.escort or p.leash!=-1 or p.pace: units[p.id]=Vector3i(p.escort,p.leash,p.pace)
+	return {"units":units,"sync":together}
+
+func restore(g,data)->bool:
+	if not data is Dictionary or not data.get("units",{}) is Dictionary or not data.get("sync",true) is bool: return false
+	if g.formations<0 or g.formations>=NAMES.size(): return false
+	together=data.get("sync",true)
+	for id in data.get("units",{}):
+		var info=data.units[id]
+		if not g.forces.has(id) or not info is Vector3i or info.y not in LEASH or info.z not in [0,1,2]: return false
+		var p=g.forces[id]
+		p.escort=info.x
+		p.leash=info.y
+		p.pace=info.z
+	return true
+
+func menu(v):
+	var g=v.g
+	var ids:Array=v.filtered(g.GUARD)
+	v.panel(Rect2(204,80,872,560))
+	v.text(Vector2(204,131),"部隊戰術　·　%d 名"%ids.size(),25,v.GOLD,872)
+	for i in 5:
+		var r:=Rect2(237+i*163,161,153,151)
+		v.button(r,"","shape"+str(i),"",i==g.formations)
+		for j in 9:
+			var p:=position(j,9,i)
+			var sc:=4 if i==3 else 6
+			var offset:=Vector2(p.x,p.y-position(8,9,i).y*.5)*sc
+			v.draw_circle(r.get_center()+offset-Vector2(0,26),3.7,v.GOLD if j<4 else v.MINT)
+		v.text(r.position+Vector2(0,106),NAMES[i],18,v.CREAM,153)
+		v.text(r.position+Vector2(0,131),TIPS[i],14,v.MUTED,153)
+	v.text(Vector2(240,354),"追擊距離",17,v.GOLD)
+	var lead=g.forces.get(ids[0]) if ids else null
+	for i in LEASH.size():
+		v.button(Rect2(348+i*142,324,134,44),["依姿態","不追擊","3 格","6 格","12 格"][i],"chase_"+str(i),"",lead and lead.leash==LEASH[i])
+	v.button(Rect2(236,386,807,48),"同步行軍　"+("依最慢兵種" if together else "各自移動")+"　·　下一次下令時生效","sync", "",together)
+	v.text(Vector2(204,470),"護衛後點選友軍或建築。撤退會中斷戰鬥，向指定位置重新集結。",16,v.CREAM,872)
+	for i in 3:
+		v.button(Rect2(236+i*272,493,263,49),["護衛目標","撤退至指定點","原地整隊"][i],["escort","retreat","regroup"][i])
+	v.button(Rect2(236,561,806,46),"返回戰場　·　Esc","close")
+
+func control(v,key:String):
+	var ids:Array=v.filtered(v.GUARD)
+	var g=v.g
+	if key=="sync": together=not together
+	elif key.begins_with("shape"):
+		g.formations=int(key.right(1))
+	elif key.begins_with("chase_"):
+		for id in ids: g.forces[id].leash=LEASH[int(key.right(1))]
+	else:
+		v.cancel()
+		if not ids: return
+		if key in ["retreat","escort"]: v.action=key
+		elif key=="regroup":
+			var center:=Vector2.ZERO
+			for id in ids: center+=Vector2(g.forces[id].at)
+			g.order(ids,Vector2i((center/ids.size()).round()))

@@ -64,6 +64,9 @@ class Piece:
 	var flash := 0
 	var queue := 0
 	var recruits:Array=[]
+	var pace:=0
+	var escort:=0
+	var leash:=-1
 	var refuge_until:=0
 	func first_role()->int:
 		return recruits[0] if recruits else variant
@@ -94,6 +97,8 @@ class Piece:
 
 	func stop() -> void:
 		waypoints.clear()
+		escort=0
+		pace=0
 		deployed=0
 		blocked=0
 		closest_step=Flow.INF_COST
@@ -142,6 +147,7 @@ var losses:=0
 const REPORT_TIME:=50
 const INCOME_WINDOW:=300
 var formations := 0
+var field_orders=preload("res://field_orders.gd").new()
 var recruited := 0
 var built := 0
 var delivered := 0
@@ -709,16 +715,10 @@ func deploy(ids:Array,cell:Vector2i,mode:String) -> int:
 func arrange(troops:Array[Piece],cell:Vector2i,mode:String,append:=false) -> int:
 	var slots:={}
 	var center:=destination(cell,{},avoid_bridge) if troops.size()>=4 and mode=="move" else INVALID
-	if center!=INVALID:
-		# Keep neighbours in their original left-to-right order to avoid crossing paths.
-		troops.sort_custom(func(a,b):return a.at.y<b.at.y if absi(a.at.y-b.at.y)>0 else a.at.x<b.at.x)
-	var cols:=ceili(sqrt(troops.size()*1.5))
-	if formations==1: cols=troops.size()
-	if formations==2: cols=2
+	var positions:Array=field_orders.slots(troops,cell,formations)
+	var pace:int=field_orders.pace(troops)
 	for i in troops.size():
-		var row:=floori(float(i)/cols)
-		var where:=cell+Vector2i(2*(i%cols)-mini(cols,troops.size()-row*cols)+1,row*2)
-		if formations==2: where=cell+Vector2i((1 if i%2 else -1)*ceili(i*.5),ceili(i*.5))
+		var where:Vector2i=positions[i]
 		var d:=destination(where,slots,avoid_bridge)
 		if d==INVALID: continue
 		var p:=troops[i]
@@ -732,6 +732,7 @@ func arrange(troops:Array[Piece],cell:Vector2i,mode:String,append:=false) -> int
 			continue
 		move(p,d)
 		p.column=center
+		p.pace=pace
 		p.task=mode
 	return slots.size()
 
@@ -963,6 +964,11 @@ func advance(p: Piece, f: Flow) -> void:
 	if p.deployed:
 		p.deployed=0
 		p.wait=maxi(p.wait,tick+2)
+		return
+	var in_formation:=p.task in ["move","advance","patrol","aid"] and not p.target
+	if in_formation and p.pace:
+		if p.pace==2 and tick%2: return
+		stride(p,f)
 		return
 	if p.kind>=GUARD and p.variant==4 and tick%2: return
 	if p.kind>=GUARD and p.variant==3 and tick%3==0:
@@ -1242,13 +1248,15 @@ func intercept_enemy(p:Piece) -> Piece:
 	var score:=100
 	var dry:=detour(p)
 	for q:Piece in forces.values():
-		if not q.red or q.near(p.at)>4 or not seen(q): continue
+		var reach:int=Corps.REACH[p.variant]
+		var leash:int=5 if p.leash<0 else p.leash
+		if not q.red or q.near(p.at)>maxi(reach,mini(4,leash)) or not seen(q): continue
 		if q.kind<=BARRACKS and (p.task!="advance" or q.near(p.at)>2): continue
-		if p.intercept!=INVALID and q.near(p.intercept)>5: continue
+		if p.intercept!=INVALID and q.near(p.intercept)>maxi(leash,reach): continue
 		var priority:=0 if q.kind==RAIDER else (10 if q.kind==WORKER else 20)
 		var distance:=q.near(p.at)
 		if priority+distance>=score: continue
-		if distance>1 and route(q.area,false,dry).distance_at(p.at)>5: continue
+		if distance>reach and route(q.area,false,dry).distance_at(p.at)>leash: continue
 		best=q
 		score=priority+distance
 	return best
@@ -1328,8 +1336,9 @@ func heal(p:Piece) -> bool:
 	return true
 
 func watch_target(p:Piece)->Piece:
-	var hold:=p.task=="hold" or p.stance==2
+	var hold:=p.task=="hold" or p.stance==2 or p.leash==0
 	var radius:int=Corps.REACH[p.variant] if hold else (13 if p.stance==1 else 9)
+	if not hold and p.leash>0: radius=maxi(p.leash+1,Corps.REACH[p.variant])
 	var best:Piece
 	var score:=Flow.INF_COST
 	for enemy:Piece in forces.values():
@@ -1373,6 +1382,7 @@ func fight(p: Piece) -> void:
 			p.target=keep.id
 		else: p.stop()
 	if p.banner and p.kind>=GUARD: target=Coalition.act(self,p)
+	elif p.task=="escort": target=field_orders.cover(self,p)
 	elif p.task in TACTICS: target=tactical_step(p)
 	elif p.task=="secure": target=secure_target(p)
 	elif p.kind==RAIDER and p.task in Opponent.FIELD and p.goal!=INVALID:
