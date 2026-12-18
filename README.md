@@ -2,6 +2,15 @@
 
 單人奇幻即時戰略遊戲。V24.4 以銀甲盾衛的細緻 2D 造型統一兩族陸海空部隊，保留 V24.3 的建築和舊版部隊選項。按 F2 即可比較同一戰局，建築外觀可在選單中獨立變更。
 
+## 選擇版本
+
+| [V24.4 網頁版](#執行網頁版) | [Godot 4 雙橋演練](godot/README.md) |
+| --- | --- |
+| [![兩族在渡口交鋒](docs/ford-v24.4.png)](docs/ford-v24.4.png) | [![96 人分頭過橋與流場箭頭](docs/godot-crossing.png)](docs/godot-crossing.png) |
+| 遊玩戰役和遭遇戰，或查看[兩族 22 種造型與動作](docs/units-v24.4.png)。 | 在 3D 地圖試用群體尋路和八方向動畫。用 Godot 匯入 `godot/project.godot` 後按 F5。 |
+
+後續開發以 [Godot 4 和 GDScript](godot/README.md#後續開發) 為主。兩版可各自執行，存檔尚未互通。
+
 ## 執行網頁版
 
 將 `dist/` 交給靜態 HTTP 伺服器即可遊玩。例如從專案根目錄執行 `python3 -m http.server 8000 --directory dist`，在瀏覽器開啟 `http://localhost:8000/`。`/#patrol` 直接打開兵種動作展示，`/#estates` 可查看建築。
