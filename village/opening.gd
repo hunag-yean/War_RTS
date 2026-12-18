@@ -6,13 +6,13 @@ const RECOMMENDED:=10
 static func friendly(g:S,k:int) -> S.Piece:
 	var found:S.Piece
 	for p:S.Piece in g.things.values():
-		if p.red or p.kind!=k: continue
+		if p.red or p.banner or p.kind!=k or (k==S.FARM and p.variant): continue
 		found=p
 		if p.progress>=1: break
 	return found
 
 static func workers(g:S) -> Array:
-	return g.things.values().filter(func(p):return not p.red and p.kind==S.WORKER)
+	return g.things.values().filter(func(p):return not p.red and not p.banner and p.kind==S.WORKER)
 
 static func gather(g:S) -> void:
 	var crew:=workers(g)

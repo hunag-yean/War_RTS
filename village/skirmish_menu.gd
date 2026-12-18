@@ -15,7 +15,7 @@ var miniature:ImageTexture
 func open(g:S) -> void:
 	options=g.rules.copy()
 	level=g.ai.level
-	load_map(g.land)
+	load_map(g.land if g.land.side==S.W else S.Map.new(g.land.number))
 
 func load_map(m:S.Map) -> void:
 	digits=str(m.number)
@@ -42,7 +42,7 @@ func edit(s:String) -> void:
 	error=""
 	if digits.begins_with("0"): error="種子範圍為 10000 到 99999"
 	if valid():
-		if digits.to_int()!=terrain.number: load_map(S.Map.new(digits.to_int()))
+		if digits.to_int()!=terrain.number: load_map(S.Map.new(digits.to_int(),S.W,options.spawn))
 		replace_all=false
 
 func key(v,e:InputEventKey) -> void:
@@ -63,7 +63,7 @@ func act(v,action:String) -> void:
 			replace_all=true
 			error=""
 		"erase": edit(digits.left(maxi(0,digits.length()-1)))
-		"random": load_map(S.Map.new(S.Map.random_seed(terrain.number)))
+		"random": load_map(S.Map.new(S.Map.random_seed(terrain.number),S.W,options.spawn))
 		"default":
 			options=S.Rules.new()
 			level=1
@@ -80,10 +80,14 @@ func act(v,action:String) -> void:
 				if replace_all: edit(str(n))
 				elif digits.length()<5: edit(digits+str(n))
 				else: error="已滿五位，點數字欄可重新輸入"
-			elif action.begins_with("sample_"): load_map(S.Map.new(EXAMPLES[n]))
+			elif action.begins_with("sample_"): load_map(S.Map.new(EXAMPLES[n],S.W,options.spawn))
 			elif action.begins_with("level_"): level=n
 			elif action.begins_with("stock_"): options.stock=n
 			elif action.begins_with("army_"): options.army=n
+			elif action.begins_with("teams_"): options.teams=n
+			elif action.begins_with("spawn_"):
+				options.spawn=n
+				load_map(S.Map.new(terrain.number,S.W,n))
 			elif action.begins_with("mode_"): options.beacons=n==1
 
 func map_view(v) -> void:
@@ -150,19 +154,16 @@ func draw(v) -> void:
 	v.text(Vector2(222,314),error if error!="" else hint,14,v.RED if error!="" else v.MUTED,320)
 	map_view(v)
 	for i in 3:
-		v.button(Rect2(222+109*i,546,102,34),["木橋","石橋","無橋"][i]+" "+str(EXAMPLES[i]),"sample_"+str(i),"",digits==str(EXAMPLES[i]),14)
-	choices(v,150,"敵軍難度",["單兵襲擾，適合練習","兩路突襲，注意側翼","提早偵察，三人包抄"][level],S.Opponent.LEVELS,level,"level")
+		v.button(Rect2(222+109*i,546,102,34),("範例 " if options.spawn else ["木橋 ","石橋 ","無橋 "][i])+str(EXAMPLES[i]),"sample_"+str(i),"",digits==str(EXAMPLES[i]),14)
+	choices(v,144,"敵軍難度",["單兵襲擾，適合練習","兩路突襲，注意側翼","提早偵察，三人包抄"][level],S.Opponent.LEVELS,level,"level")
 	var supply:Vector2i=S.Rules.RESOURCES[options.stock]
-	choices(v,250,"起始資源","我方 %d 金、%d 木，敵方同步調整"%[supply.x,supply.y],S.Rules.STOCKS,options.stock,"stock")
+	choices(v,220,"起始資源","我方 %d 金、%d 木，敵方同步調整"%[supply.x,supply.y],S.Rules.STOCKS,options.stock,"stock")
 	var size:int=S.Rules.GUARDS[options.army]
-	choices(v,350,"起始兵力","盾衛 %d 名   ·   赤牙戰士 %d 名"%[size,size+1],S.Rules.ARMIES,options.army,"army")
-	choices(v,450,"勝利條件","兩種模式都能攻下主堡獲勝",S.Rules.MODES,int(options.beacons),"mode")
-	if options.beacons:
-		v.text(Vector2(600,544),"先控制兩座烽火臺 60 秒也能獲勝。",17,v.GOLD)
-		v.text(Vector2(600,573),"交戰時計時暫停，失去任一座就重新計時。",15,v.MUTED)
-	else:
-		v.text(Vector2(600,544),"摧毀赤牙主堡，保護我方的城鎮中心。",17,v.GOLD)
-		v.text(Vector2(600,573),"烽火臺提供視野，可自由選擇是否爭奪。",15,v.MUTED)
+	choices(v,296,"起始兵力","盾衛 %d 名   ·   赤牙戰士 %d 名"%[size,size+1],S.Rules.ARMIES,options.army,"army")
+	choices(v,372,"勝利條件","兩種模式都能攻下主堡獲勝",S.Rules.MODES,int(options.beacons),"mode")
+	choices(v,448,"陣營",["王國對赤牙","翠羽協助王國","赤牙聯合灰狼","翠羽與王國對抗灰狼與赤牙"][options.teams],S.Rules.SIDES,options.teams,"teams")
+	choices(v,524,"我方起點","改變方位會重新生成地形",S.Rules.STARTS,options.spawn,"spawn")
+	v.text(Vector2(392,644),"雙臺控制 60 秒也可勝利" if options.beacons else "摧毀赤牙主堡獲勝",15,v.GOLD,270)
 	v.draw_line(Vector2(221,597),Vector2(1058,597),RULE,1)
 	v.button(Rect2(222,614,149,46),"還原預設","default")
 	v.button(Rect2(668,614,132,46),"取消","close")

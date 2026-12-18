@@ -79,7 +79,9 @@ var reserved:Dictionary={}
 var terrain:Array=[]
 var grid:=AStarGrid2D.new()
 
-func _init(map_number:=DEMO,dimension:=SIDE) -> void:
+var start_region:=0
+func _init(map_number:=DEMO,dimension:=SIDE,region:=0) -> void:
+	start_region=region
 	# The smaller dimension is only used to replay saved terrain from V25.1–7.
 	assert(dimension in [SIDE,LEGACY_SIDE])
 	side=dimension
@@ -137,7 +139,10 @@ func bases() -> bool:
 	var a:=location()
 	var b:=location()
 	# Fixed starting regions let the introductory seed demonstrate a full crossing.
-	if side==SIDE and number==DEMO:
+	if side==SIDE and start_region:
+		a=Vector2i(24 if start_region in [1,3] else 103,24 if start_region<=2 else 99)
+		b=Vector2i(127-a.x,123-a.y)
+	elif side==SIDE and number==DEMO:
 		a=Vector2i(22,22)
 		b=Vector2i(103,84)
 	var gap:=28 if side==LEGACY_SIDE else SIDE/2

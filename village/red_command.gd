@@ -35,7 +35,7 @@ func configure(mode:int) -> void:
 func expansion(g):
 	if level==0 or g.tick<(720 if level==1 else 525): return null
 	for d in g.forces.values():
-		if d.red and d.kind==g.FARM and d.variant==10: return d
+		if not d.banner and d.red and d.kind==g.FARM and d.variant==10: return d
 	if g.tick%75 or g.red_gold<300 or g.red_wood<100 or g.tick<g.rebuild_after: return null
 	var mines:=[]
 	for m in g.things.values():
@@ -61,7 +61,7 @@ func plan(g,camp) -> void:
 	if not camp or camp.progress<1 or not g.count(g.WORKER,false,true): return
 	var ready:=[]
 	for p in g.forces.values():
-		if p.kind!=g.RAIDER: continue
+		if p.banner or p.kind!=g.RAIDER: continue
 		if p.task in ["raid","flank","recon"]: return
 		if p.task=="idle" and p.last_strike>=g.tick-15: return
 		if p.task=="idle" and p.hp*2>=p.total: ready.append(p)

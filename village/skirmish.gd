@@ -10,6 +10,10 @@ const HOLD_SECONDS:=60
 var stock:=1
 var army:=1
 var beacons:=false
+const SIDES=["標準單挑","王國聯軍","孤軍迎敵","雙方聯軍"]
+const STARTS=["隨機","西北","東北","西南","東南"]
+var teams:=0
+var spawn:=0
 
 # Only read a small set of match parameters. A link never starts play or replaces a save.
 static func parameters(query:String) -> Dictionary:
@@ -21,13 +25,15 @@ static func parameters(query:String) -> Dictionary:
 	return settings
 
 func valid() -> bool:
-	return stock>=0 and stock<STOCKS.size() and army>=0 and army<ARMIES.size()
+	return teams in [0,1,2,3] and spawn in [0,1,2,3,4] and stock>=0 and stock<STOCKS.size() and army>=0 and army<ARMIES.size()
 
 func copy():
 	var other=get_script().new()
 	other.stock=stock
 	other.army=army
 	other.beacons=beacons
+	other.teams=teams
+	other.spawn=spawn
 	return other
 
 func label() -> String:

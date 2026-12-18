@@ -1,5 +1,7 @@
 extends RefCounted
 ## Grid simulation for a generated woodland. Rendering interpolates between committed steps.
+const Coalition=preload("res://coalition.gd")
+var wings:Array=[]
 const Industry=preload("res://industry.gd")
 var tech:=[false,false,false]
 const Corps=preload("res://companies.gd")
@@ -32,6 +34,7 @@ var stumps:Dictionary={}
 
 class Piece:
 	var id: int
+	var banner:=0
 	var red := false
 	var kind: int
 	var area: Rect2i
@@ -149,7 +152,7 @@ func _init(number:=Map.DEMO,level:=1,options:Rules=null,dimension:=Map.SIDE) -> 
 	wood=stock.y
 	red_gold=gold-30
 	red_wood=wood-45
-	land=Map.new(number,dimension)
+	land=Map.new(number,dimension,rules.spawn)
 	ai=Opponent.new(land,level)
 	sight=Vision.new(land)
 	terrain=land.terrain
@@ -168,6 +171,8 @@ func _init(number:=Map.DEMO,level:=1,options:Rules=null,dimension:=Map.SIDE) -> 
 		var a:=add(RAIDER,land.red.rank(i),true)
 		a.facing=land.blue.center-land.red.center
 	refresh_graph()
+	if rules.teams in [1,3]: Coalition.found(self,1)
+	if rules.teams in [2,3]: Coalition.found(self,2)
 	front.begin(tick)
 	front.dispatch(self)
 	red_strategy()
@@ -202,6 +207,7 @@ func update_sight() -> void:
 		if not known.has(p.id):
 			var copy:=Piece.new(p.id,p.kind,p.at,p.area.size)
 			copy.red=p.red
+			copy.banner=p.banner
 			copy.variant=p.variant
 			known[p.id]=copy
 		known[p.id].progress=p.progress
@@ -220,13 +226,14 @@ func record_strength() -> void:
 		guard_history.append(sample)
 		if guard_history.size()>HISTORY_LIMIT: guard_history.pop_front()
 
-func add(kind: int, pos: Vector2i, red:=false) -> Piece:
+func add(kind: int, pos: Vector2i, red:=false, banner:=0) -> Piece:
 	uid += 1
 	var p := Piece.new(uid,kind,pos,SIZE[kind] if kind < WORKER else Vector2i.ONE)
 	p.red=red or kind==RAIDER
+	p.banner=banner
 	things[uid]=p
 	if kind not in [MINE,TREE]: forces[uid]=p
-	if kind==GUARD and not p.red: record_strength()
+	if kind==GUARD and not p.red and not banner: record_strength()
 	if kind >= WORKER: occupied[pos]=uid
 	return p
 
@@ -307,13 +314,13 @@ func alert(msg: String, sound := "") -> void:
 func count(kind: int, complete := false, red:=false) -> int:
 	var n:=0
 	for p: Piece in (things if kind in [MINE,TREE] else forces).values():
-		if p.kind==kind and p.red==red and (not complete or p.progress >= 1): n+=1
+		if not p.banner and p.kind==kind and (kind!=FARM or not p.variant) and p.red==red and (not complete or p.progress >= 1): n+=1
 	return n
 
 func pop(red:=false) -> int:
 	var n:=0
 	for p: Piece in forces.values():
-		if p.red!=red: continue
+		if p.red!=red or p.banner: continue
 		if p.kind>=WORKER: n+=1
 		n+=p.queue
 	return n
@@ -367,7 +374,7 @@ func enqueue(k:int,corner:Vector2i,ids:Array) -> bool:
 	var crew:=[]
 	for id in ids:
 		var p:Piece=things.get(id)
-		if p and not p.red and p.kind==WORKER and not crew.has(id): crew.append(id)
+		if p and not p.red and not p.banner and p.kind==WORKER and not crew.has(id): crew.append(id)
 	if crew.is_empty():
 		alert("請先選取農民")
 		return false
@@ -401,7 +408,7 @@ func plan_worker(job:Dictionary) -> int:
 	var best:=0
 	var cost:=Flow.INF_COST
 	for p:Piece in forces.values():
-		if p.red or p.kind!=WORKER or p.task not in ["idle","gather","return"]: continue
+		if p.red or p.banner or p.kind!=WORKER or p.task not in ["idle","gather","return"]: continue
 		if p.id not in job.crew and p.task!="idle": continue
 		var d:=access.distance_at(p.at)
 		if d==Flow.INF_COST: continue
@@ -444,7 +451,7 @@ func build(k: int, corner: Vector2i, ids: Array, special:=0) -> bool:
 	var access := route(Rect2i(corner,SIZE[k]),false,avoid_bridge)
 	for id in ids:
 		var p: Piece=things.get(id)
-		if p and not p.red and p.kind==WORKER and access.distance_at(p.at)<Flow.INF_COST:
+		if p and not p.red and not p.banner and p.kind==WORKER and access.distance_at(p.at)<Flow.INF_COST:
 			builders.append(id)
 	if builders.is_empty():
 		alert("請選擇能到達工地的農民")
@@ -497,7 +504,7 @@ func recruit(b: Piece, cancel:=false, requested:=1, quiet:=false) -> void:
 func jobs() -> Dictionary:
 	var roster:={MINE:[],TREE:[],"idle":[],"build":[],"other":[]}
 	for p:Piece in forces.values():
-		if p.red or p.kind!=WORKER: continue
+		if p.red or p.banner or p.kind!=WORKER: continue
 		if p.task in ["idle","build"]: roster[p.task].append(p.id)
 		elif p.task in ["return","gather"]:
 			var node:Piece=things.get(p.resource)
@@ -592,7 +599,7 @@ func march(ids:Array,cell:Vector2i,append:bool) -> void:
 	var troops:Array[Piece]=[]
 	for id in ids:
 		var p:Piece=things.get(id)
-		if p and not p.red and p.kind in [WORKER,GUARD] and p.waypoints.size()<12:
+		if p and not p.red and not p.banner and p.kind in [WORKER,GUARD] and p.waypoints.size()<12:
 			troops.append(p)
 	if troops.is_empty(): return
 	if arrange(troops,cell,"move",true)>0: alert("已加入行軍路線","order")
@@ -607,7 +614,7 @@ func order(ids: Array, cell: Vector2i, target_id:=0) -> void:
 	var surround:Array=spaces(target.area,true) if target and target.red and ids.size()>1 else []
 	for id in ids:
 		var p: Piece=things.get(id)
-		if not p or p.red: continue
+		if not p or p.red or p.banner: continue
 		if p.kind in [HALL,BARRACKS] and graph.open(cell):
 			p.rally=cell
 			alert("集結點已設定")
@@ -648,7 +655,7 @@ func deploy(ids:Array,cell:Vector2i,mode:String) -> int:
 	var troops:Array[Piece]=[]
 	for id in ids:
 		var p:Piece=things.get(id)
-		if p and p.kind==GUARD and not p.red and not troops.has(p): troops.append(p)
+		if p and p.kind==GUARD and not p.red and not p.banner and not troops.has(p): troops.append(p)
 	if troops.is_empty():
 		alert("請先選取盾衛")
 		return 0
@@ -693,14 +700,14 @@ func arrange(troops:Array[Piece],cell:Vector2i,mode:String,append:=false) -> int
 
 func find_red(kind:int) -> Piece:
 	for p:Piece in forces.values():
-		if p.red and p.kind==kind and not (kind==FARM and p.variant): return p
+		if not p.banner and p.red and p.kind==kind and not (kind==FARM and p.variant): return p
 	return null
 
 func secure(ids:Array,cell:Vector2i) -> void:
 	if cell not in land.posts and (not front.expected() or cell!=land.stops[front.lane]): return
 	for id in ids:
 		var p:Piece=things.get(id)
-		if not p or p.kind!=GUARD or p.red: continue
+		if not p or p.kind!=GUARD or p.red or p.banner: continue
 		p.stop()
 		p.task="secure"
 		p.goal=cell
@@ -726,7 +733,7 @@ func assault(ids:Array) -> void:
 	if not keep: return
 	for id in ids:
 		var p:Piece=things.get(id)
-		if p and p.kind==GUARD and not p.red:
+		if p and p.kind==GUARD and not p.red and not p.banner:
 			p.stop()
 			p.task="assault" if keep_found else "scout"
 			if keep_found: p.target=keep.id
@@ -783,7 +790,7 @@ func red_strategy() -> void:
 	var builder:Piece
 	var best:=10000
 	for p:Piece in forces.values():
-		if not p.red or p.kind!=WORKER: continue
+		if p.banner or not p.red or p.kind!=WORKER: continue
 		if p.task in ["return","gather"]:
 			if p.cargo_kind==MINE: miners+=1
 			else: loggers+=1
@@ -796,7 +803,7 @@ func red_strategy() -> void:
 		builder.task="build"
 		builder.target=project.id
 	for p:Piece in forces.values():
-		if not p.red or p.kind!=WORKER or p.task!="idle": continue
+		if p.banner or not p.red or p.kind!=WORKER or p.task!="idle": continue
 		if red_gold>=620 and red_wood>=300: continue
 		var wood_first:=red_gold>=620 or (red_wood<300 and loggers==0 and (miners>=2 or red_wood<50))
 		var node:=closest(p,TREE if wood_first else MINE)
@@ -864,7 +871,7 @@ func destroy(p: Piece, demolish:=false) -> void:
 	if not things.has(p.id) or (demolish and p.red): return
 	things.erase(p.id)
 	forces.erase(p.id)
-	if p.kind==GUARD and not p.red: record_strength()
+	if p.kind==GUARD and not p.red and not p.banner: record_strength()
 	if p.kind>=WORKER:
 		occupied.erase(p.at)
 		effect(p,"",Color.WHITE,"fall",9)
@@ -894,7 +901,7 @@ func destroy(p: Piece, demolish:=false) -> void:
 	update_footprint(p.area,false)
 
 func hit(p: Piece, amount: int) -> void:
-	if not p.red and p.kind>=WORKER and tech[2]: amount=maxi(1,amount-3)
+	if not p.red and not p.banner and p.kind>=WORKER and tech[2]: amount=maxi(1,amount-3)
 	if p.shield_until>tick: amount=maxi(1,amount-4)
 	p.hp-=amount
 	p.flash=tick+1
@@ -936,7 +943,7 @@ func depot(p:Piece) -> Piece:
 	var best:Piece
 	var distance:=Flow.INF_COST
 	for q:Piece in forces.values():
-		if q.red!=p.red or q.progress<1: continue
+		if q.red!=p.red or q.banner!=p.banner or q.progress<1: continue
 		if q.kind!=HALL and not (q.kind==FARM and (q.variant==10 or (q.variant==9 and p.cargo_kind==TREE))): continue
 		if q.near(p.at)>distance: continue
 		var length:=route(q.area,false,detour(p)).distance_at(p.at)
@@ -951,7 +958,10 @@ func carry(p: Piece) -> void:
 		if not p.red and tick%25==0: alert("需要城鎮中心或收集站才能交貨")
 		return
 	if not approach(p,hub): return
-	if p.red:
+	if p.banner:
+		for wing in wings:
+			if wing.side==p.banner: wing.money+=p.cargo
+	elif p.red:
 		if p.cargo_kind==TREE: red_wood+=p.cargo
 		else: red_gold+=p.cargo
 		red_delivered+=p.cargo
@@ -1196,7 +1206,8 @@ func fight(p: Piece) -> void:
 			p.task="assault"
 			p.target=keep.id
 		else: p.stop()
-	if p.task in TACTICS: target=tactical_step(p)
+	if p.banner and p.kind>=GUARD: target=Coalition.act(self,p)
+	elif p.task in TACTICS: target=tactical_step(p)
 	elif p.task=="secure": target=secure_target(p)
 	elif p.kind==RAIDER and p.task in Opponent.FIELD and p.goal!=INVALID:
 		target=ai.act(self,p)
@@ -1259,7 +1270,7 @@ func fight(p: Piece) -> void:
 		if p.variant==3 and target.kind>=GUARD and target.variant in [1,5,6]: damage+=18
 		if p.variant==4 and target.kind<=BARRACKS: damage*=3
 
-	if not p.red and tech[1]: damage+=4
+	if not p.red and not p.banner and tech[1]: damage+=4
 	if Corps.REACH[p.variant]>2:
 		launch(p,target,damage,p.variant)
 		return
@@ -1312,13 +1323,14 @@ func step() -> void:
 		effects.pop_front()
 	if tick%5==0:
 		step_plans()
+		if wings: Coalition.plan(self)
 		red_strategy()
 		front.dispatch(self)
 	for p: Piece in forces.values():
 		if result!="": break
 		if not things.has(p.id): continue
 		p.prev=p.at
-		if p.red and p.kind==RAIDER and tick%10==0 and p.task=="idle" and p.at.distance_squared_to(land.red.gate)<64: p.hp=mini(p.total,p.hp+5)
+		if not p.banner and p.red and p.kind==RAIDER and tick%10==0 and p.task=="idle" and p.at.distance_squared_to(land.red.gate)<64: p.hp=mini(p.total,p.hp+5)
 		if p.kind<WORKER:
 			if p.kind==FARM and not p.red: Industry.tower(self,p)
 			elif p.red: red_train(p)

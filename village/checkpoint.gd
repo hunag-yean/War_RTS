@@ -42,7 +42,10 @@ static func capture(v) -> Dictionary:
 	for p:S.Piece in g.forces.values():
 		if p.column!=S.INVALID or p.flank!=S.INVALID or not p.waypoints.is_empty():
 			extra[p.id]=[p.column,p.flank,p.waypoints.duplicate(true)]
-	return {"shots":g.shots.duplicate(true),"stumps":g.stumps.duplicate(),"tech":g.tech.duplicate(),"orders":extra,"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
+	var flags:={}
+	for p:S.Piece in g.forces.values():
+		if p.banner: flags[p.id]=p.banner
+	return {"flags":flags,"wings":g.wings.duplicate(true),"teams":g.rules.teams,"spawn":g.rules.spawn,"shots":g.shots.duplicate(true),"stumps":g.stumps.duplicate(),"tech":g.tech.duplicate(),"orders":extra,"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
 		"rules":fields(g.rules,S.Rules.SAVED),"control":g.front.control,
 		"delivered_gold":g.delivered_gold,"guards":g.guard_history.duplicate(),
 		"plans":g.plans.duplicate(true),"memory":memory,"explored":g.sight.explored,"front":fields(g.front,FRONT),
@@ -77,6 +80,10 @@ static func restore(data:Dictionary) -> S:
 	if not data.camera is Vector2 or not data.zoom is float: return null
 	if data.version>=7 and not data.get("classic") is bool: return null
 	var rules:=S.Rules.new()
+	if not data.get("spawn",0) is int or not data.get("teams",0) is int: return null
+	rules.spawn=data.get("spawn",0)
+	rules.teams=data.get("teams",0)
+	if not rules.valid(): return null
 	if data.version>=6:
 		if not apply_fields(rules,S.Rules.SAVED,data.get("rules")) or not rules.valid(): return null
 		if not data.get("control") is int or data.control < -S.Rules.HOLD_SECONDS*5 or data.control>S.Rules.HOLD_SECONDS*5: return null
@@ -135,6 +142,17 @@ static func restore(data:Dictionary) -> S:
 		if p.kind>=S.WORKER:
 			if g.occupied.has(p.at): return null
 			g.occupied[p.at]=p.id
+	if not data.get("wings",[]) is Array or not data.get("flags",{}) is Dictionary: return null
+	g.wings=data.get("wings",[]).duplicate(true)
+	if g.wings.size()>2: return null
+	for w in g.wings:
+		if not w is Dictionary: return null
+		for key in ["side","base","mine","money","trained","next"]:
+			if not w.get(key) is int: return null
+		if w.side not in [1,2]: return null
+	for id in data.get("flags",{}):
+		if not g.forces.has(id) or data.flags[id] not in [1,2]: return null
+		g.forces[id].banner=data.flags[id]
 	if data.version>=9:
 		if not data.get("orders") is Dictionary: return null
 		for id in data.orders:

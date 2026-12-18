@@ -268,10 +268,10 @@ func refresh_display(dt:float,impacts:Array) -> void:
 	queue_redraw()
 
 func ids(kind: int) -> Array:
-	return g.things.keys().filter(func(id):return not g.things[id].red and g.things[id].kind==kind)
+	return g.things.keys().filter(func(id):return not g.things[id].red and not g.things[id].banner and g.things[id].kind==kind)
 
 func filtered(kind: int) -> Array:
-	return selected.filter(func(id):return g.things.has(id) and not g.things[id].red and g.things[id].kind==kind)
+	return selected.filter(func(id):return g.things.has(id) and not g.things[id].red and not g.things[id].banner and g.things[id].kind==kind)
 
 func world(p: Vector2) -> Vector2: return (p-offset)/zoom
 func tile(p: Vector2) -> Vector2i: return Vector2i((p/CELL).floor())
@@ -446,6 +446,10 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 		if chosen and p.rally!=Sim.INVALID:
 			surface.draw_dashed_line(pt,loc(p.rally),MINT,2,7)
 			surface.draw_circle(loc(p.rally),5,MINT)
+	if p.banner:
+		var flag:Color=Sim.Coalition.COLORS[p.banner]
+		ellipse(pt-Vector2(0,4),r,flag,2)
+		if not atlas and (hot or p.kind==FARM): caption(b.position-Vector2(0,18),Sim.Coalition.NAMES[p.banner],14,flag,b.size.x)
 	if enemy and p.kind==RAIDER and not atlas and p.task in Sim.Opponent.FIELD and (not classic or hot):
 		caption(Vector2(pt.x-28,b.position.y-13),Sim.Opponent.LABEL[p.task],14,Color("ffbc84"),56)
 	if not atlas and ((p.hp<p.total and not natural) or (chosen and not natural) or hot or p.queue or p.progress<1):
@@ -742,7 +746,7 @@ func hud_map() -> void:
 		var pos:=map_to_overview(foot(a))
 		if a.kind==TREE: draw_circle(pos,1.65 if g.land.side==Sim.Map.SIDE else 3,Color("23572d"))
 		else:
-			var color:=Color("ff6543") if a.red else (Color("ffe465") if a.kind==MINE else Color("6dbfff"))
+			var color:Color=Sim.Coalition.COLORS[a.banner] if a.banner else Color("ff6543") if a.red else (Color("ffe465") if a.kind==MINE else Color("6dbfff"))
 			draw_circle(pos,4 if a.kind<WORKER else 2.6,INK)
 			draw_circle(pos,3 if a.kind<WORKER else 1.9,color)
 	draw_texture_rect(mist.paint(g.sight),MAP,false)
@@ -1112,7 +1116,7 @@ func chart() -> void:
 	draw_rect(ATLAS.grow(1),GOLD,false,2)
 	icon("star",Vector2(30,31))
 	text(Vector2(56,40),"王國邊境",23,GOLD)
-	text(Vector2(184,39),"V26.6",18,CREAM)
+	text(Vector2(184,39),"V26.7",18,CREAM)
 	if not started:
 		button(Rect2(269,12,182,40),"自訂遭遇戰  O","setup","",true,17)
 		button(Rect2(459,12,171,40),"地圖種子  %05d"%g.land.number,"setup")
@@ -1213,12 +1217,12 @@ func visit_front(key:String) -> void:
 # Use the same keys as the original keyboard groups, so existing saves work.
 func members(key:int) -> Array:
 	var team:Array=groups.get(key,[])
-	return team.filter(func(id):return g.things.has(id) and not g.things[id].red)
+	return team.filter(func(id):return g.things.has(id) and not g.things[id].red and not g.things[id].banner)
 
 func squad(key:int,assign:bool,mouse:=false) -> void:
 	var team:=members(key)
 	if assign or (mouse and team.is_empty()):
-		var crew:=selected.filter(func(id):return g.things.has(id) and not g.things[id].red)
+		var crew:=selected.filter(func(id):return g.things.has(id) and not g.things[id].red and not g.things[id].banner)
 		if crew.is_empty():
 			if assign and selected.is_empty():
 				groups.erase(key)
@@ -1274,7 +1278,7 @@ func activate(key:String) -> void:
 	if confirm=="industry" or key in ["tower_7","tower_8"]:
 		Sim.Industry.act(self,key)
 		return
-	if (key=="industry" or (key=="setup" and started)) and confirm=="" and g.result=="":
+	if (key=="industry" or (key=="setup" and started and primary and not primary.red and (primary.kind<=BARRACKS or primary.kind==WORKER))) and confirm=="" and g.result=="":
 		confirm="industry"
 		return
 	if confirm=="corps" and key.begins_with("role_"):
@@ -1463,7 +1467,7 @@ func activate(key:String) -> void:
 		"hold","stop":
 			for id in selected:
 				var p:Sim.Piece=g.things[id]
-				if not p.red and p.kind in [GUARD,WORKER]:
+				if not p.red and not p.banner and p.kind in [GUARD,WORKER]:
 					p.stop()
 					if key=="hold": p.task="hold"
 			g.alert("原地防禦" if key=="hold" else "已停止")
@@ -1568,6 +1572,9 @@ func click(additive:bool,twice:bool) -> void:
 		command(additive)
 		return
 	var a:=pick(p)
+	if a and a.banner and not a.red:
+		g.alert("翠羽盟軍由電腦指揮")
+		return
 	if a and not a.red and twice and a.kind in [GUARD,WORKER]:
 		selected=ids(a.kind).filter(func(id):return g.things[id].variant==a.variant and FIELD.has_point(foot(g.things[id])*zoom+offset))
 	elif a and not a.red and additive and a.kind in [GUARD,WORKER]:
@@ -1644,7 +1651,7 @@ func _input(e:InputEvent) -> void:
 			var area:=Rect2(world(start),world(point)-world(start)).abs()
 			selected=filtered(GUARD)+filtered(WORKER) if e.shift_pressed else []
 			for p:Sim.Piece in g.things.values():
-				if not p.red and p.kind in [GUARD,WORKER] and (area.has_point(avatar_bounds(p).get_center()) or area.has_point(foot(p))) and not selected.has(p.id):
+				if not p.red and not p.banner and p.kind in [GUARD,WORKER] and (area.has_point(avatar_bounds(p).get_center()) or area.has_point(foot(p))) and not selected.has(p.id):
 					selected.append(p.id)
 		return
 	if not e.pressed: return
