@@ -205,7 +205,7 @@ func _init(number:=Map.DEMO,level:=1,options:Rules=null,dimension:=Map.SIDE) -> 
 	if rules.teams in [2,3]: Coalition.found(self,2)
 	chapter.setup(self)
 	front.begin(tick)
-	if not rules.practice and rules.mission not in [1,2,3]: front.dispatch(self)
+	if not rules.practice and rules.mission not in [1,2,3,6]: front.dispatch(self)
 	red_strategy()
 	update_sight()
 
@@ -851,7 +851,7 @@ func red_project(k:int, plan:Vector2i) -> Piece:
 
 func red_strategy() -> void:
 	var keep:=find_red(HALL)
-	if not keep or conquered or rules.practice or rules.mission in [1,2,3]: return
+	if not keep or conquered or rules.practice or rules.mission in [1,2,3,6]: return
 	var camp:=find_red(BARRACKS)
 	var farm:=find_red(FARM)
 	var laborers:=count(WORKER,false,true)
@@ -939,7 +939,7 @@ func effect(p: Piece, label: String, tint: Color, style := "value", duration:=6)
 		"age":tick,"life":duration,"facing":p.facing})
 
 func victory() -> void:
-	if rules.mission in [1,2,3,4]:
+	if rules.mission in [1,2,3,4,6,7,8]:
 		alert("主堡已摧毀，請完成本關任務","done")
 		return
 	conquered=true
@@ -1796,7 +1796,7 @@ func step() -> void:
 		idle_repairs()
 		if wings: Coalition.plan(self)
 		red_strategy()
-		if not rules.practice and rules.mission not in [1,2,3]: front.dispatch(self)
+		if not rules.practice and rules.mission not in [1,2,3,6]: front.dispatch(self)
 	index_forces()
 	for p: Piece in march_sequence():
 		if result!="": break

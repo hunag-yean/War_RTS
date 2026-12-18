@@ -1428,6 +1428,9 @@ func _draw() -> void:
 	if lobby.page!="":
 		lobby.draw(self)
 		return
+	# Direct simulation advances (including post-battle reviews) may remove a selection.
+	if selected.any(func(id):return not g.things.has(id)):
+		selected=selected.filter(func(id):return g.things.has(id))
 	draw_overlay()
 	if atlas: chart()
 	else: hud()

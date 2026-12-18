@@ -93,7 +93,7 @@ static func restore(data:Dictionary) -> S:
 	rules.clan=data.get("clan",false)
 	rules.style=data.get("profile",0)
 	if not data.get("biome",0) is int: return null
-	if not data.get("mission",0) is int or data.get("mission",0) not in range(6): return null
+	if not data.get("mission",0) is int or data.get("mission",0) not in range(11): return null
 	rules.mission=data.get("mission",0)
 	rules.biome=data.get("biome",0)
 	rules.spawn=data.get("spawn",0)

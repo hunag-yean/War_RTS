@@ -127,7 +127,7 @@ static func draw(v) -> void:
 			v.text(Vector2(300,505),review,17,v.CREAM,680)
 			v.button(Rect2(305,545,209,53),"戰役地圖","story_map")
 			v.button(Rect2(532,545,209,53),"重玩本關","rematch")
-			if won and n<5: v.button(Rect2(759,545,209,53),"下一關","story_next","",true)
+			if won and n not in [5,10]: v.button(Rect2(759,545,209,53),"下一關","story_next","",true)
 			return
 	v.text(Vector2(300,505),review,17,v.CREAM,680)
 	if not ended:
