@@ -24,7 +24,7 @@ func load_map(m:S.Map) -> void:
 	error=""
 	terrain=m
 	var image:=Image.create_empty(S.W,S.H,false,Image.FORMAT_RGB8)
-	image.fill(Color("80884b"))
+	image.fill(Color(["80884b","3f643b","ad6646","b7d1dc","bba25b"][m.biome]))
 	for path in m.trails:
 		for cell:Vector2i in path: image.set_pixelv(cell,Color("bba66e"))
 	for cell:Vector2i in m.water: image.set_pixelv(cell,Color("26678a"))
@@ -43,7 +43,7 @@ func edit(s:String) -> void:
 	error=""
 	if digits.begins_with("0"): error="種子範圍為 10000 到 99999"
 	if valid():
-		if digits.to_int()!=terrain.number: load_map(S.Map.new(digits.to_int(),S.W,options.spawn))
+		if digits.to_int()!=terrain.number: load_map(S.Map.new(digits.to_int(),S.W,options.spawn,options.biome))
 		replace_all=false
 
 func key(v,e:InputEventKey) -> void:
@@ -60,13 +60,16 @@ func key(v,e:InputEventKey) -> void:
 func act(v,action:String) -> void:
 	match action:
 		"faction": options.clan=not options.clan
+		"biome":
+			options.biome=(options.biome+1)%S.Rules.BIOMES.size()
+			load_map(S.Map.new(terrain.number,S.W,options.spawn,options.biome))
 		"style": options.style=(options.style+1)%S.Rules.STYLES.size()
 		"close": v.cancel()
 		"focus":
 			replace_all=true
 			error=""
 		"erase": edit(digits.left(maxi(0,digits.length()-1)))
-		"random": load_map(S.Map.new(S.Map.random_seed(terrain.number),S.W,options.spawn))
+		"random": load_map(S.Map.new(S.Map.random_seed(terrain.number),S.W,options.spawn,options.biome))
 		"default":
 			options=S.Rules.new()
 			level=1
@@ -83,14 +86,14 @@ func act(v,action:String) -> void:
 				if replace_all: edit(str(n))
 				elif digits.length()<5: edit(digits+str(n))
 				else: error="已滿五位，點數字欄可重新輸入"
-			elif action.begins_with("sample_"): load_map(S.Map.new(EXAMPLES[n],S.W,options.spawn))
+			elif action.begins_with("sample_"): load_map(S.Map.new(EXAMPLES[n],S.W,options.spawn,options.biome))
 			elif action.begins_with("level_"): level=n
 			elif action.begins_with("stock_"): options.stock=n
 			elif action.begins_with("army_"): options.army=n
 			elif action.begins_with("teams_"): options.teams=n
 			elif action.begins_with("spawn_"):
 				options.spawn=n
-				load_map(S.Map.new(terrain.number,S.W,n))
+				load_map(S.Map.new(terrain.number,S.W,n,options.biome))
 			elif action.begins_with("mode_"): options.beacons=n==1
 
 func map_view(v) -> void:
@@ -167,7 +170,7 @@ func draw(v) -> void:
 	choices(v,372,"勝利條件","兩種模式都能攻下主堡獲勝",S.Rules.MODES,int(options.beacons),"mode")
 	choices(v,448,"陣營",["一對一","翠羽協助我方","敵方聯合灰狼","雙方各有一支電腦盟軍"][options.teams],["單挑","我方聯軍","孤軍迎敵","雙方聯軍"],options.teams,"teams")
 	choices(v,524,"我方起點","改變方位會重新生成地形",S.Rules.STARTS,options.spawn,"spawn")
-	v.text(Vector2(392,644),"雙臺控制 60 秒也可勝利" if options.beacons else "摧毀敵軍主堡獲勝",15,v.GOLD,270)
+	v.button(Rect2(389,614,254,46),"地形　"+S.Rules.BIOMES[options.biome]+"　▶","biome","",options.biome!=0)
 	v.draw_line(Vector2(221,597),Vector2(1058,597),RULE,1)
 	v.button(Rect2(222,614,149,46),"還原預設","default")
 	v.button(Rect2(668,614,132,46),"取消","close")

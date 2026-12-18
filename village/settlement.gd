@@ -176,12 +176,12 @@ func _init(number:=Map.DEMO,level:=1,options:Rules=null,dimension:=Map.SIDE) -> 
 	wood=stock.y
 	red_gold=gold-30
 	red_wood=wood-45
-	land=Map.new(number,dimension,rules.spawn)
+	land=Map.new(number,dimension,rules.spawn,rules.biome)
 	ai=Opponent.new(land,level)
 	ai.profile=rules.style
 	ai.configure(level)
 	sight=Vision.new(land)
-	terrain=land.terrain
+	terrain=land.terrain.duplicate(true)
 	add(HALL,land.blue.hall)
 	for m in land.mines: add(MINE,m)
 	add(HALL,land.red.hall,true)
@@ -196,6 +196,7 @@ func _init(number:=Map.DEMO,level:=1,options:Rules=null,dimension:=Map.SIDE) -> 
 	for i in range(strength+1):
 		var a:=add(RAIDER,land.red.rank(i),true)
 		a.facing=land.blue.center-land.red.center
+	refresh_woods()
 	refresh_graph()
 	if rules.teams in [1,3]: Coalition.found(self,1)
 	if rules.teams in [2,3]: Coalition.found(self,2)
@@ -214,6 +215,7 @@ func update_sight() -> void:
 		var c:=p.area.get_center()
 		var radius:=10 if p.kind==GUARD else 8
 		if p.kind==HALL: radius=15
+		if land.heights.has(c): radius+=4
 		if p.progress<1: radius=3
 		observers[Vector3i(c.x,c.y,radius)]=true
 	for i in 2:
@@ -922,6 +924,7 @@ func destroy(p: Piece, demolish:=false) -> void:
 		return
 	if p.kind==TREE:
 		stumps[p.at]=tick
+		if rules.biome==1: refresh_woods()
 		effect(p,"",Color.WHITE,"timber",5)
 		effects.back().variant=p.variant
 	else:
@@ -1533,6 +1536,80 @@ func resolve_shots():
 			if result!="": return
 			cue("siege" if shot[7]==4 else "block",cell)
 
+var broken:=false
+var bridge_job:=0
+var deck_progress:=0
+var claimed:=[]
+func refresh_woods():
+	if rules.biome!=1: return
+	var cover:=land.opaque.duplicate()
+	for obj:Piece in things.values():
+		if obj.kind==TREE:
+			for c in cells(obj.area): cover[c]=true
+	for eyes in [sight,ai.eyes]:
+		eyes.opaque=cover
+		eyes.stamps.clear()
+		eyes.sources.clear()
+
+func set_deck(damaged:bool):
+	broken=damaged
+	for c in cells(land.bridge): terrain[c.y][c.x]=int(broken)
+	refresh_graph()
+
+func bridge_order(ids:Array):
+	if not land.bridge.has_area(): return
+	var center:=land.bridge.get_center()
+	if broken and wood<60:
+		alert("修橋需 60 木")
+		return
+	for id in ids:
+		var p:Piece=forces.get(id)
+		if not p or p.red or p.banner or p.kind!=(WORKER if broken else GUARD): continue
+		var bank:=center+Vector2i(3 if p.at.x>=center.x else -3,0)
+		order([id],bank)
+		bridge_job=id
+		deck_progress=0
+		alert("農民抵達後修橋　60 木" if broken else "軍隊抵達後拆橋，請淨空橋面","order")
+		return
+	alert("選農民修橋" if broken else "選軍隊拆橋")
+
+func landmarks():
+	if tick%5==0:
+		for ruin in land.ruins:
+			if ruin in claimed: continue
+			for p:Piece in forces.values():
+				if p.red or p.banner or p.kind<WORKER or p.near(ruin)>1: continue
+				claimed.append(ruin)
+				gold+=65
+				wood+=35
+				alert("探索古蹟　＋65 金　＋35 木","supply")
+				break
+	if not bridge_job: return
+	var crew:Piece=forces.get(bridge_job)
+	if not crew or crew.task not in ["idle","move"]:
+		bridge_job=0
+		return
+	if not land.bridge.grow(3).has_point(crew.at):
+		if crew.task=="idle": bridge_job=0
+		return
+	if crew.task=="move": return
+	if not broken:
+		for tile in cells(land.bridge):
+			if occupied.has(tile): return
+	elif wood<60:
+		bridge_job=0
+		alert("木材不足，無法修橋")
+		return
+	deck_progress+=1
+	crew.animation=tick+2
+	crew.facing=land.bridge.get_center()-crew.at
+	if deck_progress%4==1: cue("mallet" if broken else "timber",crew.at)
+	if deck_progress>=20:
+		if broken: wood-=60
+		set_deck(not broken)
+		bridge_job=0
+		alert("橋已拆除，部隊改走陸路" if broken else "橋梁已修復","done")
+
 var crossings:={}
 func step() -> void:
 	if result!="": return
@@ -1541,6 +1618,7 @@ func step() -> void:
 	if result!="": return
 	while not deliveries.is_empty() and tick-deliveries.front().x>=INCOME_WINDOW: deliveries.pop_front()
 	while not incidents.is_empty() and tick-incidents.back().tick>=REPORT_TIME: incidents.pop_back()
+	landmarks()
 	crossings.clear()
 	while not effects.is_empty() and effects[0].age+effects[0].life<tick:
 		effects.pop_front()

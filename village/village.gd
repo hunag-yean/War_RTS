@@ -489,6 +489,7 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 	elif p.kind==TREE:
 		var patch:=posmod(17*p.at.x+7*p.at.y+g.land.number,5)
 		var hue:Color=[Color("e2efe9"),Color("fff3cc"),Color("d3ede8"),Color.WHITE,Color("ebe8ca")][patch]
+		if g.rules.biome==3: hue*=Color(.84,1.,1.35)
 		var scale_tree:=.84+patch*.076
 		show_tree(p.variant,Rect2(pt-Vector2(.5,1)*b.size*scale_tree,b.size*scale_tree),tone*hue)
 	elif p.progress<1 and royal_style and p.red==g.rules.clan and not (p.kind==FARM and p.variant):
@@ -585,8 +586,19 @@ func highlands() -> void:
 					surface.draw_line(spray-Vector2(0,39-32*phase),spray-Vector2(0,32-32*phase),Color(.85,.96,1.,.84),2,true)
 					surface.draw_circle(spray-Vector2(0,phase*4),phase*4,Color(.86,.97,1.,1.-phase))
 				break
+	for ruin in g.land.ruins:
+		if ruin in g.claimed: continue
+		var base:=loc(ruin)
+		Ranks.site(self,false,15,Rect2(base-Vector2(27,42),Vector2(54,48)),Color.WHITE)
+		surface.draw_circle(base-Vector2(0,32),4,GOLD)
 	if g.land.bridge.has_area():
 		var center:=loc(g.land.bridge.get_center())
+		if g.bridge_job: caption(center-Vector2(75,56),"施工 %d%%"%[g.deck_progress*5],16,GOLD,150)
+		if g.broken:
+			for d in [-1,1]:
+				Ranks.site(self,false,15,Rect2(center+Vector2(d*60-24,-22),Vector2(48,42)),Color("a9a4a1"))
+			caption(center-Vector2(86,0),"斷橋　農民右鍵修復",15,GOLD,172)
+			return
 		shadow(center+Vector2(0,25),Vector2(88,27))
 		surface.draw_texture_rect_region(HIGHLANDS,Rect2(center-Vector2(96,42),Vector2(192,101)),DECKS[g.land.bridge_variant])
 
@@ -855,7 +867,7 @@ func hud_map() -> void:
 	draw_rect(MAP,Color("19251a64"))
 	for rect:Rect2i in g.land.ridges+g.land.cliffs:
 		draw_rect(Rect2(map_to_overview(Vector2(rect.position)*CELL),MAP.size*Vector2(rect.size)/g.land.side),Color("908579"))
-	if g.land.bridge.has_area():
+	if g.land.bridge.has_area() and not g.broken:
 		draw_rect(Rect2(map_to_overview(loc(g.land.bridge.get_center()))-Vector2(5,2),Vector2(10,4)),GOLD)
 	for a:Sim.Piece in actors:
 		var pos:=map_to_overview(foot(a))
@@ -1811,6 +1823,10 @@ func command(append:=false) -> void:
 			cancel()
 			g.alert("開始護衛","order")
 		else: g.alert("請點選其他友軍或我方建築")
+		return
+	if g.land.bridge.has_point(tile(p)) and (action=="attack" or g.broken and action=="" and filtered(WORKER)):
+		g.bridge_order(selected)
+		cancel()
 		return
 	if action=="retreat":
 		g.order(filtered(GUARD),tile(p))

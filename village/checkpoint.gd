@@ -51,7 +51,7 @@ static func capture(v) -> Dictionary:
 	var tactics:={}
 	for p:S.Piece in g.forces.values():
 		if p.stance or p.priority or p.deployed: tactics[p.id]=Vector3i(p.stance,p.priority,p.deployed)
-	return {"field_orders":g.field_orders.capture(g),"works":g.works.capture(g),"clan":g.rules.clan,"command_tick":g.command_tick,"profile":g.rules.style,"counter":g.ai.counter,"tactics":tactics,"maintenance":g.maintenance,"exhausted":g.exhausted.duplicate(),"blocked":blocked,"flags":flags,"wings":g.wings.duplicate(true),"teams":g.rules.teams,"spawn":g.rules.spawn,"shots":g.shots.duplicate(true),"stumps":g.stumps.duplicate(),"tech":g.tech.duplicate(),"orders":extra,"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
+	return {"biome":g.rules.biome,"deck":[g.broken,g.bridge_job,g.deck_progress],"ruins":g.claimed.duplicate(),"field_orders":g.field_orders.capture(g),"works":g.works.capture(g),"clan":g.rules.clan,"command_tick":g.command_tick,"profile":g.rules.style,"counter":g.ai.counter,"tactics":tactics,"maintenance":g.maintenance,"exhausted":g.exhausted.duplicate(),"blocked":blocked,"flags":flags,"wings":g.wings.duplicate(true),"teams":g.rules.teams,"spawn":g.rules.spawn,"shots":g.shots.duplicate(true),"stumps":g.stumps.duplicate(),"tech":g.tech.duplicate(),"orders":extra,"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
 		"rules":fields(g.rules,S.Rules.SAVED),"control":g.front.control,
 		"delivered_gold":g.delivered_gold,"guards":g.guard_history.duplicate(),
 		"plans":g.plans.duplicate(true),"memory":memory,"explored":g.sight.explored,"front":fields(g.front,FRONT),
@@ -92,6 +92,8 @@ static func restore(data:Dictionary) -> S:
 	if not data.get("clan",false) is bool or not data.get("command_tick",-300) is int: return null
 	rules.clan=data.get("clan",false)
 	rules.style=data.get("profile",0)
+	if not data.get("biome",0) is int: return null
+	rules.biome=data.get("biome",0)
 	rules.spawn=data.get("spawn",0)
 	rules.teams=data.get("teams",0)
 	if not rules.valid(): return null
@@ -215,7 +217,22 @@ static func restore(data:Dictionary) -> S:
 		var p:=unpack_piece(row,data.version,side)
 		if not p or p.kind>=S.WORKER: return null
 		g.known[p.id]=p
+	var state=data.get("deck",[false,0,0])
+	if not state is Array or state.size()!=3 or not state[0] is bool or not state[1] is int or not state[2] is int: return null
+	if (state[0] or state[1]) and not g.land.bridge.has_area(): return null
+	if state[0]:
+		for c in g.cells(g.land.bridge):
+			if g.occupied.has(c): return null
+			g.terrain[c.y][c.x]=1
+		g.broken=true
+	g.bridge_job=state[1]
+	g.deck_progress=clampi(state[2],0,20)
+	if not data.get("ruins",[]) is Array: return null
+	for c in data.get("ruins",[]):
+		if not c in g.land.ruins or c in g.claimed: return null
+		g.claimed.append(c)
 	g.sight=S.Vision.new(g.land)
+	g.refresh_woods()
 	g.sight.explored=data.explored.duplicate()
 	g.sight.discovered=g.sight.explored.count(1)
 	g.refresh_graph()

@@ -39,6 +39,7 @@ func paint(land:Land) -> void:
 	var canvas:=ColorRect.new()
 	var brush:=ShaderMaterial.new()
 	brush.shader=Painter
+	brush.set_shader_parameter("biome",land.biome)
 	brush.set_shader_parameter("cells",ImageTexture.create_from_image(mask))
 	brush.set_shader_parameter("meadow",GROUND)
 	brush.set_shader_parameter("detail",DETAIL)

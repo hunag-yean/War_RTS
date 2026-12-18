@@ -17,6 +17,8 @@ var practice:=false
 var clan:=false
 var style:=0
 var teams:=0
+const BIOMES=["河谷","黑松林","赤岩高地","霜雪荒原","開闊平原"]
+var biome:=0
 var spawn:=0
 
 # Only read a small set of match parameters. A link never starts play or replaces a save.
@@ -29,7 +31,7 @@ static func parameters(query:String) -> Dictionary:
 	return settings
 
 func valid() -> bool:
-	return style>=0 and style<STYLES.size() and teams in [0,1,2,3] and spawn in [0,1,2,3,4] and stock>=0 and stock<STOCKS.size() and army>=0 and army<ARMIES.size()
+	return biome>=0 and biome<BIOMES.size() and style>=0 and style<STYLES.size() and teams in [0,1,2,3] and spawn in [0,1,2,3,4] and stock>=0 and stock<STOCKS.size() and army>=0 and army<ARMIES.size()
 
 func copy():
 	var other=get_script().new()
@@ -41,6 +43,7 @@ func copy():
 	other.style=style
 	other.teams=teams
 	other.spawn=spawn
+	other.biome=biome
 	return other
 
 func label() -> String:

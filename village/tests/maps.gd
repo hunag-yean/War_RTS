@@ -91,6 +91,15 @@ func check_layout(m:Land) -> void:
 		verify(not m.flank_path.has(c),n,"flank unavailable")
 
 func _initialize() -> void:
+	var args:=OS.get_cmdline_user_args()
+	if args:
+		var section:=int(args[0])
+		for n in 250:
+			var i:=section*250+n
+			check_layout(Land.new(10000+i*83,128,int(i/5)%5,i%5))
+		print("Terrain slice ",section," 250 layouts ", "FAIL" if failed else "PASS")
+		quit(int(failed))
+		return
 	for i in 128: check_layout(Land.new(Land.DEMO+i))
 	var a:=Land.new(Land.DEMO)
 	var b:=Land.new(Land.DEMO)

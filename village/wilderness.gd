@@ -79,9 +79,13 @@ var reserved:Dictionary={}
 var terrain:Array=[]
 var grid:=AStarGrid2D.new()
 
+var biome:=0
+var heights:={}
+var ruins:Array[Vector2i]=[]
 var start_region:=0
-func _init(map_number:=DEMO,dimension:=SIDE,region:=0) -> void:
+func _init(map_number:=DEMO,dimension:=SIDE,region:=0,climate:=0) -> void:
 	start_region=region
+	biome=climate
 	# The smaller dimension is only used to replay saved terrain from V25.1–7.
 	assert(dimension in [SIDE,LEGACY_SIDE])
 	side=dimension
@@ -111,6 +115,13 @@ func _init(map_number:=DEMO,dimension:=SIDE,region:=0) -> void:
 		var shortcut:=grid.get_id_path(blue.gate,red.gate)
 		if not shortcut.is_empty() and shortcut.size()<main_path.size(): scout_path=shortcut
 	decorate()
+	for ridge in cliffs:
+		for x in range(ridge.position.x,ridge.end.x):
+			heights[Vector2i(x,ridge.position.y-1)]=true
+	for path in [main_path,flank_path]:
+		for part in [.3,.7]:
+			var pos:Vector2i=path[int(path.size()*part)]
+			if not bridge.grow(3).has_point(pos) and not ruins.has(pos): ruins.append(pos)
 
 func reset() -> void:
 	mines.clear()
@@ -284,6 +295,8 @@ func highlands() -> bool:
 		var features:=cliffs if low else ridges
 		var count:=rng.randi_range(3,5) if low else rng.randi_range(2,4)
 		count*=density
+		if biome==2: count+=density
+		if biome==4: count=(3 if low else 2)*density
 		for i in 300*density:
 			if features.size()>=count: break
 			var size:=Vector2i(rng.randi_range(5,8),2) if low else Vector2i(rng.randi_range(7,9),4)
@@ -361,7 +374,8 @@ func plant(v:Vector2i) -> void:
 	trees.append(v)
 	var autumn:=noise.get_noise_2d(v.x+100,v.y)>.17
 	var mix: Array=[0,1,1,2,2,3,4,4,4] if autumn else [0,0,0,1,1,1,2,3,3]
-	varieties.append(mix[rng.randi()%mix.size()])
+	var kind:int=mix[rng.randi()%mix.size()]
+	varieties.append(1 if biome in [1,3] and kind!=4 else kind)
 	footprints.append(Rect2i(v,TREE_SIZE))
 	forbid(Rect2i(v,TREE_SIZE))
 
@@ -377,7 +391,7 @@ func forest() -> void:
 	for i in 34*density:
 		seeds.append(Vector2i(rng.randi_range(1,side-3),rng.randi_range(2,side-3)))
 	for i in 3200*density:
-		if trees.size()>=172*density: break
+		if trees.size()>=[172,218,154,162,136][biome]*density: break
 		var root:=seeds[rng.randi()%seeds.size()]
 		var v:=root+Vector2i(rng.randi_range(-4,4),rng.randi_range(-4,4))
 		if i%3==0:

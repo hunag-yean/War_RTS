@@ -2,6 +2,7 @@ shader_type canvas_item;
 render_mode unshaded;
 
 // The uncompressed control texture stores water, trails, meadow variation and forest edges.
+uniform int biome=0;
 uniform sampler2D cells : filter_linear, repeat_disable;
 uniform sampler2D meadow : source_color, filter_linear, repeat_disable;
 uniform sampler2D detail : source_color, filter_linear, repeat_disable;
@@ -63,6 +64,14 @@ void fragment() {
 	float sand=smoothstep(.19,.33,water)*(1.-smoothstep(.32,.45,water));
 	col=mix(col,earth*vec3(1.06,1.09,1.13),sand*.62);
 	lake+=vec3(.05,.14,.09)*(1.-depth);
+	float luminance=dot(col,vec3(.28,.57,.15));
+	if (biome==1) col*=vec3(.66,.85,.94);
+	if (biome==2) col=mix(col,luminance*vec3(1.78,.81,.47),.74);
+	if (biome==3) {
+		col=mix(col,vec3(.54,.67,.74)+luminance*.76,.48+.41*smoothstep(.12,.35,luminance));
+		lake=mix(lake,vec3(.44,.74,.84),.38);
+	}
+	if (biome==4) col=mix(col,luminance*vec3(1.48,1.22,.54),.63);
 	col=mix(col,lake,smoothstep(.41,.505,water));
 	float border=min(min(q.x,q.y),min(extent.x-q.x,extent.y-q.y));
 	col*=.69+.31*smoothstep(0.,3.4,border);
