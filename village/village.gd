@@ -1,5 +1,7 @@
 extends Node2D
 @export var show_title:=false
+var controls:=preload("res://bindings.gd").new()
+var roster:=0
 var lobby:=preload("res://lobby.gd").new()
 const SkirmishMenu=preload("res://skirmish_menu.gd")
 var setup:=SkirmishMenu.new()
@@ -119,7 +121,9 @@ func _ready() -> void:
 	add_child(rig)
 	add_child(audio)
 	layout(true)
-	if show_title: lobby.prefs(self)
+	if show_title:
+		lobby.prefs(self)
+		controls.load_keys()
 	var query=""
 	if OS.has_feature("web"):
 		query=JavaScriptBridge.eval("window.location.search")
@@ -455,7 +459,10 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 		if not natural and p.hp < p.total*.62: fire(b,12 if p.hp<p.total*.3 else 6)
 		if chosen and p.rally!=Sim.INVALID:
 			surface.draw_dashed_line(pt,loc(p.rally),MINT,2,7)
-			surface.draw_circle(loc(p.rally),5,MINT)
+			var flag:=loc(p.rally)
+			surface.draw_circle(flag,5,MINT)
+			surface.draw_line(flag,flag-Vector2(0,46),CREAM,3)
+			surface.draw_colored_polygon(PackedVector2Array([flag-Vector2(0,45),flag+Vector2(26,-36),flag-Vector2(0,27)]),MINT)
 	if p.banner:
 		var flag:Color=Sim.Coalition.COLORS[p.banner]
 		ellipse(pt-Vector2(0,4),r,flag,2)
@@ -1016,6 +1023,9 @@ func hud() -> void:
 func modal() -> void:
 	zones.clear()
 	draw_rect(Rect2(Vector2.ZERO,VIEW),Color("071323a1"))
+	if confirm=="bindings":
+		controls.draw(self)
+		return
 	if confirm=="industry":
 		Sim.Industry.panel(self)
 		return
@@ -1271,6 +1281,24 @@ func field_order(cell:Vector2i,mode:String) -> void:
 		cancel()
 
 func activate(key:String) -> void:
+	if key=="bindings":
+		controls.target=-1
+		confirm="bindings"
+		return
+	if confirm=="bindings":
+		if key=="bind_reset":
+			controls.keys=controls.BASE
+			controls.target=0
+			controls.bind(controls.BASE[0])
+		elif key.begins_with("bind_"): controls.target=int(key.trim_prefix("bind_"))
+		elif key=="close": confirm="options"
+		return
+	if key=="roster":
+		roster=(roster+1)%maxi(1,ceili(selected.size()/6.0))
+		return
+	if key=="portrait":
+		if selected and g.things.has(selected[0]): focus_at(loc(g.things[selected[0]].area.get_center()))
+		return
 	if key=="main_menu":
 		lobby.enter(self)
 		return
@@ -1534,7 +1562,11 @@ func activate(key:String) -> void:
 				else:
 					special=0
 					place=k
-			if key.begins_with("unit"): selected=[int(key.substr(4))]
+			if key.begins_with("unit"):
+				var who:=int(key.substr(4))
+				if g.forces.has(who):
+					selected=[who]
+					focus_at(loc(g.things[who].at))
 
 func worker_for(at:Vector2i) -> Sim.Piece:
 	var best:Sim.Piece
@@ -1624,6 +1656,9 @@ func _input(e:InputEvent) -> void:
 		return
 	var locked:=help or confirm!="" or g.result!=""
 	if e is InputEventKey and e.pressed and not e.echo:
+		if confirm=="bindings" and e.keycode!=KEY_ESCAPE:
+			if e.keycode in range(KEY_A,KEY_Z+1): controls.bind(String.chr(e.keycode))
+			return
 		if confirm=="setup":
 			setup.key(self,e)
 			return
@@ -1647,7 +1682,8 @@ func _input(e:InputEvent) -> void:
 		var keys:={KEY_F6:"music",KEY_F7:"ambience",KEY_F8:"speech",KEY_O:"setup",KEY_I:"idle",KEY_L:"alert_0",KEY_Q:"main",KEY_W:"flank",KEY_Y:"supply",KEY_Z:"split",KEY_P:"effects",KEY_F2:"layout",KEY_J:"detour",KEY_N:"new_map",KEY_ENTER:"play",KEY_V:"overview",KEY_HOME:"home",KEY_END:"enemy_base",KEY_X:"assault",KEY_SPACE:"pause",KEY_F:"workers",KEY_G:"guards",KEY_C:"defend",KEY_S:"stop",KEY_D:"hold",
 			KEY_A:"attack",KEY_U:"patrol",KEY_E:"work",KEY_M:"move",KEY_1:"site1",KEY_2:"site2",KEY_3:"site0",
 			KEY_K:"corps",KEY_T:"train",KEY_B:"barracks",KEY_H:"help",KEY_R:"restart",KEY_DELETE:"demolish"}
-		if keys.has(e.keycode): activate(keys[e.keycode])
+		var mapped:=controls.remap(e.keycode) if started else int(e.keycode)
+		if keys.has(mapped): activate(keys[mapped])
 	if e is InputEventMouseMotion:
 		point=e.position
 		if pan:

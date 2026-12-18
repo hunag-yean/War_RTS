@@ -74,7 +74,8 @@ func keycap(v,r:Rect2,label:String,key:String,hint:="",active:=false,size:=14) -
 func menu(v) -> void:
 	var bg:=Rect2(412,82,456,599)
 	v.panel(bg,Color("221b18fc"),BRASS)
-	v.text(Vector2(412,181),"遊戲選單",24,BRASS,456)
+	v.text(Vector2(412,145),"遊戲選單",24,BRASS,456)
+	keycap(v,Rect2(438,159,404,35),"自訂快捷鍵","bindings")
 	var actions:=[
 		["玩法　H","help"],["戰報　Tab","report"],["開啟音效" if v.muted else "關閉音效","sound"],
 		["速度　×2" if v.speed==1 else "速度　×1","speed"],["關閉特效　P" if v.enhanced else "開啟特效　P","effects"],["切回舊介面　F2","layout"],
@@ -131,6 +132,7 @@ func info(v,p:S.Piece) -> void:
 		if v.selected.any(func(id):return g.things[id].kind!=k or g.things[id].variant!=p.variant): title="混合部隊"
 		title+=" × %d"%v.selected.size()
 	portrait(v,p,Rect2(18,276,80,76))
+	zone(v,Rect2(18,276,80,76),"portrait","定位選取的單位")
 	bar(v,Rect2(19,358,78,6),float(hp)/total,Color("ce5131") if p.red else Color("69ae28"))
 	v.caption(Vector2(10,382),"%d / %d"%[hp,total],12,IVORY,96)
 	v.caption(Vector2(103,301),title,18,IVORY,146)
@@ -148,12 +150,15 @@ func info(v,p:S.Piece) -> void:
 		v.caption(Vector2(0,415),"視野內戰士　%d 名"%v.visible_count(S.RAIDER),15,IVORY,264)
 	elif k==S.GUARD:
 		v.caption(Vector2(103,362),"攻擊 %d　射程 %d"%[S.Corps.POWER[p.variant],S.Corps.REACH[p.variant]],14,IVORY,146)
-		for i in mini(6,v.selected.size()):
-			var a:S.Piece=g.things[v.selected[i]]
+		var pages:=ceili(v.selected.size()/6.)
+		if v.roster>=pages: v.roster=0
+		if pages>1: keycap(v,Rect2(106,365,136,21),"名冊 %d / %d　▶"%[v.roster+1,pages],"roster","翻頁查看其他成員")
+		for i in mini(6,v.selected.size()-v.roster*6):
+			var a:S.Piece=g.things[v.selected[i+v.roster*6]]
 			var r:=Rect2(17+39*i,390,34,32)
 			portrait(v,a,r)
-			bar(v,Rect2(r.position.x,424,34,3),float(a.hp)/a.total,GREEN)
-			zone(v,r,"unit%d"%a.id,"單獨選取"+S.NAMES[a.kind])
+			bar(v,Rect2(r.position.x,424,34,3),float(a.hp)/a.total,GREEN if a.hp*3>a.total else v.RED)
+			zone(v,r,"unit%d"%a.id,"定位 %s　%d / %d"%[S.Corps.BLUE[a.variant] if a.kind>=S.GUARD else S.NAMES[a.kind],a.hp,a.total])
 		for i in 3: keycap(v,Rect2(17+i*78,434,73,26),["方陣","橫隊","楔形"][i],"shape%d"%i,"下次移動時採用這個隊形",i==g.formations,13)
 	elif k==S.WORKER:
 		keycap(v,Rect2(107,337,128,22),"工坊　O","industry","建築與科技",false,14)
@@ -173,7 +178,10 @@ func info(v,p:S.Piece) -> void:
 			v.caption(Vector2(103,363),"%d 金　%d 木"%g.train_cost(p),14,IVORY,146)
 			v.caption(Vector2(0,408),"訓練佇列　%d / 5"%p.queue if g.pop()<=g.cap() else "人口不足，訓練暫停",15,IVORY,264)
 			bar(v,Rect2(21,419,219,7),p.trained*S.STEP/(S.TIMES[recruit] if k==S.HALL else S.Corps.TIME[p.variant]),GREEN)
-			v.caption(Vector2(0,453),"右鍵指定集結點",14,BRASS,264)
+			var duration:float=S.TIMES[recruit] if k==S.HALL else S.Corps.TIME[p.variant]
+			var label:="右鍵指定集結點" if p.rally==S.INVALID else "已設集結旗"
+			if p.queue: label+="　%d 秒"%ceili(maxf(0,duration-p.trained*S.STEP))
+			v.caption(Vector2(0,453),label,14,BRASS,264)
 	elif k in [S.MINE,S.TREE]:
 		v.caption(Vector2(0,418),"派農民前來採集",15,IVORY,264)
 
@@ -288,7 +296,11 @@ func commands(v,p:S.Piece) -> void:
 			continue
 		var key:String=keys[i]
 		var spec:Array=ACTIONS[key]
+		var short:String=v.controls.label(spec[1])
 		var hint:String=spec[2]
+		if key in ["train","batch","repeat"]: hint+="　每名 %d 金 %d 木"%v.g.train_cost(p)
+		if key=="corps": hint+="　查看所需建築與資源"
+		if short: hint+="　["+short+"]"
 		var active:bool=v.action==key or (key=="plan_mode" and v.plan_mode) or (key=="repeat" and p.repeating)
 		if key.begins_with("site"):
 			var k:=int(key.right(1))
@@ -301,7 +313,7 @@ func commands(v,p:S.Piece) -> void:
 		if key in ["industry","tower_7","tower_8"]: S.Industry.render(v,1 if key=="industry" else int(key.right(1)),Rect2(r.position+Vector2(15,4),Vector2(46,40)))
 		elif key=="corps": S.Corps.icon(v,1,false,Rect2(r.position+Vector2(22,4),Vector2(35,40)))
 		else: glyph(v,key,r.position+Vector2(38,24),p)
-		if spec[1]!="": v.caption(r.position+Vector2(5,17),spec[1],12,BRASS)
+		if short: v.caption(r.position+Vector2(5,17),short,12,BRASS)
 		v.caption(r.position+Vector2(0,62),spec[0],15,IVORY,75)
 		zone(v,r,key,hint)
 
@@ -347,8 +359,8 @@ func draw(v) -> void:
 	keycap(v,Rect2(176,5,76,27),"全圖 V","overview","查看整張地圖")
 	v.hud_map()
 	rim(v,v.MAP.grow(2),BRASS)
-	keycap(v,Rect2(15,237,73,27),"農民 F","workers","全選農民")
-	keycap(v,Rect2(95,237,73,27),"軍隊 G","guards","全選部隊")
+	keycap(v,Rect2(15,237,73,27),"農民 "+v.controls.label("F"),"workers","全選農民")
+	keycap(v,Rect2(95,237,73,27),"軍隊 "+v.controls.label("G"),"guards","全選部隊")
 	keycap(v,Rect2(175,237,74,27),"閒置 %d"%v.g.jobs().idle.size(),"idle","I　定位閒置農民")
 	guide(v)
 	var p:S.Piece=v.g.things.get(v.selected[0]) if not v.selected.is_empty() else null
