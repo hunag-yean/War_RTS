@@ -13,6 +13,7 @@ func run():
 	var b=g.add(S.BARRACKS,g.land.blue.camp)
 	g.add(S.FARM,g.land.blue.farm)
 	v.selected=[b.id]
+	for j in range(3,7): g.add(S.FARM,Vector2i(5+j*8,70)).variant=j
 	for i in 7:
 		v.activate("corps")
 		assert(v.confirm=="corps")

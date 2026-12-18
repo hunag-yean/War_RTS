@@ -1,5 +1,7 @@
 extends RefCounted
 ## Grid simulation for a generated woodland. Rendering interpolates between committed steps.
+const Industry=preload("res://industry.gd")
+var tech:=[false,false,false]
 const Corps=preload("res://companies.gd")
 const Flow = preload("res://flow.gd")
 const STEP := 0.2
@@ -315,7 +317,10 @@ func pop(red:=false) -> int:
 	return n
 
 func cap(red:=false) -> int:
-	return mini(GAME_LIMIT,10*count(HALL,true,red)+6*count(FARM,true,red))
+	var houses:=0
+	for p:Piece in forces.values():
+		if p.kind==FARM and p.red==red and p.progress>=1 and not p.variant: houses+=1
+	return mini(GAME_LIMIT,10*count(HALL,true,red)+6*houses)
 
 func afford(k: int) -> bool:
 	return gold>=COST[k][0] and wood>=COST[k][1]
@@ -424,12 +429,13 @@ func destination_for_building(k:int,plan:Vector2i) -> Vector2i:
 				if valid_site(k,c): return c
 	return INVALID
 
-func build(k: int, corner: Vector2i, ids: Array) -> bool:
+func build(k: int, corner: Vector2i, ids: Array, special:=0) -> bool:
+	if special and (k!=FARM or special not in Industry.BUILD or (special in [3,4,5,6] and not tech[0])): return false
 	var problem:=site_problem(k,corner)
 	if problem!="":
 		alert(problem)
 		return false
-	if not afford(k):
+	if not special and not afford(k):
 		alert("資源不足，請先採金或伐木")
 		return false
 	var builders := []
@@ -441,13 +447,16 @@ func build(k: int, corner: Vector2i, ids: Array) -> bool:
 	if builders.is_empty():
 		alert("請選擇能到達工地的農民")
 		return false
-	pay(k)
+	if special:
+		if not Industry.buy(self,Industry.PRICE[special]): return false
+	else: pay(k)
 	var target:=add(k,corner)
+	target.variant=special
 	target.progress=0.0
 	target.hp=ceili(target.total*.1)
 	update_footprint(target.area,true)
 	order(builders,corner,target.id)
-	alert("開始建造"+NAMES[k],"build")
+	alert("開始建造"+(Industry.NAMES[special] if special else NAMES[k]),"build")
 	return true
 
 func train_cost(b:Piece)->Array:
@@ -468,6 +477,9 @@ func recruit(b: Piece, cancel:=false, requested:=1, quiet:=false) -> void:
 			train_payment(b,-1)
 			if b.queue==0: b.trained=0
 			alert("已退回一名訓練的費用，連續訓練已關")
+		return
+	if b.kind==BARRACKS and Industry.need(self,b.variant)!="":
+		if not quiet: alert("需要"+Industry.need(self,b.variant))
 		return
 	var added:=0
 	while added<requested and b.queue<5 and pop()<cap() and gold>=train_cost(b)[0] and wood>=train_cost(b)[1]:
@@ -866,13 +878,15 @@ func destroy(p: Piece, demolish:=false) -> void:
 		elif p.kind<=BARRACKS:
 			if demolish:
 				var fraction:=.75 if p.progress<1 else .35
-				gold+=floori(COST[p.kind][0]*fraction)
-				wood+=floori(COST[p.kind][1]*fraction)
+				var price:Array=Industry.PRICE[p.variant] if p.kind==FARM else COST[p.kind]
+				gold+=floori(price[0]*fraction)
+				wood+=floori(price[1]*fraction)
 				for i in p.queue: train_payment(p,-1)
 			alert(NAMES[p.kind]+("已拆除" if demolish else "遭到摧毀！"),"crash")
 	update_footprint(p.area,false)
 
 func hit(p: Piece, amount: int) -> void:
+	if not p.red and p.kind>=WORKER and tech[2]: amount=maxi(1,amount-3)
 	if p.shield_until>tick: amount=maxi(1,amount-4)
 	p.hp-=amount
 	p.flash=tick+1
@@ -977,7 +991,7 @@ func labor(p: Piece) -> void:
 		site.hp=mini(site.total,site.hp+ceili(.9*site.total*site.progress)-before)
 		if site.progress>=1.0 and not p.red:
 			built+=1
-			alert(NAMES[site.kind]+"完工！","done")
+			alert((Industry.NAMES[site.variant] if site.kind==FARM else NAMES[site.kind])+"完工！","done")
 	elif p.work%3==1:
 		if (red_wood if p.red else wood)==0:
 			p.stop()
@@ -1220,6 +1234,7 @@ func fight(p: Piece) -> void:
 		if p.variant==6:
 			for q:Piece in forces.values():
 				if q!=target and q.red==target.red and q.kind>=WORKER and q.near(target.at)<=2: hit(q,13)
+	if not p.red and tech[1]: damage+=4
 	var contact:=p.at.clamp(target.area.position,target.area.end-Vector2i.ONE)
 	effects.append({"style":"impact","pos":contact,"area":Rect2i(contact,Vector2i.ONE),
 		"age":tick,"life":2,"red":p.red,"facing":p.facing,"kind":target.kind})
@@ -1248,7 +1263,8 @@ func step() -> void:
 		if not things.has(p.id): continue
 		p.prev=p.at
 		if p.kind<WORKER:
-			if p.red: red_train(p)
+			if p.kind==FARM and not p.red: Industry.tower(self,p)
+			elif p.red: red_train(p)
 			else: train(p)
 			continue
 		if p.task=="move":

@@ -70,6 +70,7 @@ static func menu(v,b):
 		if i: icon(v,i,false,Rect2(319,y+3,49,48))
 		else: v.sprite(1,Rect2(319,y+3,49,48))
 		v.text(Vector2(390,y+34),BLUE[i],18,v.GOLD)
-		v.text(Vector2(497,y+34),TIP[i],16)
+		var missing:String=v.g.Industry.need(v.g,i)
+		v.text(Vector2(497,y+34),TIP[i] if missing=="" else "需建造"+missing,16,v.CREAM if missing=="" else v.RED)
 		v.text(Vector2(751,y+34),"%d 金　%d 木　%d 秒"%[PRICE[i][0],PRICE[i][1],TIME[i]],15,v.MINT)
 	v.button(Rect2(305,577,666,46),"返回　Esc","close")

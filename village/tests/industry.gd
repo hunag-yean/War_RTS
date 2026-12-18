@@ -1,0 +1,32 @@
+extends SceneTree
+const S=preload("res://settlement.gd")
+func _initialize(): call_deferred("run")
+func run():
+	var v=preload("res://village.tscn").instantiate()
+	v.saves.enabled=false
+	root.add_child(v)
+	v.set_process(false)
+	v.activate("play")
+	var g:S=v.g
+	g.gold=2000
+	g.wood=2000
+	v.activate("workers")
+	v.activate("industry")
+	await process_frame
+	v.activate("place_1")
+	assert(v.special==1)
+	assert(g.build(S.FARM,g.land.blue.farm,[v.selected[0]],1))
+	for i in 80: g.step()
+	assert(g.cap()==10 and S.Industry.has_site(g,1))
+	v.activate("industry")
+	v.activate("research_1")
+	assert(g.tech[1])
+	var tower=g.add(S.FARM,g.land.blue.camp)
+	tower.variant=7
+	var foe=g.add(S.RAIDER,tower.at+Vector2i(6,0),true)
+	g.update_sight()
+	S.Industry.tower(g,tower)
+	assert(foe.hp<foe.total)
+	print("Worker sites, upgrades, tower PASS")
+	v.queue_free()
+	quit()

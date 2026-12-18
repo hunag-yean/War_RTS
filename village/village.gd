@@ -79,6 +79,7 @@ var muted:=false
 var zoom:=1.0
 var offset:=Vector2.ZERO
 var place:=-1
+var special:=0
 var plan_mode:=false
 var guide_stamp:=Vector3i(-1,-1,-1)
 var guides: Array[Vector2] = []
@@ -430,7 +431,9 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 		if p.progress>.3: show_house(p.kind,b,enemy,Color(1,1,1,(p.progress-.3)*1.4))
 		if not atlas: caption(Vector2(pt.x-65,pt.y-12),"施工 %d%%"%floori(p.progress*100),14,CREAM,130)
 	else:
-		show_house(p.kind,b,enemy,tone*(Color(.95,.96,1.) if not enemy else Color.WHITE))
+		if p.kind==FARM and p.variant: Sim.Industry.render(self,p.variant,b,tone)
+		elif p.kind==HALL and not p.red and g.tech[0]: Sim.Industry.render(self,-1,b,tone)
+		else: show_house(p.kind,b,enemy,tone*(Color(.95,.96,1.) if not enemy else Color.WHITE))
 		if not natural and p.hp < p.total*.62: fire(b,12 if p.hp<p.total*.3 else 6)
 		if chosen and p.rally!=Sim.INVALID:
 			surface.draw_dashed_line(pt,loc(p.rally),MINT,2,7)
@@ -600,7 +603,8 @@ func draw_overlay() -> void:
 		draw_rect(area,tint,false,2)
 		for c in g.cells(Rect2i(corner,Sim.SIZE[place])):
 			draw_rect(Rect2(Vector2(c)*CELL,CELL),Color(INK,.31),false)
-		house(place,avatar_bounds(Sim.Piece.new(0,place,corner,Sim.SIZE[place])),Color(tint,.74))
+		if special: Sim.Industry.render(self,special,avatar_bounds(Sim.Piece.new(0,place,corner,Sim.SIZE[place])),Color(tint,.74))
+		else: house(place,avatar_bounds(Sim.Piece.new(0,place,corner,Sim.SIZE[place])),Color(tint,.74))
 	draw_set_transform(Vector2.ZERO)
 	FrontView.overlay(self)
 	if not atlas and down and point.distance_to(start)>6:
@@ -949,6 +953,9 @@ func hud() -> void:
 func modal() -> void:
 	zones.clear()
 	draw_rect(Rect2(Vector2.ZERO,VIEW),Color("071323a1"))
+	if confirm=="industry":
+		Sim.Industry.panel(self)
+		return
 	if confirm=="corps":
 		Sim.Corps.menu(self,g.things[selected[0]])
 		return
@@ -1061,7 +1068,7 @@ func chart() -> void:
 	draw_rect(ATLAS.grow(1),GOLD,false,2)
 	icon("star",Vector2(30,31))
 	text(Vector2(56,40),"王國邊境",23,GOLD)
-	text(Vector2(184,39),"V26.0",18,CREAM)
+	text(Vector2(184,39),"V26.1",18,CREAM)
 	if not started:
 		button(Rect2(269,12,182,40),"自訂遭遇戰  O","setup","",true,17)
 		button(Rect2(459,12,171,40),"地圖種子  %05d"%g.land.number,"setup")
@@ -1116,6 +1123,7 @@ func _draw() -> void:
 func cancel() -> void:
 	action=""
 	place=-1
+	special=0
 	confirm=""
 	help=false
 
@@ -1216,6 +1224,12 @@ func activate(key:String) -> void:
 		return
 	if started and key!="info": save_delay=.4
 	var primary:Sim.Piece=g.things.get(selected[0]) if not selected.is_empty() else null
+	if confirm=="industry" or key in ["tower_7","tower_8"]:
+		Sim.Industry.act(self,key)
+		return
+	if (key=="industry" or (key=="setup" and started)) and confirm=="" and g.result=="":
+		confirm="industry"
+		return
 	if confirm=="corps" and key.begins_with("role_"):
 		primary.variant=int(key.right(1))
 		g.alert(Sim.Corps.BLUE[primary.variant]+"　按 T 訓練")
@@ -1433,7 +1447,9 @@ func activate(key:String) -> void:
 					if a: selected=[a.id]
 				if filtered(WORKER).is_empty(): g.alert("請先訓練農民")
 				elif not plan_mode and not g.afford(k): g.alert("資源不足，需要 "+costs(k))
-				else: place=k
+				else:
+					special=0
+					place=k
 			if key.begins_with("unit"): selected=[int(key.substr(4))]
 
 func worker_for(at:Vector2i) -> Sim.Piece:
@@ -1490,7 +1506,9 @@ func command(append:=false) -> void:
 func click(additive:bool,twice:bool) -> void:
 	var p:=world(point)
 	if place>=0:
-		if plan_mode or additive:
+		if special:
+			if g.build(FARM,site(),selected,special): cancel()
+		elif plan_mode or additive:
 			if g.enqueue(place,site(),selected): cancel()
 		elif g.build(place,site(),selected): cancel()
 		return

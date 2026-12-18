@@ -42,7 +42,7 @@ static func capture(v) -> Dictionary:
 	for p:S.Piece in g.forces.values():
 		if p.column!=S.INVALID or p.flank!=S.INVALID or not p.waypoints.is_empty():
 			extra[p.id]=[p.column,p.flank,p.waypoints.duplicate(true)]
-	return {"orders":extra,"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
+	return {"tech":g.tech.duplicate(),"orders":extra,"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
 		"rules":fields(g.rules,S.Rules.SAVED),"control":g.front.control,
 		"delivered_gold":g.delivered_gold,"guards":g.guard_history.duplicate(),
 		"plans":g.plans.duplicate(true),"memory":memory,"explored":g.sight.explored,"front":fields(g.front,FRONT),
@@ -61,6 +61,7 @@ static func unpack_piece(row:Variant,version:int,side:int) -> S.Piece:
 	if not Rect2i(0,0,side,side).encloses(unit.area): return null
 	if not apply_fields(unit,PIECE,row): return null
 	if kind in [S.BARRACKS,S.GUARD,S.RAIDER] and (unit.variant<0 or unit.variant>=S.Corps.BLUE.size()): return null
+	if kind==S.FARM and (unit.variant<0 or unit.variant>=S.Industry.NAMES.size()): return null
 	if kind>=S.GUARD and unit.variant: unit.total=S.Corps.LIFE[unit.variant]
 	if unit.hp<=0 or unit.hp>unit.total: return null
 	return unit
@@ -81,6 +82,11 @@ static func restore(data:Dictionary) -> S:
 		if not data.get("control") is int or data.control < -S.Rules.HOLD_SECONDS*5 or data.control>S.Rules.HOLD_SECONDS*5: return null
 		if not rules.beacons and data.control!=0: return null
 	var g:=S.new(data.seed,1,rules,side)
+	if data.has("tech"):
+		if not data.tech is Array or data.tech.size()!=3: return null
+		for t in data.tech:
+			if not t is bool: return null
+		g.tech=data.tech.duplicate()
 	if data.version>=6: g.front.control=data.control
 	if not apply_fields(g,GAME,data.game) or not apply_fields(g.front,FRONT,data.front): return null
 	if data.version>=4:

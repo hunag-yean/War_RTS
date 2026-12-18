@@ -88,6 +88,7 @@ func portrait(v,p:S.Piece,r:Rect2) -> void:
 	rim(v,r)
 	r=r.grow(-4)
 	if p.kind>=S.GUARD and p.variant: S.Corps.icon(v,p.variant,p.red,r)
+	elif p.kind==S.FARM and p.variant: S.Industry.render(v,p.variant,r)
 	elif p.kind<=S.MINE: v.show_house(p.kind,r,p.red)
 	elif p.kind==S.TREE: v.show_tree(p.variant,r)
 	elif p.red:
@@ -114,6 +115,7 @@ func info(v,p:S.Piece) -> void:
 	var k:=p.kind
 	var title:String=S.RED_NAMES[k] if p.red else S.NAMES[k]
 	if k>=S.GUARD: title=S.Corps.RED[p.variant] if p.red else S.Corps.BLUE[p.variant]
+	if k==S.FARM: title=S.Industry.NAMES[p.variant]
 	var hp:=0
 	var total:=0
 	for id in v.selected:
@@ -129,6 +131,7 @@ func info(v,p:S.Piece) -> void:
 	var status:String={"idle":"待命","move":"移動中","gather":"採集中","return":"搬運中","build":"施工中","attack":"攻擊中","hold":"原地防禦","secure":"駐守據點","scout":"偵察中","assault":"進攻主堡","advance":"沿路迎敵","aid":"前往支援","patrol":"來回巡邏"}.get(p.task,"駐防中")
 	if k<=S.BARRACKS:
 		status=["訓練農民","人口 +6","訓練盾衛"][k]
+		if k==S.FARM and p.variant: status="王國設施"
 		if k==S.BARRACKS: status="訓練"+S.Corps.BLUE[p.variant]
 		if p.queue: status="訓練中 × %d"%p.queue
 		if p.progress<1: status="施工 %d%%"%int(p.progress*100.)
@@ -147,7 +150,8 @@ func info(v,p:S.Piece) -> void:
 			zone(v,r,"unit%d"%a.id,"單獨選取"+S.NAMES[a.kind])
 		for i in 3: keycap(v,Rect2(17+i*78,434,73,26),["方陣","橫隊","楔形"][i],"shape%d"%i,"下次移動時採用這個隊形",i==g.formations,13)
 	elif k==S.WORKER:
-		v.caption(Vector2(103,361),"攜帶　%d"%p.cargo if v.selected.size()==1 else "閒置　%d 名"%g.jobs().idle.size(),14,IVORY,146)
+		keycap(v,Rect2(107,337,128,22),"工坊　O","industry","建築與科技",false,14)
+		v.caption(Vector2(103,377),"攜帶　%d"%p.cargo if v.selected.size()==1 else "閒置　%d 名"%g.jobs().idle.size(),14,IVORY,146)
 		var jobs:=g.jobs()
 		for i in 2:
 			var job:String=["gold","wood"][i]
@@ -241,7 +245,7 @@ const ACTIONS:={
 	"site1":["農舍","1","增加人口上限"],"site2":["兵營","2","訓練盾衛"],"site0":["主城","3","城鎮中心"],
 	"plan_mode":["預排","","切換預排模式，最多預排三座建築"],"pair":["村莊","","預排農舍與兵營，自動選址"],
 	"idle":["閒置","I","找下一名閒置農民"],"home":["主城","","定位我方主城"],
-	"corps":["兵種","K","選擇兵種"],"train":["訓練","T","訓練一名"],"batch":["批量","","一次最多訓練五名"],"repeat":["連訓","","切換連續訓練"],
+	"industry":["工坊","O","建築與科技"],"tower_7":["箭塔","","95 金 55 木"],"tower_8":["砲塔","","140 金 95 木"],"corps":["兵種","K","選擇兵種"],"train":["訓練","T","訓練一名"],"batch":["批量","","一次最多訓練五名"],"repeat":["連訓","","切換連續訓練"],
 	"refund":["取消","","退回一名訓練費用，停止連訓"],"assign":["派工","","派一名農民施工或採集"],
 	"demolish":["拆除","Del","拆除建築，退回部分資源"],"focus":["集火","","所有盾衛集火這個目標"]
 }
@@ -265,6 +269,10 @@ func commands(v,p:S.Piece) -> void:
 				keys[2]="repeat"
 				if p.queue: keys[3]="refund"
 				if p.kind==S.BARRACKS: keys[5]="corps"
+			keys[6]="industry"
+			if p.kind==S.FARM and p.variant==2 and p.progress>=1:
+				keys[0]="tower_7"
+				keys[1]="tower_8"
 			if p.progress<1 or p.hp<p.total: keys[4]="assign"
 	for i in 9:
 		var r:=Rect2(14+80*(i%3),481+75*floori(i/3.),75,69)
@@ -284,7 +292,8 @@ func commands(v,p:S.Piece) -> void:
 		v.draw_rect(r,Color("322419") if hot else Color("141618"))
 		v.draw_rect(Rect2(r.position+Vector2(3,3),Vector2(69,43)),Color("282729") if not active else Color("294621"))
 		rim(v,r,GREEN if active else (BRASS if hot else STEEL))
-		if key=="corps": S.Corps.icon(v,1,false,Rect2(r.position+Vector2(22,4),Vector2(35,40)))
+		if key in ["industry","tower_7","tower_8"]: S.Industry.render(v,1 if key=="industry" else int(key.right(1)),Rect2(r.position+Vector2(15,4),Vector2(46,40)))
+		elif key=="corps": S.Corps.icon(v,1,false,Rect2(r.position+Vector2(22,4),Vector2(35,40)))
 		else: glyph(v,key,r.position+Vector2(38,24),p)
 		if spec[1]!="": v.caption(r.position+Vector2(5,17),spec[1],12,BRASS)
 		v.caption(r.position+Vector2(0,62),spec[0],15,IVORY,75)
@@ -377,7 +386,7 @@ func draw(v) -> void:
 	if v.action!="": tip={"move":"點地面移動","attack":"點空地迎敵，點敵人集火","work":"點金礦、樹或待修建築","patrol":"點地面或小地圖設定巡邏終點"}[v.action]+"　·　右鍵取消"
 	if v.place>=0:
 		var why:String=v.g.site_problem(v.place,v.site()) if v.FIELD.has_point(v.point) else ""
-		tip=(why if why!="" else ("預排" if v.plan_mode else "建造")+S.NAMES[v.place])+"　·　點綠點放置　·　右鍵取消"
+		tip=(why if why!="" else ("預排" if v.plan_mode else "建造")+(S.Industry.NAMES[v.special] if v.special else S.NAMES[v.place]))+"　·　點綠點放置　·　右鍵取消"
 	if v.hover!="": tip=v.hover
 	if tip!="": v.caption(Vector2(280,649),tip,16,Color("ffe293"))
 	if v.help or v.confirm!="" or v.g.result!="": v.modal()
