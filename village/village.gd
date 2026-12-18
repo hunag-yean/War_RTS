@@ -527,6 +527,8 @@ func draw_world() -> void:
 	surface=field
 	surface.draw_set_transform(display_origin,0,Vector2.ONE*zoom)
 	scenery()
+	for cell:Vector2i in g.stumps:
+		if g.sight.visible(cell): sprite(15,Rect2(loc(cell)-Vector2(10,16),Vector2(38,28)))
 	FrontView.terrain(self)
 	if not atlas: CommandHud.route(self)
 	for e in g.effects:
@@ -597,7 +599,8 @@ func draw_overlay() -> void:
 	if not atlas and place>=0:
 		draw_sites()
 		var corner:=site()
-		var tint:=MINT if g.valid_site(place,corner) and (plan_mode or g.afford(place)) else RED
+		var enough:bool=g.gold>=Sim.Industry.PRICE[special][0] and g.wood>=Sim.Industry.PRICE[special][1] if special else (plan_mode or g.afford(place))
+		var tint:=MINT if g.valid_site(place,corner) and enough else RED
 		var area:=Rect2(Vector2(corner)*CELL,Vector2(Sim.SIZE[place])*CELL)
 		draw_rect(area,Color(tint,.48))
 		draw_rect(area,tint,false,2)
@@ -1068,7 +1071,7 @@ func chart() -> void:
 	draw_rect(ATLAS.grow(1),GOLD,false,2)
 	icon("star",Vector2(30,31))
 	text(Vector2(56,40),"王國邊境",23,GOLD)
-	text(Vector2(184,39),"V26.1",18,CREAM)
+	text(Vector2(184,39),"V26.2",18,CREAM)
 	if not started:
 		button(Rect2(269,12,182,40),"自訂遭遇戰  O","setup","",true,17)
 		button(Rect2(459,12,171,40),"地圖種子  %05d"%g.land.number,"setup")

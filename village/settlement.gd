@@ -27,7 +27,8 @@ const COST := [[200,160],[80,65],[140,90],[0,0],[0,0],[55,0],[80,10]]
 const TIMES := [18,9,13,0,0,6,8]
 const HEALTH := [1150,360,670,2200,100,74,160,116]
 const RED_ARMY_LIMIT := 9
-const GAME_LIMIT := 36
+const GAME_LIMIT := 100
+var stumps:Dictionary={}
 
 class Piece:
 	var id: int
@@ -865,7 +866,7 @@ func destroy(p: Piece, demolish:=false) -> void:
 		elif not demolish: losses+=1
 		return
 	if p.kind==TREE:
-		effect(p,"",Color.WHITE,"stump",26)
+		stumps[p.at]=tick
 	else:
 		effect(p,"",Color.WHITE,"ruin",14)
 		if p.red:
@@ -924,10 +925,23 @@ func approach(p: Piece, target: Piece) -> bool:
 	advance(p,route(target.area,false,detour(p)))
 	return false
 
+func depot(p:Piece) -> Piece:
+	var best:Piece
+	var distance:=Flow.INF_COST
+	for q:Piece in forces.values():
+		if q.red!=p.red or q.progress<1: continue
+		if q.kind!=HALL and not (q.kind==FARM and (q.variant==10 or (q.variant==9 and p.cargo_kind==TREE))): continue
+		if q.near(p.at)>distance: continue
+		var length:=route(q.area,false,detour(p)).distance_at(p.at)
+		if length<distance:
+			distance=length
+			best=q
+	return best
+
 func carry(p: Piece) -> void:
-	var hub:=closest(p,HALL)
+	var hub:=depot(p)
 	if not hub:
-		if not p.red and tick%25==0: alert("需要完整的城鎮中心才能繳交資源")
+		if not p.red and tick%25==0: alert("需要城鎮中心或收集站才能交貨")
 		return
 	if not approach(p,hub): return
 	if p.red:
@@ -1249,8 +1263,8 @@ func step() -> void:
 	tick+=1
 	while not deliveries.is_empty() and tick-deliveries.front().x>=INCOME_WINDOW: deliveries.pop_front()
 	while not incidents.is_empty() and tick-incidents.back().tick>=REPORT_TIME: incidents.pop_back()
-	if fields.size()>40: fields.clear()
-	if dry_fields.size()>40: dry_fields.clear()
+	if fields.size()>maxi(40,forces.size()+18): fields.clear()
+	if dry_fields.size()>maxi(40,forces.size()+18): dry_fields.clear()
 	crossings.clear()
 	while not effects.is_empty() and effects[0].age+effects[0].life<tick:
 		effects.pop_front()
