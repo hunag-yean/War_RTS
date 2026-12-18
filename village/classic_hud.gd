@@ -317,7 +317,28 @@ func commands(v,p:S.Piece) -> void:
 		v.caption(r.position+Vector2(0,62),spec[0],15,IVORY,75)
 		zone(v,r,key,hint)
 
+func ledger(v):
+	var g:S=v.g
+	var jobs:=g.jobs()
+	var rate:=g.income()
+	v.panel(Rect2(310,85,660,550))
+	v.text(Vector2(310,142),"村莊經濟",25,BRASS,660)
+	v.text(Vector2(310,183),"近一分鐘入庫　黃金 +%d　木材 +%d"%[rate.x,rate.y],17,IVORY,660)
+	for i in 2:
+		var name:String=["gold","wood"][i]
+		var y:=205+i*58
+		var count:int=jobs[[S.MINE,S.TREE][i]].size()
+		v.button(Rect2(357,y,320,44),["採金","伐木"][i]+"　%d 人　·　查看"%count,"select_"+name)
+		v.button(Rect2(687,y,106,44),"−","less_"+name)
+		v.button(Rect2(803,y,106,44),"+","more_"+name)
+	v.text(Vector2(310,352),"閒置 %d　　施工或維修 %d　　其他 %d"%[jobs.idle.size(),jobs.build.size(),jobs.other.size()],17,IVORY,660)
+	v.button(Rect2(357,377,552,45),"閒置農民就近維修　"+("已開啟" if g.maintenance else "已關閉"),"repair_auto","",g.maintenance)
+	v.button(Rect2(357,433,552,45),"轉派耗盡礦場的礦工　%d 人"%g.exhausted.size(),"transfer")
+	v.button(Rect2(357,490,552,45),"切換城鎮中心　·　共 %d 座"%g.count(S.HALL,true),"next_hall")
+	v.button(Rect2(357,557,552,44),"返回戰場　Esc","close")
+
 func resources(v) -> void:
+	keycap(v,Rect2(411,6,105,29),"經濟","ledger","查看收支、分派人手、維修與切換分城")
 	var g:S=v.g
 	var paid:=g.income()
 	for i in 3:

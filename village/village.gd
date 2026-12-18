@@ -1023,6 +1023,9 @@ func hud() -> void:
 func modal() -> void:
 	zones.clear()
 	draw_rect(Rect2(Vector2.ZERO,VIEW),Color("071323a1"))
+	if confirm=="ledger":
+		deck.ledger(self)
+		return
 	if confirm=="bindings":
 		controls.draw(self)
 		return
@@ -1281,6 +1284,27 @@ func field_order(cell:Vector2i,mode:String) -> void:
 		cancel()
 
 func activate(key:String) -> void:
+	if key=="ledger" and confirm=="":
+		confirm="ledger"
+		return
+	if confirm=="ledger":
+		if key=="repair_auto":
+			g.maintenance=not g.maintenance
+			return
+		if key.begins_with("more_") or key.begins_with("less_"):
+			g.change_job(MINE if key.ends_with("gold") else TREE,key.begins_with("more"))
+			return
+		confirm=""
+		if key=="transfer":
+			g.relocate_miners()
+			return
+		if key=="next_hall":
+			var halls:=ids(HALL).filter(func(id):return g.things[id].progress>=1)
+			if halls:
+				var idx:=halls.find(selected[0]) if selected else -1
+				selected=[halls[(idx+1)%halls.size()]]
+				focus_at(loc(g.things[selected[0]].area.get_center()))
+			return
 	if key=="bindings":
 		controls.target=-1
 		confirm="bindings"

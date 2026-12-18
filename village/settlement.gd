@@ -3,6 +3,8 @@ extends RefCounted
 const Coalition=preload("res://coalition.gd")
 var wings:Array=[]
 const Industry=preload("res://industry.gd")
+var maintenance:=false
+var exhausted:Array=[]
 var tech:=[false,false,false]
 const Corps=preload("res://companies.gd")
 const Flow = preload("res://flow.gd")
@@ -877,6 +879,7 @@ func destroy(p: Piece, demolish:=false) -> void:
 	if not things.has(p.id) or (demolish and p.red): return
 	things.erase(p.id)
 	forces.erase(p.id)
+	exhausted.erase(p.id)
 	if p.kind==GUARD and not p.red and not p.banner: record_strength()
 	if p.kind>=WORKER:
 		occupied.erase(p.at)
@@ -1008,6 +1011,40 @@ func carry(p: Piece) -> void:
 	p.work=0
 	if not p.red: cue("logs" if p.cargo_kind==TREE else "coins",p.at)
 
+func idle_repairs():
+	if not maintenance or wood<=0: return
+	var busy:={}
+	for p:Piece in forces.values():
+		if p.task=="build": busy[p.target]=true
+	for id in jobs().idle:
+		var worker:Piece=forces[id]
+		if worker.cargo: continue
+		var damage:=0
+		var chosen:Piece
+		for site:Piece in forces.values():
+			if site.kind>BARRACKS or site.banner or site.red or site.progress<1 or busy.has(site.id): continue
+			if site.near(worker.at)>12 or site.total-site.hp<=damage: continue
+			if route(site.area,false,detour(worker)).distance_at(worker.at)>15: continue
+			damage=site.total-site.hp
+			chosen=site
+		if chosen:
+			busy[chosen.id]=true
+			order([id],chosen.at,chosen.id)
+
+func relocate_miners():
+	var sent:=0
+	for id in exhausted.duplicate():
+		var p:Piece=forces.get(id)
+		if not p or p.task not in ["idle","return","gather"] or things.has(p.resource):
+			exhausted.erase(id)
+			continue
+		var mine:=closest(p,MINE)
+		if not mine: continue
+		order([id],mine.at,mine.id)
+		exhausted.erase(id)
+		sent+=1
+	alert("已轉派 %d 名礦工"%sent if sent else "請先探索其他可達的金礦")
+
 func labor(p: Piece) -> void:
 	if p.task=="return":
 		carry(p)
@@ -1015,6 +1052,9 @@ func labor(p: Piece) -> void:
 	if p.task=="gather":
 		var node: Piece=things.get(p.resource)
 		if not node:
+			if p.id in exhausted and p.cargo_kind==MINE:
+				p.stop()
+				return
 			node=closest(p,p.cargo_kind)
 			if not node:
 				if not p.red: alert("附近已無"+NAMES[p.cargo_kind]+"，按 I 重新派工")
@@ -1031,6 +1071,13 @@ func labor(p: Piece) -> void:
 		if p.work>=12:
 			p.cargo=mini(20,node.hp)
 			node.hp-=p.cargo
+			if node.kind==MINE and not p.red and not p.banner:
+				if node.hp==200: alert("金礦僅剩 200 金，請準備分礦","warning")
+				if node.hp==0:
+					exhausted.clear()
+					for w:Piece in forces.values():
+						if w.resource==node.id and w.kind==WORKER and not w.red and not w.banner: exhausted.append(w.id)
+					alert("金礦耗盡，可從經濟面板轉派礦工","warning")
 			if node.hp==0: destroy(node)
 			p.work=0
 			p.task="return"
@@ -1362,6 +1409,7 @@ func step() -> void:
 		effects.pop_front()
 	if tick%5==0:
 		step_plans()
+		idle_repairs()
 		if wings: Coalition.plan(self)
 		red_strategy()
 		front.dispatch(self)
