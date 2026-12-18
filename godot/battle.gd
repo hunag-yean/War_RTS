@@ -45,6 +45,8 @@ class Soldier:
 	var target := -1
 	var hit_at := -1
 	var ready_at := 0
+	var swings := 0
+	var brace_tick := -1
 	var animation_end := 0
 	var death_tick := -1
 	var flash_until := -1
@@ -76,6 +78,7 @@ class Soldier:
 
 	func assign(order: Command) -> void:
 		command = order
+		brace_tick = -1
 		blocked = 0
 		target = -1
 		hit_at = -1
@@ -126,6 +129,7 @@ func hold(ids: Array) -> void:
 	for id in friendly(ids):
 		started = true
 		troops[id].assign(stand)
+		troops[id].brace_tick = time
 
 # Rank reachable cells in local coordinates. The front faces the destination.
 func deploy(order: Command, ids: Array[int], shape: int) -> void:
@@ -294,6 +298,7 @@ func plan_stride() -> void:
 				u.target = target
 				u.face(troops[target].cell - u.cell)
 				if time >= u.ready_at:
+					u.swings += 1
 					u.hit_at = time + u.windup
 					u.ready_at = time + u.period
 					u.animation_end = time + (22 if u.windup == 10 else 15)

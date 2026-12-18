@@ -11,6 +11,12 @@
 
 後續開發以 [Godot 4 和 GDScript](godot/README.md#後續開發) 為主。兩版各自執行。Godot 版是獨立的單人會戰，尚未移植網頁版的戰役、經濟與存檔。
 
+### 王國盾衛 · 3D 動作展示
+
+在 Godot 雙橋會戰按 **G** 近看首位 3D 兵種。可旋轉、縮放、切換七段動作，按 **X** 查看骨架。[操作說明](godot/README.md#王國盾衛) · [Blender 原始檔](studio/guard/SilverGuard.blend) · [遊戲模型](godot/guard/silver_guard.glb)
+
+[![王國盾衛的待命、行軍、兩種攻擊、架盾、受擊和倒地動作](docs/guard-actions.webp)](docs/guard-actions.webp)
+
 ## 執行網頁版
 
 將 `dist/` 交給靜態 HTTP 伺服器即可遊玩。例如從專案根目錄執行 `python3 -m http.server 8000 --directory dist`，在瀏覽器開啟 `http://localhost:8000/`。`/#patrol` 直接打開兵種動作展示，`/#estates` 可查看建築。

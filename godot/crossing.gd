@@ -1,11 +1,14 @@
 extends Node3D
 ## Player commands and presentation. Battle state lives in battle.gd.
 const Battle = preload("res://battle.gd")
+const Guard = preload("res://guard/guard.gd")
+const GUARD_SCENE = preload("res://guard/guard.tscn")
 const BOARD = preload("res://world/terrain.json")
 const HEADINGS := ["e","se","s","se","e","ne","n","ne"]
 const FORMATIONS := ["方陣", "橫隊", "楔形"]
 var battle: Battle
-var units: Array[AnimatedSprite3D] = []
+var units: Array[Node3D] = []
+var inspection: CanvasLayer
 var assets := {}
 var red := false
 var squad_size := 12
@@ -71,16 +74,22 @@ func reset() -> void:
 	for u in battle.troops:
 		if not assets.has(u.sprite):
 			assets[u.sprite] = load("res://units/" + u.sprite + ".tres")
-		var frames: SpriteFrames = assets[u.sprite]
-		var actor := AnimatedSprite3D.new()
-		actor.sprite_frames = frames
-		actor.pixel_size = frames.get_meta("pixel_size")
-		actor.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		actor.shaded = false
-		actor.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		var actor: Node3D
+		if u.sprite == "blue_guard":
+			actor = GUARD_SCENE.instantiate()
+			actor.get_node("Model").scale = Vector3.ONE * Guard.BATTLE_SCALE
+		else:
+			var billboard := AnimatedSprite3D.new()
+			billboard.sprite_frames = assets[u.sprite]
+			billboard.pixel_size = billboard.sprite_frames.get_meta("pixel_size")
+			billboard.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			billboard.shaded = false
+			billboard.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			actor = billboard
 		actor.position = ground(u.cell)
 		$Company.add_child(actor)
 		var spot := MeshInstance3D.new()
+		spot.name = "ContactShadow"
 		spot.mesh = shadow
 		actor.add_child(spot)
 		units.append(actor)
@@ -89,6 +98,8 @@ func reset() -> void:
 	update_views()
 
 func _process(delta: float) -> void:
+	if inspection:
+		return
 	notice_time = maxf(0.0, notice_time - delta)
 	mark_time = maxf(0.0, mark_time - delta)
 	if not paused:
@@ -138,19 +149,26 @@ func update_views() -> void:
 			motion = "walk"
 		if u.hp > 0:
 			actor.position = ground(u.cell).lerp(ground(u.dest), clampf(phase, 0, 1))
+		var now := battle.time + (elapsed + after_end) / Battle.TICK
+		var flash := u.hp > 0 and u.flash_until > now
+		if u.hp <= 0:
+			actor.get_node("ContactShadow").visible = false
+		if actor is Guard:
+			var fade := clampf((1.4-death_age)*2.5,0.0,1.0) if u.hp <= 0 else 1.0
+			actor.animate(u, motion, clock, now, flash, fade)
+			continue
+		var billboard := actor as AnimatedSprite3D
 		var clip := StringName(motion + "_" + HEADINGS[u.heading])
-		actor.flip_h = u.heading >= 3 and u.heading <= 5
-		if actor.animation != clip:
-			actor.animation = clip
-		var frames := actor.sprite_frames
+		billboard.flip_h = u.heading >= 3 and u.heading <= 5
+		if billboard.animation != clip:
+			billboard.animation = clip
+		var frames := billboard.sprite_frames
 		var index := floori(clock * frames.get_animation_speed(clip))
 		var count := frames.get_frame_count(clip)
-		actor.frame = index % count if frames.get_animation_loop(clip) else mini(index, count - 1)
-		var flash := u.hp > 0 and u.flash_until > battle.time + after_end / Battle.TICK
-		actor.modulate = Color(1.5,0.52,0.4) if flash else Color.WHITE
+		billboard.frame = index % count if frames.get_animation_loop(clip) else mini(index, count - 1)
+		billboard.modulate = Color(1.5,0.52,0.4) if flash else Color.WHITE
 		if u.hp <= 0:
-			actor.modulate.a = clampf((1.4 - death_age) * 1.7, 0.0, 1.0)
-			actor.get_child(0).visible = false
+			billboard.modulate.a = clampf((1.4 - death_age) * 1.7, 0.0, 1.0)
 	hovered = pick(pointer)
 	hud.refresh()
 
@@ -289,7 +307,7 @@ func give_order(cell: Vector2i, attack: bool, victim := -1) -> void:
 		notice(("攻擊移動" if attack else "移動") + "   ·   " + FORMATIONS[shape])
 
 func title_of(id: int) -> String:
-	return units[id].sprite_frames.resource_name
+	return assets[battle.troops[id].sprite].resource_name
 
 func cross() -> void:
 	var west := 0
@@ -357,6 +375,8 @@ func zoom_at(pos: Vector2, factor: float) -> void:
 
 # A marquee may end over the HUD. Capture its release before GUI dispatch.
 func _input(event: InputEvent) -> void:
+	if inspection:
+		return
 	if event is InputEventMouse:
 		pointer = event.position
 	if dragging and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
@@ -369,6 +389,8 @@ func _notification(what: int) -> void:
 		dragging = false
 
 func _unhandled_input(event: InputEvent) -> void:
+	if inspection:
+		return
 	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_MIDDLE:
 		pan(camera_point(event.position-event.relative)-camera_point(event.position))
 	if event is InputEventMouseButton and event.pressed:
@@ -391,6 +413,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	match event.keycode:
+		KEY_G: inspect_guard()
 		KEY_R: reset()
 		KEY_TAB: swap_team()
 		KEY_F: toggle_field()
@@ -413,3 +436,17 @@ func _unhandled_input(event: InputEvent) -> void:
 				selected.clear()
 			aiming = false
 			dragging = false
+
+func inspect_guard() -> void:
+	if inspection:
+		return
+	dragging = false
+	inspection = load("res://guard/showcase.tscn").instantiate()
+	inspection.closed.connect(close_inspection)
+	hud.hide()
+	add_child(inspection)
+
+func close_inspection() -> void:
+	inspection.queue_free()
+	inspection = null
+	hud.show()

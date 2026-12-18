@@ -31,6 +31,7 @@ func setup(level) -> void:
 		block.position = rect.position
 		block.size = rect.size
 		add_child(block)
+	button(700,14,76,36,"盾衛 G","檢視 3D 模型與七段動作",game.inspect_guard)
 	for i in 3:
 		var n: int = [12,48,96][i]
 		var item := button(785+49*i,14,45,36,str(n),"每方 %d 人，重新開戰" % n,game.change_size.bind(n))
@@ -134,7 +135,6 @@ func draw_header(b: Battle) -> void:
 	crest(597,32,right)
 	var seconds := floori(b.time * Battle.TICK)
 	words(Vector2(635,39),"%02d:%02d" % [floori(seconds/60.0),seconds % 60],18,IVORY)
-	words(Vector2(741,38),"每方",15,DIM)
 
 func draw_selection(b: Battle) -> void:
 	if game.selected.is_empty():
@@ -143,7 +143,7 @@ func draw_selection(b: Battle) -> void:
 		return
 	var id: int = game.selected[0]
 	var u := b.troops[id]
-	var frame: AtlasTexture = game.units[id].sprite_frames.get_frame_texture("idle_se",0)
+	var frame: AtlasTexture = game.assets[u.sprite].get_frame_texture("idle_se",0)
 	var ratio := 68.0 / maxf(frame.region.size.x, frame.region.size.y)
 	var size := frame.region.size * ratio
 	draw_style_box(style(Color("263d42"),Color("a69060")),Rect2(19,630,76,76))

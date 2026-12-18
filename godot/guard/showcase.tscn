@@ -1,0 +1,60 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://guard/showcase.gd" id="1"]
+[ext_resource type="PackedScene" path="res://guard/guard.tscn" id="2"]
+
+[sub_resource type="Environment" id="Studio"]
+background_mode = 1
+background_color = Color(0,0,0,0)
+ambient_light_source = 2
+ambient_light_color = Color(0.72,0.81,1.0,1)
+ambient_light_energy = 0.37
+
+[node name="Armory" type="CanvasLayer"]
+layer = 8
+script = ExtResource("1")
+
+[node name="Backdrop" type="TextureRect" parent="."]
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 0
+
+[node name="Stage" type="SubViewportContainer" parent="."]
+offset_left = 318.0
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2
+
+[node name="View" type="SubViewport" parent="Stage"]
+own_world_3d = true
+transparent_bg = true
+msaa_3d = 2
+size = Vector2i(962,720)
+render_target_update_mode = 4
+
+[node name="World" type="WorldEnvironment" parent="Stage/View"]
+environment = SubResource("Studio")
+
+[node name="Camera" type="Camera3D" parent="Stage/View"]
+position = Vector3(0,2.7,6.2)
+projection = 1
+size = 2.96
+
+[node name="Guard" parent="Stage/View" instance=ExtResource("2")]
+
+[node name="Key" type="DirectionalLight3D" parent="Stage/View"]
+rotation_degrees = Vector3(-44,32,0)
+light_color = Color(1,0.916,0.795,1)
+light_energy = 0.91
+shadow_enabled = true
+directional_shadow_max_distance = 10.0
+
+[node name="Rim" type="DirectionalLight3D" parent="Stage/View"]
+rotation_degrees = Vector3(-27,-136,0)
+light_color = Color(0.62,0.77,1,1)
+light_energy = 0.94
+
+[node name="UI" type="Control" parent="."]
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2

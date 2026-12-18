@@ -13,6 +13,18 @@
 
 ![第一隊已編成，左鍵框選另一支部隊](../docs/godot-groups.png)
 
+## 王國盾衛
+
+按 **G** 或上方「盾衛」按鈕進入動作展示。拖曳旋轉、滾輪縮放、雙擊還原。按 **1～7** 切換待命、行軍、斬擊、突刺、架盾、受擊及倒地。按空白鍵暫停，拖曳時間軸檢查動作，按 **X** 查看骨架。按 **G** 或 **Esc** 回到原戰局，保留選兵、鏡頭、編隊和暫停狀態。也可用編輯器單獨開啟 [showcase.tscn](guard/showcase.tscn)，按 F6 播放。
+
+| [B 款盾衛 3D 模型](../docs/guard-portrait.png) | [突刺命中與骨架](../docs/guard-rig.png) |
+| --- | --- |
+| ![銀甲與四芒星盾](../docs/guard-portrait.png) | ![突刺時的骨骼位置](../docs/guard-rig.png) |
+
+星鐵王國的盾衛在我方和敵方都以 3D 模型出場。斬擊與突刺交替播放，出手後 0.35 秒結算近戰命中。按 **S** 駐守時舉盾，遇敵仍會反擊。架盾是駐守姿勢，攻擊力、生命、傷害和冷卻維持原有規則。受擊時會閃紅，待命或架盾時另有後仰反應。
+
+[七段動作預覽](../docs/guard-actions.webp) · [Blender 製作與修改](../studio/guard/README.md) · [3D 模型](guard/silver_guard.glb)
+
 ## 操作
 
 | 操作 | 效果 |
@@ -41,7 +53,8 @@
 - [battle.gd](battle.gd) 每秒模擬 20 次。兵種數值在 `STATS`，包含生命、傷害、射程、攻擊間隔和出手時間。近戰命中時複查距離，遠程投射物有飛行時間。出手前改令會打斷攻擊，已發射的投射物繼續飛行。同一時間的傷害合併結算。
 - [flow_field.gd](flow_field.gd) 讓同一命令的部隊共用流場。所有部隊共用地格預約，禁止穿越障礙物轉角或交叉斜移。部隊接近目的地時由空位向外搜尋，前排會讓出空間。
 - [crossing.gd](crossing.gd) 處理輸入、編隊、鏡頭與動畫。[battle_hud.gd](battle_hud.gd) 顯示操作列、選取圈、生命、投射與命中特效。
-- [units](units/) 有 22 組原生 `SpriteFrames`，共 480 段動畫。雙橋會戰每族使用八種陸上造型，海空單位目前保留動畫資源。角色使用 `AnimatedSprite3D` 在 3D 場景中顯示 V24.4 手繪圖。
+- [units](units/) 有 22 組原生 `SpriteFrames`，共 480 段動畫。雙橋會戰每族使用八種陸上造型，海空單位目前保留動畫資源。王國盾衛的 2D 圖保留作為介面頭像，其他兵種沿用 `AnimatedSprite3D`。
+- [guard.tscn](guard/guard.tscn) 共用網格和材質，每名盾衛有自己的 `Skeleton3D` 和 `AnimationPlayer`。動作時間由戰鬥模擬驅動，戰術暫停會停住動畫。
 
 ## 驗證與重建
 
@@ -52,11 +65,13 @@ godot --headless --path godot --import
 godot --headless --path godot -s tests/verify.gd
 godot --headless --path godot -s tests/combat.gd
 godot --headless --path godot -s tests/march.gd
+godot --headless --path godot -s tests/guard.gd
 ```
 
 - `verify.gd` 在對岸淨空時，驗證兩個方向、三種人數及三種隊形共 18 組渡河和整隊，並檢查動畫圖格。
 - `combat.gd` 驗證命中時間、取消攻擊、追擊、集火、勝負及六場完整對戰。
 - `march.gd` 載入主場景，以滑鼠及鍵盤事件驗證選兵、編隊、下令、縮放、戰術暫停和再戰。使用圖形模式執行且在 `--` 後傳入已存在的輸出目錄，可另存實機截圖。
+- `guard.gd` 檢查 23 根骨骼、七段動畫、八方向轉身、兩次命中時機、駐守、死亡、陣營互換、動作展示與 96 對 96 對戰。
 
 只在更新來源素材時執行以下命令。這會覆寫產生的圖集、動畫資源、地圖及通行資料，請先保存編輯器中的手動修改。重建後請重新匯入並執行測試。
 
@@ -69,6 +84,6 @@ blender --background --factory-startup --python-exit-code 2 --python studio/rive
 
 以 Godot 4 與 GDScript 開發，透過 Codex 協助測試，在 GitHub 管理版本。
 
-1. **精緻風格化 3D**　從銀甲盾衛開始，用 Blender 製作骨架和動作，在同一鏡頭下比對輪廓、裝甲材質與出手時機，再逐步替換兩族單位。Quaternius、Kenney 是候選素材來源，採用時逐項記錄授權與出處。本次場景未使用這兩個素材庫。
+1. **精緻風格化 3D**　以銀甲盾衛為比對基準，逐步替換兩族其他單位。Quaternius、Kenney 是候選素材來源，採用時逐項記錄授權與出處。本次場景未使用這兩個素材庫。
 2. **完整戰局**　加入採集、建造、動態障礙、敵方基地經營、海空路徑與存讀檔。擴大 Flow Field 測試規模，量測擁擠、改令和不同地形的效能。
 3. **發行與連線**　優先驗證 Windows 匯出與效能，再規劃 Steam 發行。多人模式確定同步與配對需求後，再評估 Java Spring Boot 後端。
