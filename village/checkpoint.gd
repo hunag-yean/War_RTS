@@ -51,7 +51,7 @@ static func capture(v) -> Dictionary:
 	var tactics:={}
 	for p:S.Piece in g.forces.values():
 		if p.stance or p.priority or p.deployed: tactics[p.id]=Vector3i(p.stance,p.priority,p.deployed)
-	return {"income_history":g.income_history.duplicate(),"mission":g.rules.mission,"chapter":[g.chapter.stage,g.chapter.marked.duplicate(),g.chapter.rescued.duplicate(),g.chapter.stars],"biome":g.rules.biome,"deck":[g.broken,g.bridge_job,g.deck_progress],"ruins":g.claimed.duplicate(),"field_orders":g.field_orders.capture(g),"works":g.works.capture(g),"clan":g.rules.clan,"command_tick":g.command_tick,"profile":g.rules.style,"counter":g.ai.counter,"tactics":tactics,"maintenance":g.maintenance,"exhausted":g.exhausted.duplicate(),"blocked":blocked,"flags":flags,"wings":g.wings.duplicate(true),"teams":g.rules.teams,"spawn":g.rules.spawn,"shots":g.shots.duplicate(true),"stumps":g.stumps.duplicate(),"tech":g.tech.duplicate(),"orders":extra,"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
+	return {"auto_transfer":g.auto_transfer,"income_history":g.income_history.duplicate(),"mission":g.rules.mission,"chapter":[g.chapter.stage,g.chapter.marked.duplicate(),g.chapter.rescued.duplicate(),g.chapter.stars],"biome":g.rules.biome,"deck":[g.broken,g.bridge_job,g.deck_progress],"ruins":g.claimed.duplicate(),"field_orders":g.field_orders.capture(g),"works":g.works.capture(g),"clan":g.rules.clan,"command_tick":g.command_tick,"profile":g.rules.style,"counter":g.ai.counter,"tactics":tactics,"maintenance":g.maintenance,"exhausted":g.exhausted.duplicate(),"blocked":blocked,"flags":flags,"wings":g.wings.duplicate(true),"teams":g.rules.teams,"spawn":g.rules.spawn,"shots":g.shots.duplicate(true),"stumps":g.stumps.duplicate(),"tech":g.tech.duplicate(),"orders":extra,"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
 		"rules":fields(g.rules,S.Rules.SAVED),"control":g.front.control,
 		"delivered_gold":g.delivered_gold,"guards":g.guard_history.duplicate(),
 		"plans":g.plans.duplicate(true),"memory":memory,"explored":g.sight.explored,"front":fields(g.front,FRONT),
@@ -132,6 +132,9 @@ static func restore(data:Dictionary) -> S:
 			if not job is Dictionary or job.get("kind") not in [S.HALL,S.FARM,S.BARRACKS]: return null
 			if not job.kind is int or not job.get("at") is Vector2i or not job.get("crew") is Array: return null
 			if not g.land.bounds.encloses(Rect2i(job.at,S.SIZE[job.kind])): return null
+			var special=job.get("special",0)
+			if not special is int or special==11 or not g.unlocked(job.kind,special): return null
+			if not job.get("team",false) is bool: return null
 			if job.crew.is_empty() or job.crew.size()>S.GAME_LIMIT: return null
 			for id in job.crew:
 				if not id is int or id<1 or id>g.uid: return null
@@ -207,8 +210,10 @@ static func restore(data:Dictionary) -> S:
 		g.forces[id].deployed=t.z
 	if not data.get("maintenance",false) is bool or not data.get("exhausted",[]) is Array: return null
 	g.maintenance=data.get("maintenance",false)
+	if not data.get("auto_transfer",false) is bool: return null
+	g.auto_transfer=data.get("auto_transfer",false)
 	for id in data.get("exhausted",[]):
-		if not g.forces.has(id) or g.forces[id].kind!=S.WORKER: return null
+		if not g.forces.has(id) or g.forces[id].kind!=S.WORKER or g.forces[id].red or g.forces[id].banner: return null
 		g.exhausted.append(id)
 	if not data.get("blocked",{}) is Dictionary: return null
 	for id in data.get("blocked",{}):

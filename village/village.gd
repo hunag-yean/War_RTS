@@ -348,6 +348,15 @@ func pick(p:Vector2) -> Sim.Piece:
 				depth=b.end.y
 	return best
 
+func build_hint()->String:
+	var cost:Array=Sim.Industry.PRICE[special] if special else Sim.COST[place]
+	var title:String=Sim.Industry.title(special,g.rules.clan) if special else Sim.NAMES[place]
+	var count:=maxi(1,filtered(WORKER).size())
+	if plan_mode and not Input.is_key_pressed(KEY_SHIFT): count=1
+	var effect:="　升級後射程 9" if special==2 else ""
+	if special==15: effect="　護盾半徑 5" if g.rules.clan else "　射程 10"
+	return "%s　%d 金 %d 木　%d 人施工約 %d 秒%s　·　Shift 連續預排　右鍵取消"%[title,cost[0],cost[1],count,ceili(float(Sim.TIMES[place])/count),effect]
+
 func site() -> Vector2i:
 	return tile(world(point))-Vector2i(Vector2(Sim.SIZE[place])*.5)
 
@@ -816,16 +825,20 @@ func draw_overlay() -> void:
 		draw_rect(area,Color("3485bc66"))
 		draw_rect(area,Color("a9defd"),false,2)
 		var pos:=area.get_center()+Vector2(-area.size.x*.5,6)
-		draw_string_outline(FACE,pos,str(i+1)+"  "+Sim.NAMES[job.kind],HORIZONTAL_ALIGNMENT_CENTER,area.size.x,17,5,INK)
-		text(pos,str(i+1)+"  "+Sim.NAMES[job.kind],17,CREAM,area.size.x)
+		draw_string_outline(FACE,pos,str(i+1)+"  "+g.plan_name(job),HORIZONTAL_ALIGNMENT_CENTER,area.size.x,17,5,INK)
+		text(pos,str(i+1)+"  "+g.plan_name(job),17,CREAM,area.size.x)
 	if not atlas and special in [11,14] and place>=0:
 		g.works.preview(self)
 	elif not atlas and place>=0:
 		draw_sites()
 		var corner:=site()
 		var enough:bool=g.gold>=Sim.Industry.PRICE[special][0] and g.wood>=Sim.Industry.PRICE[special][1] if special else (plan_mode or g.afford(place))
+		enough=enough or plan_mode or Input.is_key_pressed(KEY_SHIFT)
 		var tint:=MINT if g.valid_site(place,corner,special) and enough else RED
 		var area:=Rect2(Vector2(corner)*CELL,Vector2(Sim.SIZE[place])*CELL)
+		if special in [2,15]:
+			var radius:=9 if special==2 else (5 if g.rules.clan else 10)
+			ellipse(area.get_center(),CELL*radius,Color(tint,.78),2/zoom)
 		draw_rect(area,Color(tint,.48))
 		draw_rect(area,tint,false,2)
 		for c in g.cells(Rect2i(corner,Sim.SIZE[place])):
@@ -1182,7 +1195,7 @@ func hud() -> void:
 		tip=g.works.plan_hint(self)
 	elif place>=0:
 		var reason:=g.site_problem(place,site(),false,-1,special)
-		tip=("預排" if plan_mode else "建造")+Sim.NAMES[place]+"　·　點綠點放置　·　右鍵取消"
+		tip=build_hint()
 		if reason!="": tip=reason+"　·　點綠點放置"
 		if guides.is_empty(): tip="空地不足，請先移開部隊或伐木　·　右鍵取消"
 	if FIELD.has_point(point) and place<0 and action=="" and not paused and g.tick>=g.note_time:
@@ -1578,6 +1591,12 @@ func activate(key:String) -> void:
 		confirm="ledger"
 		return
 	if confirm=="ledger":
+		if key=="auto_transfer":
+			g.auto_transfer=not g.auto_transfer
+			return
+		if key in ["idle_gold","idle_wood"]:
+			g.assign_idle(MINE if key=="idle_gold" else TREE)
+			return
 		if key=="repair_auto":
 			g.maintenance=not g.maintenance
 			return
@@ -2005,11 +2024,9 @@ func click(additive:bool,twice:bool) -> void:
 	if place>=0:
 		if special in [11,14]:
 			if g.works.plan(self): cancel()
-		elif special:
-			if g.build(FARM,site(),selected,special): cancel()
 		elif plan_mode or additive:
-			if g.enqueue(place,site(),selected): cancel()
-		elif g.build(place,site(),selected): cancel()
+			if g.enqueue(place,site(),selected,special,additive) and (not additive or g.plans.size()>=Sim.PLAN_LIMIT): cancel()
+		elif g.build(place,site(),selected,special): cancel()
 		return
 	if action!="":
 		command(additive)

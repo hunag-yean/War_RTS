@@ -41,7 +41,7 @@ static func projects(v) -> void:
 		for i in g.plans.size():
 			var job:Dictionary=g.plans[i]
 			var x:=525+148*i
-			v.button(Rect2(x,91,107,32),str(i+1)+"  "+S.NAMES[job.kind],"locate_"+str(i),"查看預排工地",false,14)
+			v.button(Rect2(x,91,107,32),str(i+1)+"  "+g.plan_name(job),"locate_"+str(i),"查看預排工地",false,14)
 			v.button(Rect2(x+109,91,33,32),"×","drop_"+str(i),"取消此項預排",false,18)
 	v.zones.append([box,"info"])
 

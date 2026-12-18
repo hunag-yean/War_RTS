@@ -377,21 +377,25 @@ func ledger(v):
 	var g:S=v.g
 	var jobs:=g.jobs()
 	var rate:=g.income()
-	v.panel(Rect2(310,85,660,550))
-	v.text(Vector2(310,142),"村莊經濟",25,BRASS,660)
-	v.text(Vector2(310,183),"近一分鐘入庫　黃金 +%d　木材 +%d"%[rate.x,rate.y],17,IVORY,660)
+	v.panel(Rect2(310,59,660,598))
+	v.text(Vector2(310,107),"村莊經濟",25,BRASS,660)
+	v.text(Vector2(310,145),"近一分鐘入庫　黃金 +%d　木材 +%d"%[rate.x,rate.y],17,IVORY,660)
+	v.text(Vector2(310,177),g.mine_forecast(),16,v.MINT,660)
 	for i in 2:
 		var name:String=["gold","wood"][i]
-		var y:=205+i*58
+		var y:=194+i*54
 		var count:int=jobs[[S.MINE,S.TREE][i]].size()
-		v.button(Rect2(357,y,320,44),["採金","伐木"][i]+"　%d 人　·　查看"%count,"select_"+name)
-		v.button(Rect2(687,y,106,44),"−","less_"+name)
-		v.button(Rect2(803,y,106,44),"+","more_"+name)
-	v.text(Vector2(310,352),"閒置 %d　　施工或維修 %d　　其他 %d"%[jobs.idle.size(),jobs.build.size(),jobs.other.size()],17,IVORY,660)
-	v.button(Rect2(357,377,552,45),"閒置農民就近維修　"+("已開啟" if g.maintenance else "已關閉"),"repair_auto","",g.maintenance)
-	v.button(Rect2(357,433,552,45),"轉派耗盡礦場的礦工　%d 人"%g.exhausted.size(),"transfer")
-	v.button(Rect2(357,490,552,45),"切換城鎮中心　·　共 %d 座"%g.count(S.HALL,true),"next_hall")
-	v.button(Rect2(357,557,552,44),"返回戰場　Esc","close")
+		v.button(Rect2(357,y,226,43),["採金","伐木"][i]+"　%d 人　·　查看"%count,"select_"+name)
+		v.button(Rect2(591,y,58,43),"−","less_"+name)
+		v.button(Rect2(657,y,58,43),"+","more_"+name)
+		v.button(Rect2(723,y,186,43),"派出閒置農民","idle_"+name)
+	v.text(Vector2(310,328),"閒置 %d　　施工或維修 %d　　其他 %d"%[jobs.idle.size(),jobs.build.size(),jobs.other.size()],17,IVORY,660)
+	v.button(Rect2(357,350,552,45),"閒置農民就近維修　"+("已開啟" if g.maintenance else "已關閉"),"repair_auto","",g.maintenance)
+	v.button(Rect2(357,405,272,45),"耗盡自動轉派　"+("開啟" if g.auto_transfer else "關閉"),"auto_transfer","",g.auto_transfer)
+	v.button(Rect2(637,405,272,45),"立即轉派礦工　%d 人"%g.exhausted.size(),"transfer")
+	v.button(Rect2(357,460,552,45),"切換城鎮中心　·　共 %d 座"%g.count(S.HALL,true),"next_hall")
+	v.text(Vector2(310,544),"只轉派至可見且能抵達的金礦。估時未計塞車及交戰。",15,IVORY,660)
+	v.button(Rect2(357,572,552,44),"返回戰場　Esc","close")
 
 func resources(v) -> void:
 	for wing in v.g.wings:
@@ -476,7 +480,7 @@ func draw(v) -> void:
 	for i in v.g.plans.size():
 		var job:Dictionary=v.g.plans[i]
 		var x:int=588+143*i
-		keycap(v,Rect2(x,49,99,33),str(i+1)+"  "+S.NAMES[job.kind],"locate_"+str(i),v.g.plan_status())
+		keycap(v,Rect2(x,49,99,33),str(i+1)+"  "+v.g.plan_name(job),"locate_"+str(i),v.g.plan_status())
 		keycap(v,Rect2(x+103,49,33,33),"×","drop_"+str(i),"取消預排",false,17)
 	Command.alarms(v)
 	if v.g.rules.mission: keycap(v,Rect2(1164,674,102,33),"戰役地圖","story_map","自動儲存並返回戰役地圖")
@@ -497,7 +501,7 @@ func draw(v) -> void:
 	if v.action!="": tip={"escort":"點選友軍或建築護衛","retreat":"點選撤退位置","move":"點地面移動","attack":"點空地迎敵，點敵人集火","work":"點金礦、樹或待修建築","patrol":"點地面或小地圖設定巡邏終點"}[v.action]+"　·　右鍵取消"
 	if v.place>=0 and v.special not in [11,14]:
 		var why:String=v.g.site_problem(v.place,v.site(),false,-1,v.special) if v.FIELD.has_point(v.point) else ""
-		tip=(why if why!="" else ("預排" if v.plan_mode else "建造")+(S.Industry.title(v.special,v.g.rules.clan) if v.special else S.NAMES[v.place]))+"　·　點綠點放置　·　右鍵取消"
+		tip=why if why!="" else v.build_hint()
 	if v.place>=0 and v.special in [11,14]: tip=v.g.works.plan_hint(v)
 	if v.hover!="": tip=v.hover
 	if tip!="": v.caption(Vector2(280,649),tip,16,Color("ffe293"))

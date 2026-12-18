@@ -6,6 +6,7 @@ const Industry=preload("res://industry.gd")
 var command_tick:=-300
 var maintenance:=false
 var exhausted:Array=[]
+var auto_transfer:=false
 var tech:=[false,false,false,false,false,false,false,false]
 const Corps=preload("res://companies.gd")
 const Flow = preload("res://flow.gd")
@@ -408,12 +409,23 @@ func site_problem(k: int, corner: Vector2i, red:=false,skip:=-1,special:=0) -> S
 	return ""
 
 # Reservations are only for friendly placement. Never block paths or reveal unseen enemies.
-func enqueue(k:int,corner:Vector2i,ids:Array) -> bool:
+func unlocked(k:int,special:int)->bool:
+	if not special: return k in [HALL,FARM,BARRACKS]
+	if k!=FARM or special not in Industry.BUILD: return false
+	if special in [3,4,5]: return tech[0]
+	if special in [6,11,12,15]: return tech[3]
+	return true
+
+func plan_name(job:Dictionary)->String:
+	return Industry.title(job.special,rules.clan) if job.get("special",0) else NAMES[job.kind]
+
+func enqueue(k:int,corner:Vector2i,ids:Array,special:=0,team:=false) -> bool:
+	if not unlocked(k,special) or special==11: return false
 	if k not in [HALL,FARM,BARRACKS]: return false
 	if plans.size()>=PLAN_LIMIT:
 		alert("最多預排三座建築")
 		return false
-	var why:=site_problem(k,corner)
+	var why:=site_problem(k,corner,false,-1,special)
 	if why!="":
 		alert(why)
 		return false
@@ -424,14 +436,14 @@ func enqueue(k:int,corner:Vector2i,ids:Array) -> bool:
 	if crew.is_empty():
 		alert("請先選取農民")
 		return false
-	plans.append({"kind":k,"at":corner,"crew":crew})
+	plans.append({"kind":k,"at":corner,"crew":crew,"special":special,"team":team})
 	revision+=1
-	alert("已預排"+NAMES[k]+"，動工時才扣資源")
+	alert("已預排"+plan_name(plans.back())+"，動工時才扣資源")
 	return true
 
 func cancel_plan(index:int) -> void:
 	if index<0 or index>=plans.size(): return
-	alert("已取消預排"+NAMES[plans[index].kind])
+	alert("已取消預排"+plan_name(plans[index]))
 	plans.remove_at(index)
 	revision+=1
 
@@ -439,12 +451,14 @@ func plan_status() -> String:
 	if plans.is_empty(): return ""
 	for p:Piece in forces.values():
 		if not p.red and p.kind<=BARRACKS and p.progress<1:
-			return "等待%s完工  %d%%"%[NAMES[p.kind],floori(p.progress*100)]
+			return "等待%s完工  %d%%"%[Industry.title(p.variant,rules.clan) if p.kind==FARM else NAMES[p.kind],floori(p.progress*100)]
 	var job:Dictionary=plans.front()
 	var k:int=job.kind
-	if not afford(k):
-		return "尚缺 %d 金  %d 木"%[maxi(0,COST[k][0]-gold),maxi(0,COST[k][1]-wood)]
-	var why:=site_problem(k,job.at,false,0)
+	var special:int=job.get("special",0)
+	var price:Array=Industry.PRICE[special] if special else COST[k]
+	if gold<price[0] or wood<price[1]:
+		return "尚缺 %d 金  %d 木"%[maxi(0,price[0]-gold),maxi(0,price[1]-wood)]
+	var why:=site_problem(k,job.at,false,0,special)
 	if why!="": return why
 	if not plan_worker(job): return "等待可抵達的農民"
 	return ""
@@ -470,7 +484,13 @@ func step_plans() -> void:
 	if plans.is_empty() or plan_status()!="": return
 	var id:=plan_worker(plans.front())
 	var job:Dictionary=plans.pop_front()
-	if not build(job.kind,job.at,[id]): plans.push_front(job)
+	var crew:=[id]
+	if job.get("team",false):
+		for member in job.crew:
+			var p:Piece=forces.get(member)
+			if p and member!=id and p.kind==WORKER and p.task in ["idle","gather","return"]:
+				crew.append(member)
+	if not build(job.kind,job.at,crew,job.get("special",0)): plans.push_front(job)
 
 func valid_site(k: int, corner: Vector2i,special:=0) -> bool:
 	return site_problem(k,corner,false,-1,special)==""
@@ -485,7 +505,7 @@ func destination_for_building(k:int,plan:Vector2i) -> Vector2i:
 	return INVALID
 
 func build(k: int, corner: Vector2i, ids: Array, special:=0) -> bool:
-	if special and (k!=FARM or special not in Industry.BUILD or (special in [3,4,5] and not tech[0]) or (special in [6,11,12,15] and not tech[3])): return false
+	if not unlocked(k,special): return false
 	var problem:=site_problem(k,corner,false,-1,special)
 	if problem!="":
 		alert(problem)
@@ -618,8 +638,14 @@ func closest(p: Piece, kind: int, radius:=W+H) -> Piece:
 		if not p.red and not seen(q): continue
 		if p.red and kind in [TREE,MINE] and q.near(land.red.center)>q.near(land.blue.center): continue
 		var d:=q.near(p.at)
+		if not p.red and not p.banner and kind in [MINE,TREE]: d=maxi(0,d-1)
 		if d >= dist: continue
-		if kind<WORKER and route(q.area,false,detour(p)).distance_at(p.at)==Flow.INF_COST: continue
+		if kind<WORKER:
+			var walking:=route(q.area,false,detour(p)).distance_at(p.at)
+			if walking==Flow.INF_COST: continue
+			if not p.red and not p.banner and kind in [MINE,TREE]:
+				d=walking
+				if d>=dist: continue
 		dist=d
 		best=q
 	return best
@@ -679,6 +705,7 @@ func order(ids: Array, cell: Vector2i, target_id:=0) -> void:
 					if surround[i].distance_squared_to(p.at)<surround[first].distance_squared_to(p.at): first=i
 				p.flank=surround.pop_at(first)
 		elif target and p.kind==WORKER and target.kind in [TREE,MINE]:
+			exhausted.erase(p.id)
 			p.stop()
 			p.resource=target.id
 			if not p.cargo: p.cargo_kind=target.kind
@@ -1102,6 +1129,42 @@ func carry(p: Piece) -> void:
 	p.work=0
 	if not p.red: cue("logs" if p.cargo_kind==TREE else "coins",p.at)
 
+# A full trip is two walks, twelve work ticks and one deposit tick.
+# Only visible mines and the player's own delivered routes contribute.
+func mine_forecast()->String:
+	var rates:={}
+	for id in jobs()[MINE]:
+		var p:Piece=forces[id]
+		var mine:Piece=things.get(p.resource)
+		if not mine or mine.kind!=MINE or not seen(mine): continue
+		var entry:=spaces(mine.area)
+		var best:=Flow.INF_COST
+		for b:Piece in forces.values():
+			if b.red or b.banner or b.progress<1 or not (b.kind==HALL or b.kind==FARM and b.variant==10): continue
+			var path:=route(b.area,false,detour(p))
+			for c in entry: best=mini(best,path.distance_at(c))
+		if best<Flow.INF_COST: rates[mine.id]=rates.get(mine.id,0.)+20./((13.+2.*best)*STEP)
+	if rates.is_empty(): return "尚無可估算的採金路線"
+	var eta:=INF
+	var amount:=0
+	for id in rates:
+		var mine:Piece=things[id]
+		if mine.hp/rates[id]<eta:
+			eta=mine.hp/rates[id]
+			amount=mine.hp
+	return "最快耗盡的金礦　剩 %d 金　估計 %d 分 %02d 秒"%[amount,ceili(eta)/60,ceili(eta)%60]
+
+func assign_idle(kind:int):
+	if kind not in [MINE,TREE]: return
+	var n:=0
+	for id in jobs().idle:
+		var p:Piece=forces[id]
+		var node:=closest(p,kind)
+		if node:
+			order([id],node.at,node.id)
+			n+=1
+	alert("已派出 %d 名閒置農民"%n if n else "沒有閒置農民或可到達的資源")
+
 func idle_repairs():
 	if not maintenance or wood<=0: return
 	var busy:={}
@@ -1114,15 +1177,20 @@ func idle_repairs():
 		var chosen:Piece
 		for site:Piece in forces.values():
 			if site.kind>BARRACKS or site.banner or site.red or site.progress<1 or busy.has(site.id): continue
-			if site.near(worker.at)>12 or site.total-site.hp<=damage: continue
+			if site.near(worker.at)>12 or site.hp>=site.total: continue
+			var priority:=100-(100*site.hp/site.total)
+			if site.hp*3<=site.total: priority+=100
+			if site.kind==HALL: priority+=40
+			if site.kind==FARM and site.variant in [2,7,8,11,12,13,15]: priority+=20
+			if priority<=damage: continue
 			if route(site.area,false,detour(worker)).distance_at(worker.at)>15: continue
-			damage=site.total-site.hp
+			damage=priority
 			chosen=site
 		if chosen:
 			busy[chosen.id]=true
 			order([id],chosen.at,chosen.id)
 
-func relocate_miners():
+func relocate_miners(quiet:=false):
 	var sent:=0
 	for id in exhausted.duplicate():
 		var p:Piece=forces.get(id)
@@ -1134,7 +1202,7 @@ func relocate_miners():
 		order([id],mine.at,mine.id)
 		exhausted.erase(id)
 		sent+=1
-	alert("已轉派 %d 名礦工"%sent if sent else "請先探索其他可達的金礦")
+	if sent or not quiet: alert("已轉派 %d 名礦工"%sent if sent else "請先探索其他可達的金礦")
 
 func labor(p: Piece) -> void:
 	if p.task=="return":
@@ -1165,10 +1233,9 @@ func labor(p: Piece) -> void:
 			if node.kind==MINE and not p.red and not p.banner:
 				if node.hp==200: alert("金礦僅剩 200 金，請準備分礦","warning")
 				if node.hp==0:
-					exhausted.clear()
 					for w:Piece in forces.values():
-						if w.resource==node.id and w.kind==WORKER and not w.red and not w.banner: exhausted.append(w.id)
-					alert("金礦耗盡，可從經濟面板轉派礦工","warning")
+						if w.resource==node.id and w.kind==WORKER and not w.red and not w.banner and w.id not in exhausted: exhausted.append(w.id)
+					alert("金礦耗盡，正在尋找可達的金礦" if auto_transfer else "金礦耗盡，可從經濟面板轉派礦工","warning")
 			if node.hp==0: destroy(node)
 			p.work=0
 			p.task="return"
@@ -1210,7 +1277,9 @@ func labor(p: Piece) -> void:
 func resume_work(p:Piece) -> void:
 	var resume:Piece=things.get(p.resume_gather)
 	p.stop()
-	if resume and not p.red: order([p.id],resume.at,resume.id)
+	if p.red: return
+	if resume: order([p.id],resume.at,resume.id)
+	elif p.cargo: p.task="return"
 
 func train(b: Piece) -> void:
 	if b.repeating and b.queue==0 and tick%5==0: recruit(b,false,1,true)
@@ -1720,6 +1789,7 @@ func step() -> void:
 	if tick%5==0:
 		step_plans()
 		works.update(self)
+		if auto_transfer and exhausted: relocate_miners(true)
 		idle_repairs()
 		if wings: Coalition.plan(self)
 		red_strategy()
