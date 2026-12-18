@@ -1112,7 +1112,7 @@ func chart() -> void:
 	draw_rect(ATLAS.grow(1),GOLD,false,2)
 	icon("star",Vector2(30,31))
 	text(Vector2(56,40),"王國邊境",23,GOLD)
-	text(Vector2(184,39),"V26.5",18,CREAM)
+	text(Vector2(184,39),"V26.6",18,CREAM)
 	if not started:
 		button(Rect2(269,12,182,40),"自訂遭遇戰  O","setup","",true,17)
 		button(Rect2(459,12,171,40),"地圖種子  %05d"%g.land.number,"setup")
@@ -1162,6 +1162,9 @@ func _draw() -> void:
 	draw_overlay()
 	if atlas: chart()
 	else: hud()
+	if audio.response_time>1 and not atlas and not muted and not help and confirm=="":
+		panel(Rect2(547,55,260,33),Color("13231cee"),MINT)
+		text(Vector2(547,78),audio.reply,16,CREAM,260)
 
 
 func cancel() -> void:
@@ -1303,6 +1306,11 @@ func activate(key:String) -> void:
 		return
 	if key=="report":
 		if started and not atlas: confirm="report"
+		return
+	if key in ["music","ambience","speech"]:
+		audio.set(key,not audio.get(key))
+		if key=="speech" and not audio.speech: audio.silence()
+		g.alert({"music":"配樂","ambience":"環境音","speech":"角色回應"}[key]+("開啟" if audio.get(key) else "關閉"))
 		return
 	if key=="effects":
 		enhanced=not enhanced
@@ -1595,7 +1603,7 @@ func _input(e:InputEvent) -> void:
 			if atlas: leave_chart()
 			squad(e.keycode,e.ctrl_pressed or e.shift_pressed)
 			return
-		var keys:={KEY_O:"setup",KEY_I:"idle",KEY_L:"alert_0",KEY_Q:"main",KEY_W:"flank",KEY_Y:"supply",KEY_Z:"split",KEY_P:"effects",KEY_F2:"layout",KEY_J:"detour",KEY_N:"new_map",KEY_ENTER:"play",KEY_V:"overview",KEY_HOME:"home",KEY_END:"enemy_base",KEY_X:"assault",KEY_SPACE:"pause",KEY_F:"workers",KEY_G:"guards",KEY_C:"defend",KEY_S:"stop",KEY_D:"hold",
+		var keys:={KEY_F6:"music",KEY_F7:"ambience",KEY_F8:"speech",KEY_O:"setup",KEY_I:"idle",KEY_L:"alert_0",KEY_Q:"main",KEY_W:"flank",KEY_Y:"supply",KEY_Z:"split",KEY_P:"effects",KEY_F2:"layout",KEY_J:"detour",KEY_N:"new_map",KEY_ENTER:"play",KEY_V:"overview",KEY_HOME:"home",KEY_END:"enemy_base",KEY_X:"assault",KEY_SPACE:"pause",KEY_F:"workers",KEY_G:"guards",KEY_C:"defend",KEY_S:"stop",KEY_D:"hold",
 			KEY_A:"attack",KEY_U:"patrol",KEY_E:"work",KEY_M:"move",KEY_1:"site1",KEY_2:"site2",KEY_3:"site0",
 			KEY_K:"corps",KEY_T:"train",KEY_B:"barracks",KEY_H:"help",KEY_R:"restart",KEY_DELETE:"demolish"}
 		if keys.has(e.keycode): activate(keys[e.keycode])

@@ -15,8 +15,52 @@ var samples:={}
 var channels:Array[AudioStreamPlayer]=[]
 var cooldown:={}
 var cursor:={}
+var music:=true
+var ambience:=true
+var speech:=false
+var answering:=false
+var reply:=""
+var response_time:=0.
+var tracks:Array[AudioStreamPlayer]=[]
+
+func respond(key:String) -> void:
+	if response_time>0 or not speech: return
+	reply={"select":"聽候指令","order":"立即出發","build":"開始準備","done":"工程完成","ready":"部隊就緒","warning":"我方遭到攻擊"}.get(key,"")
+	if reply=="": return
+	response_time=2.6
+	if DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+		var voices:=DisplayServer.tts_get_voices_for_language("zh")
+		if voices.size()>0:
+			DisplayServer.tts_speak(reply,voices[0],72,.96,1.)
+			answering=true
+
+func silence():
+	if answering:
+		DisplayServer.tts_stop()
+		answering=false
+	response_time=0.
+	reply=""
+
+func layers(dt:float,quiet:bool):
+	response_time=maxf(0,response_time-dt)
+	for i in tracks.size():
+		var ch:=tracks[i]
+		var active:bool=not quiet and (music if i==0 else ambience)
+		if active and not ch.playing: ch.play()
+		ch.stream_paused=not active
+		var target:float=(-20. if i==0 else -24.)-(6. if response_time>0 else 0.)
+		ch.volume_db=move_toward(ch.volume_db,target,dt*20)
+
 
 func _ready() -> void:
+	for name in ["valley","woodlands"]:
+		var layer:=AudioStreamPlayer.new()
+		var loop:AudioStreamOggVorbis=load("res://art/sound/"+name+".ogg")
+		loop.loop=true
+		layer.stream=loop
+		layer.volume_db=-35
+		add_child(layer)
+		tracks.append(layer)
 	for key in CLIPS:
 		samples[key]=[]
 		var count:int=CLIPS[key][0]
@@ -29,11 +73,14 @@ func _ready() -> void:
 		channels.append(ch)
 
 func stop_all() -> void:
+	silence()
+	for layer in tracks: layer.stop()
 	for ch in channels: ch.stop()
 	cooldown.clear()
 
 func play(key:String) -> void:
 	if cooldown.get(key,0.)>0: return
+	respond(key)
 	var voice:=0
 	match key:
 		"won","lost":
@@ -58,6 +105,7 @@ func play(key:String) -> void:
 	cooldown[key]=CLIPS[key][2]
 
 func mix(g:S,view:Rect2,dt:float,muted:bool) -> void:
+	layers(dt,muted or g.result!="")
 	for key in cooldown: cooldown[key]=maxf(0.,cooldown[key]-dt)
 	if not muted:
 		for key in g.cues:
