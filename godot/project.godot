@@ -3,7 +3,7 @@ config_version=5
 
 [application]
 
-config/name="王國邊境 · 雙橋演練"
+config/name="王國邊境 · 雙橋會戰"
 run/main_scene="res://crossing.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
 

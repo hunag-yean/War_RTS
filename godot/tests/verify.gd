@@ -1,5 +1,7 @@
 extends SceneTree
+const Battle = preload("res://battle.gd")
 const Flow = preload("res://flow_field.gd")
+const BOARD = preload("res://world/terrain.json")
 var failed := false
 
 func check(ok: bool, note: String) -> void:
@@ -7,35 +9,44 @@ func check(ok: bool, note: String) -> void:
 		failed = true
 		push_error(note)
 
+func check_positions(b: Battle) -> void:
+	var seen := {}
+	var paths := {}
+	for u in b.troops:
+		if u.hp <= 0:
+			continue
+		check(b.board.can_step(u.cell,u.dest), "illegal move")
+		check(not seen.has(u.dest),"occupied cell")
+		seen[u.dest] = true
+		if u.cell != u.dest:
+			check(not paths.has(u.cell + u.dest),"crossing diagonals")
+			paths[u.cell + u.dest] = true
+
 func _initialize() -> void:
-	var board: Array = load("res://world/terrain.json").data
-	for right in [true,false]:
+	for x in [17,22]:
+		for z in [4,8,15,19]:
+			check(BOARD.data[z][x] == 1,"bridge brazier blocked")
+	for red in [false,true]:
 		for count in [12,48,96]:
-			var f = Flow.new(board)
-			var cells := Flow.formation(count,not right)
-			for a in cells:
-				check(f.open(a),"spawn "+str(a))
-			var target := Vector2i(34 if right else 5,12)
-			check(f.order(target) and f.order(target),"order")
-			check(not f.order(Vector2i(19,10)) and f.goal == target,"water rejected")
-			for tick in 80:
-				var future: Array[Vector2i] = f.advance(cells)
-				var seen := {}
-				for i in count:
-					check(f.can_step(cells[i],future[i]),"illegal movement")
-					check(not seen.has(future[i]),"occupied cell")
-					seen[future[i]] = true
-				if cells == future:
-					break
-				cells = future
-			var arrived := 0
-			for cell in cells:
-				if (cell.x > 21 if right else cell.x < 18):
-					arrived += 1
-				else:
-					print("stuck ",cell," cost ",f.distance_at(cell))
-			print("Crossing ",right," ",arrived,"/",count," using ",f.builds," field")
-			check(arrived == count and f.builds == 1,"crossing failed")
+			for shape in 3:
+				var b := Battle.new(BOARD.data, count, red)
+				# Exercise the live squad movement code with the far bank clear.
+				b.troops.resize(count)
+				var target := Vector2i(5 if red else 34,12)
+				check(b.issue(range(count),target,Battle.Mode.MOVE,shape),"move order")
+				var path := b.last_order.path
+				check(path.order(target) and not path.order(Vector2i(19,10)) and path.goal == target,"reject water")
+				for tick in 160:
+					b.plan_stride()
+					check_positions(b)
+					if b.troops.all(func(u): return u.cell == u.dest):
+						break
+				var arrived := 0
+				for u in b.troops:
+					if b.last_order.slots.has(u.cell) and u.cell == u.dest and (u.cell.x < 18 if red else u.cell.x > 21):
+						arrived += 1
+				print("Crossing red=",red," shape=",shape," ",arrived,"/",count," using ",path.builds," field")
+				check(arrived == count and path.builds == 1,"crossing failed")
 	var blocked = Flow.new([[0,1,0],[1,0,0],[0,0,0]])
 	blocked.order(Vector2i(1,1))
 	check(blocked.distance_at(Vector2i.ZERO) == Flow.INF_COST,"corner clipping")

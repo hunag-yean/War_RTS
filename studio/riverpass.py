@@ -127,6 +127,8 @@ for z in range(24):
             for zz in range(z-1,z+2):
                 for xx in range(x-1,x+2):
                     grid[zz][xx]=1
+        # Keep combatants off the eight stone braziers at the bridge entrances.
+        if x in (17,22) and z in (0,4,8,15,19,23): grid[z][x]=1
         if 17<=x<=22 or grid[z][x]: continue
         if z in [0,23] or x in [0,39] or any(((x-a)/w)**2+((z-b)/d)**2<=1 for a,b,w,d in [(11,3,2,1.5),(13,11,2.9,3.1),(28,12,2,2.4),(26,3,2.1,1.1),(5,20,2,1),(33,20,2,1.1),(21,22,5,1.1)]):
             grid[z][x]=1

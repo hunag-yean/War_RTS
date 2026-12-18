@@ -1,23 +1,35 @@
 extends RefCounted
-## A uniform-time grid. Each order builds one reverse integration field.
-## Agents share the gradient, and reserve cells in front-to-back order.
-
+## One immutable grid topology per battle. All squads reuse its legal edges.
 const INF_COST := 999999
 const STEPS := [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP,
 	Vector2i(1, 1), Vector2i(-1, 1), Vector2i(-1, -1), Vector2i(1, -1)]
 var width: int
 var height: int
 var terrain: Array
+var edges: Dictionary
 var cost := PackedInt32Array()
 var goal := Vector2i(-1, -1)
 var builds := 0
 
-func _init(board: Array) -> void:
+func _init(board: Array, shared_edges := {}) -> void:
 	terrain = board
 	width = terrain[0].size()
 	height = terrain.size()
 	cost.resize(width * height)
 	cost.fill(INF_COST)
+	edges = shared_edges
+	if not edges.is_empty():
+		return
+	for y in height:
+		for x in width:
+			var cell := Vector2i(x, y)
+			if not open(cell):
+				continue
+			var neighbors: Array[Vector2i] = []
+			for delta: Vector2i in STEPS:
+				if can_step(cell, cell + delta):
+					neighbors.append(cell + delta)
+			edges[cell] = neighbors
 
 func open(p: Vector2i) -> bool:
 	return p.x >= 0 and p.y >= 0 and p.x < width and p.y < height and terrain[p.y][p.x] == 0
@@ -35,62 +47,64 @@ func can_step(a: Vector2i, b: Vector2i) -> bool:
 func order(p: Vector2i) -> bool:
 	if not open(p):
 		return false
-	if p == goal:
-		return true
-	goal = p
+	if p != goal:
+		integrate([p])
+	return true
+
+# Seeding all opponents at zero gives the army a single pursuit field.
+func integrate(sources: Array[Vector2i]) -> void:
+	goal = sources[0] if sources.size() == 1 else Vector2i(-1, -1)
 	builds += 1
 	cost.fill(INF_COST)
-	cost[p.x + width * p.y] = 0
-	var queue: Array[Vector2i] = [p]
+	var queue: Array[Vector2i] = sources.duplicate()
+	for p in sources:
+		cost[p.x + p.y * width] = 0
 	var front := 0
 	while front < queue.size():
 		var a := queue[front]
 		front += 1
-		var next := distance_at(a) + 1
-		for step: Vector2i in STEPS:
-			var b := a + step
-			if can_step(a,b) and distance_at(b) > next:
-				cost[b.x + width * b.y] = next
+		var step_cost := cost[a.x + a.y * width] + 1
+		for b: Vector2i in edges[a]:
+			var index := b.x + b.y * width
+			if cost[index] > step_cost:
+				cost[index] = step_cost
 				queue.push_back(b)
-	return true
 
 func downhill(a: Vector2i, occupied: Dictionary, crossings: Dictionary) -> Vector2i:
 	var best := a
-	var best_dist := distance_at(a)
+	var current := distance_at(a)
 	var best_score := INF_COST
-	if best_dist == INF_COST:
+	if current == INF_COST or current == 0:
 		return a
-	for step: Vector2i in STEPS:
-		var b := a + step
-		if occupied.has(b) or crossings.has(a+b) or not can_step(a,b):
+	for b: Vector2i in edges[a]:
+		if occupied.has(b) or crossings.has(a+b):
 			continue
 		var dist := distance_at(b)
-		if dist > best_dist or (dist == best_dist and (b-goal).length_squared() >= (a-goal).length_squared()):
+		if dist > current or (dist == current and (goal.x < 0 or (b-goal).length_squared() >= (a-goal).length_squared())):
 			continue
-		var score := dist * width * height + (b-goal).length_squared()
+		var score := dist * (width * width + height * height) + (b-goal).length_squared()
 		if score < best_score:
 			best_score = score
 			best = b
 	return best
 
-func advance(cells: Array[Vector2i]) -> Array[Vector2i]:
-	var result := cells.duplicate()
-	var filled := {}
-	var crossings := {}
-	var indices := range(cells.size())
-	for cell in cells:
-		filled[cell] = true
-	indices.sort_custom(func(i, j): return distance_at(cells[i]) < distance_at(cells[j]))
-	for i: int in indices:
-		var a := cells[i]
-		var b := downhill(a, filled, crossings)
-		if a == b:
-			continue
-		filled.erase(a)
-		filled[b] = true
-		crossings[a+b] = true
-		result[i] = b
-	return result
+# Find the first step around stationary troops when a gradient is blocked.
+# Stop at a free formation cell, or in striking distance of a pursuit goal.
+func detour(start: Vector2i, occupied: Dictionary, crossings: Dictionary, slots: Dictionary, reach: int) -> Vector2i:
+	var queue: Array[Vector2i] = [start]
+	var via := {start: start}
+	var front := 0
+	while front < queue.size():
+		var a := queue[front]
+		front += 1
+		for b: Vector2i in edges[a]:
+			if occupied.has(b) or via.has(b) or (a == start and crossings.has(a+b)):
+				continue
+			via[b] = b if a == start else via[a]
+			if slots.has(b) or (slots.is_empty() and distance_at(b) <= reach):
+				return via[b]
+			queue.push_back(b)
+	return start
 
 static func formation(count: int, east_bank: bool) -> Array[Vector2i]:
 	var positions: Array[Vector2i] = []

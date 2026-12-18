@@ -4,12 +4,12 @@
 
 ## 選擇版本
 
-| [V24.4 網頁版](#執行網頁版) | [Godot 4 雙橋演練](godot/README.md) |
+| [V24.4 網頁版](#執行網頁版) | [Godot 4 雙橋會戰](godot/README.md) |
 | --- | --- |
-| [![兩族在渡口交鋒](docs/ford-v24.4.png)](docs/ford-v24.4.png) | [![96 人分頭過橋與流場箭頭](docs/godot-crossing.png)](docs/godot-crossing.png) |
-| 遊玩戰役和遭遇戰，或查看[兩族 22 種造型與動作](docs/units-v24.4.png)。 | 在 3D 地圖試用群體尋路和八方向動畫。用 Godot 匯入 `godot/project.godot` 後按 F5。 |
+| [![兩族在渡口交鋒](docs/ford-v24.4.png)](docs/ford-v24.4.png) | [![兩軍在雙橋交戰](docs/godot-crossing.png)](docs/godot-crossing.png) |
+| 遊玩戰役和遭遇戰，或查看[兩族 22 種造型與動作](docs/units-v24.4.png)。 | [框選、編隊](docs/godot-groups.png)並指揮最多 96 對 96 的陸戰。匯入 `godot/project.godot`，按 F5 啟動。 |
 
-後續開發以 [Godot 4 和 GDScript](godot/README.md#後續開發) 為主。兩版可各自執行，存檔尚未互通。
+後續開發以 [Godot 4 和 GDScript](godot/README.md#後續開發) 為主。兩版各自執行。Godot 版是獨立的單人會戰，尚未移植網頁版的戰役、經濟與存檔。
 
 ## 執行網頁版
 
