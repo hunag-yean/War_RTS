@@ -2,7 +2,11 @@ extends CanvasLayer
 ## In-place inspection. The battle keeps its camera, active orders and pause state.
 signal closed
 const Guard = preload("res://guard/guard.gd")
-const LABELS := ["待命", "行軍", "斬擊", "突刺", "架盾", "受擊", "倒地"]
+const Catalog = preload("res://army/catalog.gd")
+var index_in_army := 0
+var labels: Array = Catalog.LABELS["blue_guard"]
+var unit_title := "王國盾衛"
+var podium := Node3D.new()
 const GOLD := Color("e8c183")
 const MILK := Color("f6efe0")
 const MUTED := Color("9db2c1")
@@ -41,13 +45,14 @@ func _ready() -> void:
 	bg.gradient.colors = [Color("435a6e"),Color("1a2d40"),Color("0b1520")]
 	bg.gradient.offsets = [0.0,0.56,1.0]
 	$Backdrop.texture = bg
+	$Stage/View.add_child(podium)
 	plinth(1.27,1.23,-0.142,.09,Color("162435"))
 	plinth(1.235,1.24,-0.091,.017,Color("c59656"))
 	plinth(1.222,1.20,-0.054,.059,Color("263446"))
 	plinth(1.19,1.175,-0.021,.022,Color("d6af72"))
 	plinth(1.152,1.15,-0.006,.012,Color("394758"))
-	for i in LABELS.size():
-		var btn := button(36,176+54*i,248,45,"%d      %s" % [i+1,LABELS[i]],choose.bind(i))
+	for i in labels.size():
+		var btn := button(36,176+54*i,248,45,"%d      %s" % [i+1,labels[i]],choose.bind(i))
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.toggle_mode = true
 		actions.append(btn)
@@ -56,6 +61,9 @@ func _ready() -> void:
 	slow.toggle_mode = true
 	bones = button(36,639,248,44,"顯示骨架   X",toggle_rig)
 	bones.toggle_mode = true
+	button(699,28,112,42,"← 上一位",step.bind(-1))
+	button(819,28,112,42,"下一位 →",step.bind(1))
+	button(940,28,149,42,"切換陣營  Tab",step.bind(11))
 	button(1118,28,133,42,"返回   Esc",leave)
 	track = HSlider.new()
 	track.position = Vector2(414,662)
@@ -80,7 +88,7 @@ func plinth(bottom: float, top: float, y: float, height: float, color: Color) ->
 	var part := MeshInstance3D.new()
 	part.mesh = mesh
 	part.position.y = y
-	$Stage/View.add_child(part)
+	podium.add_child(part)
 
 func style(bg: Color,edge: Color) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
@@ -112,21 +120,45 @@ func button(x: int,y: int,w: int,h: int,title: String,fn: Callable) -> Button:
 func words(x: float,y: float,text: String,size: int,color: Color) -> void:
 	ui.draw_string(font,Vector2(x,y),text,HORIZONTAL_ALIGNMENT_LEFT,-1,size,color)
 
+func step(by: int) -> void:
+	browse(wrapi(index_in_army+by,0,Catalog.IDS.size()))
+
+func browse(index: int) -> void:
+	if index_in_army == index:
+		return
+	index_in_army = index
+	var id: String = Catalog.IDS[index]
+	guard.free()
+	guard = Catalog.create(id)
+	$Stage/View.add_child(guard)
+	labels = Catalog.LABELS.get(id,Catalog.MELEE)
+	unit_title = load("res://units/"+id+".tres").resource_name
+	for i in actions.size():
+		actions[i].text = "%d      %s" % [i+1,labels[i]]
+	zoom = 1.0
+	choose(action)
+
 func overlay() -> void:
 	ui.draw_rect(Rect2(0,0,319,720),Color("0d1b29"))
 	ui.draw_line(Vector2(318,0),Vector2(318,720),Color("546378"))
-	words(37,54,"星 鐵 王 國     /     步 兵",16,GOLD)
-	words(35,112,"王國盾衛",39,MILK)
+	var team := "赤牙氏族" if guard.unit_id.begins_with("red") else "星鐵王國"
+	words(37,54,"%s      /      %02d  ·  %02d" % [team,index_in_army+1,Catalog.IDS.size()],16,GOLD)
+	words(35,112,unit_title,33 if unit_title.length() > 6 else 39,MILK)
 	ui.draw_line(Vector2(37,143),Vector2(282,143),Color("776147"))
 	words(359,55,"拖曳旋轉    ·    滾輪縮放    ·    雙擊還原",16,MUTED)
 	ui.draw_rect(Rect2(319,630,961,90),Color("0d1b29ee"))
 	ui.draw_line(Vector2(319,630),Vector2(1280,630),Color("415163"))
-	words(355,683,LABELS[action],18,GOLD)
+	words(355,683,labels[action],18,GOLD)
 	words(1094,683,"%.2f  /  %.2f 秒" % [minf(clock,duration),duration],16,MILK)
 	if action in [2,3]:
-		var x := 414+660*0.35/duration
+		var x := 414+660*Catalog.contact(guard.unit_id)/duration
 		ui.draw_line(Vector2(x,658),Vector2(x,669),GOLD,2)
-		words(x-28,652,"命中點",15,GOLD)
+		var mark := "命中點"
+		if guard.unit_id.ends_with("tanker"):
+			mark = "裝卸點"
+		elif guard.unit_id.ends_with("ship") or guard.unit_id.ends_with("catapult") or guard.unit_id in ["blue_ranger","red_spear","blue_cleric","red_shaman","red_flier"]:
+			mark = "出手點"
+		words(x-28,652,mark,15,GOLD)
 	if rig_visible:
 		var sk := guard.skeleton
 		for i in sk.get_bone_count():
@@ -140,6 +172,8 @@ func overlay() -> void:
 			ui.draw_circle(b,4.2,GOLD)
 
 		# Leaf joints have no child to draw to. Show their bind-space tips as well.
+		if guard.unit_id != "blue_guard":
+			return
 		for name in BONE_TIPS:
 			var idx := sk.find_bone(name)
 			var pose := sk.get_bone_global_pose(idx)
@@ -198,11 +232,42 @@ func refresh() -> void:
 	if action == 6:
 		camera.size = zoom * 3.65
 		target.y -= smoothstep(0.24,0.74,clock)*0.45
+	var id := guard.unit_id
+	var on_foot := true
+	var size := 1.0
+	if id in Catalog.MOUNTED:
+		camera.size = zoom * (5.61 if action in [2,3] else 4.98)
+		target.y = 1.46
+		size = 1.65
+		on_foot = false
+	elif id.ends_with("ship") or id.ends_with("tanker"):
+		camera.size = zoom * 4.95
+		target.y = 1.36
+		size = 1.84
+		on_foot = false
+	elif id.ends_with("flier"):
+		camera.size = zoom * 5.17
+		target.y = 1.40
+		size = 1.66
+		on_foot = false
+	elif id.ends_with("catapult"):
+		camera.size = zoom * 3.84
+		target.y = 1.05
+		size = 1.29
+		on_foot = false
+	elif id != "blue_guard":
+		if action in [2,3]:
+			camera.size = zoom * 4.55
+			target.y = 1.39
+		elif action != 6:
+			camera.size = zoom * 3.68
+			target.y = 1.076
+	podium.scale = Vector3(size,1,size)
 	camera.position = target + Vector3(0,sin(pitch),cos(pitch))*6.0
 	camera.look_at(target)
 	guard.rotation.y = yaw
 	# Leave room behind the feet for the back of the helmet to land on the plinth.
-	guard.position = guard.basis.z * 0.67 if action == 6 else Vector3.ZERO
+	guard.position = guard.basis.z * 0.67 if on_foot and action == 6 else Vector3.ZERO
 	guard.sample(Guard.CLIPS[action],clock)
 	track.set_value_no_signal(minf(duration,clock))
 	ui.queue_redraw()
@@ -229,6 +294,9 @@ func _input(event: InputEvent) -> void:
 			KEY_G, KEY_ESCAPE: leave()
 			KEY_SPACE: toggle_play()
 			KEY_X: toggle_rig()
+			KEY_LEFT: step(-1)
+			KEY_RIGHT: step(1)
+			KEY_TAB: step(11)
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 			rotating = false

@@ -114,7 +114,7 @@ func run() -> void:
 	level.set_process(false)
 	await process_frame
 	var hero: Guard = level.units[0]
-	check(hero != null and level.units[12] is AnimatedSprite3D,"mixed unit types")
+	check(hero != null and level.units[12].unit_id == "red_raider","opposing 3D fighters")
 	for heading in 8:
 		level.battle.troops[0].heading = heading
 		level.update_views()
@@ -184,9 +184,9 @@ func run() -> void:
 		level._process(Battle.TICK)
 	check(not hero.visible,"corpse expires")
 	key(KEY_TAB)
-	check(level.units[0] is AnimatedSprite3D and level.units[12] is Guard,"enemy knight")
+	check(level.units[0].unit_id == "red_raider" and level.units[12].unit_id == "blue_guard","enemy knight")
 	level.change_size(96)
-	var guards: Array = level.units.filter(func(item): return item is Guard)
+	var guards: Array = level.units.filter(func(item): return item.unit_id == "blue_guard")
 	check(guards.size()==12 and guards[0].skeleton != guards[1].skeleton,"independent rigs")
 	key(KEY_C)
 	for step in 300:

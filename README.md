@@ -11,11 +11,17 @@
 
 後續開發以 [Godot 4 和 GDScript](godot/README.md#後續開發) 為主。兩版各自執行。Godot 版是獨立的單人會戰，尚未移植網頁版的戰役、經濟與存檔。
 
-### 王國盾衛 · 3D 動作展示
+### Godot · 兩族 3D 兵種
 
-在 Godot 雙橋會戰按 **G** 近看首位 3D 兵種。可旋轉、縮放、切換七段動作，按 **X** 查看骨架。[操作說明](godot/README.md#王國盾衛) · [Blender 原始檔](studio/guard/SilverGuard.blend) · [遊戲模型](godot/guard/silver_guard.glb)
+雙橋會戰的 16 種陸戰單位已換上 3D 模型。按 **G** 查看圖鑑，**← / →** 換兵種，**Tab** 換陣營，**1～7** 試播動作，**X** 顯示骨架。圖鑑也收錄兩族的戰艦、運油船和飛行單位，陸戰地圖尚未開放海空作戰。
 
-[![王國盾衛的待命、行軍、兩種攻擊、架盾、受擊和倒地動作](docs/guard-actions.webp)](docs/guard-actions.webp)
+| [星鐵王國](docs/kingdom-lineup.png) | [赤牙氏族](docs/fang-lineup.png) |
+| --- | --- |
+| [![星鐵王國兵種](docs/kingdom-lineup.png)](docs/kingdom-lineup.png) | [![赤牙氏族兵種](docs/fang-lineup.png)](docs/fang-lineup.png) |
+
+[實戰近照](docs/godot-closeup.png) · [圖鑑操作](godot/README.md#兩族兵種圖鑑) · [Blender 原始檔和重建說明](studio/army/README.md) · [Godot 模型](godot/army/)
+
+[![長弓手、聖誓騎士、晨曦牧師、赤牙戰士、雷瞳巨魔和赤翼飛龍的兩種攻擊](docs/army-actions.webp)](docs/army-actions.webp)
 
 ## 執行網頁版
 

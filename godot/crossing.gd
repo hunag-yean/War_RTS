@@ -2,12 +2,11 @@ extends Node3D
 ## Player commands and presentation. Battle state lives in battle.gd.
 const Battle = preload("res://battle.gd")
 const Guard = preload("res://guard/guard.gd")
-const GUARD_SCENE = preload("res://guard/guard.tscn")
+const Catalog = preload("res://army/catalog.gd")
 const BOARD = preload("res://world/terrain.json")
-const HEADINGS := ["e","se","s","se","e","ne","n","ne"]
 const FORMATIONS := ["方陣", "橫隊", "楔形"]
 var battle: Battle
-var units: Array[Node3D] = []
+var units: Array[Guard] = []
 var inspection: CanvasLayer
 var assets := {}
 var red := false
@@ -74,18 +73,7 @@ func reset() -> void:
 	for u in battle.troops:
 		if not assets.has(u.sprite):
 			assets[u.sprite] = load("res://units/" + u.sprite + ".tres")
-		var actor: Node3D
-		if u.sprite == "blue_guard":
-			actor = GUARD_SCENE.instantiate()
-			actor.get_node("Model").scale = Vector3.ONE * Guard.BATTLE_SCALE
-		else:
-			var billboard := AnimatedSprite3D.new()
-			billboard.sprite_frames = assets[u.sprite]
-			billboard.pixel_size = billboard.sprite_frames.get_meta("pixel_size")
-			billboard.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			billboard.shaded = false
-			billboard.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-			actor = billboard
+		var actor := Catalog.create(u.sprite,true)
 		actor.position = ground(u.cell)
 		$Company.add_child(actor)
 		var spot := MeshInstance3D.new()
@@ -153,22 +141,8 @@ func update_views() -> void:
 		var flash := u.hp > 0 and u.flash_until > now
 		if u.hp <= 0:
 			actor.get_node("ContactShadow").visible = false
-		if actor is Guard:
-			var fade := clampf((1.4-death_age)*2.5,0.0,1.0) if u.hp <= 0 else 1.0
-			actor.animate(u, motion, clock, now, flash, fade)
-			continue
-		var billboard := actor as AnimatedSprite3D
-		var clip := StringName(motion + "_" + HEADINGS[u.heading])
-		billboard.flip_h = u.heading >= 3 and u.heading <= 5
-		if billboard.animation != clip:
-			billboard.animation = clip
-		var frames := billboard.sprite_frames
-		var index := floori(clock * frames.get_animation_speed(clip))
-		var count := frames.get_frame_count(clip)
-		billboard.frame = index % count if frames.get_animation_loop(clip) else mini(index, count - 1)
-		billboard.modulate = Color(1.5,0.52,0.4) if flash else Color.WHITE
-		if u.hp <= 0:
-			billboard.modulate.a = clampf((1.4 - death_age) * 1.7, 0.0, 1.0)
+		var fade := clampf((1.4-death_age)*2.5,0.0,1.0) if u.hp <= 0 else 1.0
+		actor.animate(u,motion,clock,now,flash,fade)
 	hovered = pick(pointer)
 	hud.refresh()
 
@@ -445,6 +419,8 @@ func inspect_guard() -> void:
 	inspection.closed.connect(close_inspection)
 	hud.hide()
 	add_child(inspection)
+	if not selected.is_empty():
+		inspection.browse(Catalog.IDS.find(battle.troops[selected.front()].sprite))
 
 func close_inspection() -> void:
 	inspection.queue_free()

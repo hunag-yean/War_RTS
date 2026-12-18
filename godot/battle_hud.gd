@@ -31,7 +31,7 @@ func setup(level) -> void:
 		block.position = rect.position
 		block.size = rect.size
 		add_child(block)
-	button(700,14,76,36,"盾衛 G","檢視 3D 模型與七段動作",game.inspect_guard)
+	button(700,14,76,36,"圖鑑 G","切換兩族兵種、檢視骨架和動作",game.inspect_guard)
 	for i in 3:
 		var n: int = [12,48,96][i]
 		var item := button(785+49*i,14,45,36,str(n),"每方 %d 人，重新開戰" % n,game.change_size.bind(n))
@@ -190,7 +190,7 @@ func draw_units(b: Battle, unit: float) -> void:
 			draw_set_transform(Vector2.ZERO)
 		if hot or (chosen and game.selected.size() <= 16) or u.hp < u.max_hp:
 			var width := clampf(unit*0.67,18,48)
-			var pos := (p - Vector2(width*0.5,unit*1.31+4)).round()
+			var pos := (p - Vector2(width*0.5,unit*(1.54 if u.role in [2,3] else 1.31)+4)).round()
 			draw_rect(Rect2(pos-Vector2.ONE,Vector2(width+2,5)),Color("0d1a1ede"))
 			draw_rect(Rect2(pos,Vector2(maxf(1,width*u.hp/u.max_hp),3)),color)
 			if u.id == target:

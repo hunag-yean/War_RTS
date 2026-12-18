@@ -7,10 +7,11 @@ const BATTLE_SCALE := 0.73
 static var finishes: Array[ShaderMaterial] = []
 @onready var model: Node3D = $Model
 @onready var player: AnimationPlayer = $Model/AnimationPlayer
-@onready var skeleton: Skeleton3D = $Model/SilverGuard/Skeleton3D
+@onready var skeleton: Skeleton3D = model.find_children("*","Skeleton3D",true,false)[0]
 var parts: Array[MeshInstance3D] = []
 var struck := false
 var fading: Array[ShaderMaterial] = []
+var unit_id := "blue_guard"
 var motion: StringName
 var cursor := -1.0
 
