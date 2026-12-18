@@ -30,6 +30,33 @@ func configure(mode:int) -> void:
 	level=clampi(mode,0,2)
 	next_scout=FIRST[level]
 
+# Each outpost is paid for and built by a real worker. Store the assigned
+# mine in the site resource field so replacements can finish an abandoned job.
+func expansion(g):
+	if level==0 or g.tick<(720 if level==1 else 525): return null
+	for d in g.forces.values():
+		if d.red and d.kind==g.FARM and d.variant==10: return d
+	if g.tick%75 or g.red_gold<300 or g.red_wood<100 or g.tick<g.rebuild_after: return null
+	var mines:=[]
+	for m in g.things.values():
+		if m.kind==g.MINE and m.near(g.land.red.center)>12 and m.near(g.land.red.center)<m.near(g.land.blue.center):
+			mines.append(m)
+	mines.sort_custom(func(a,b):return a.near(g.land.red.gate)<b.near(g.land.red.gate))
+	for m in mines:
+		for delta in [Vector2i(-7,0),Vector2i(8,0),Vector2i(0,-6),Vector2i(0,7),Vector2i(-6,6),Vector2i(6,-6)]:
+			var at:Vector2i=m.at+delta
+			if g.site_problem(g.FARM,at,true)!="": continue
+			var f=g.route(Rect2i(at,g.SIZE[g.FARM]))
+			if f.distance_at(g.land.red.gate)==g.Flow.INF_COST: continue
+			var site=g.red_project(g.FARM,at)
+			if not site: return null
+			site.variant=10
+			site.resource=m.id
+			g.red_gold-=g.Industry.PRICE[10][0]-g.COST[g.FARM][0]
+			g.red_wood-=g.Industry.PRICE[10][1]-g.COST[g.FARM][1]
+			return site
+	return null
+
 func plan(g,camp) -> void:
 	if not camp or camp.progress<1 or not g.count(g.WORKER,false,true): return
 	var ready:=[]
@@ -52,12 +79,16 @@ func plan(g,camp) -> void:
 		return
 	# Stockpiles, field control and a home defence are all required to leave.
 	var size:int=DETACHMENT[level]
+	if level>0 and g.tick>=1300 and ready.size()>=size+3:
+		size+=2
+		# Send one mobile and one ranged detachment alongside the front line.
+		ready.sort_custom(func(a,b):return a.variant<b.variant)
 	if g.tick-report_at<15 or ready.size()<size+1 or g.red_gold<180 or g.red_wood<60: return
 	if not g.front.posts.any(func(post):return post.side==g.Front.RED): return
 	for i in size:
 		var soldier=ready.pop_back()
 		soldier.stop()
-		var side:=i==1
+		var side:bool=i==1 or (i>2 and soldier.variant==3)
 		soldier.task="flank" if side else "raid"
 		soldier.goal=g.land.posts[1 if side else 0]
 		soldier.home=economic if side else objective
@@ -109,6 +140,9 @@ func local_target(g,p):
 	return best
 
 func act(g,p):
+	if p.task in ["flank","raid"] and p.hp*4<p.total:
+		withdraw(g,p)
+		return null
 	if p.task=="recon":
 		if survey(g,p) or g.tick-departed>125+extra_travel:
 			withdraw(g,p)

@@ -693,7 +693,7 @@ func arrange(troops:Array[Piece],cell:Vector2i,mode:String,append:=false) -> int
 
 func find_red(kind:int) -> Piece:
 	for p:Piece in forces.values():
-		if p.red and p.kind==kind: return p
+		if p.red and p.kind==kind and not (kind==FARM and p.variant): return p
 	return null
 
 func secure(ids:Array,cell:Vector2i) -> void:
@@ -768,7 +768,8 @@ func red_strategy() -> void:
 		if not camp: camp=red_project(BARRACKS,land.red.camp)
 		if not farm: farm=red_project(FARM,land.red.farm)
 	var project:Piece
-	for b:Piece in [camp,farm,keep]:
+	var outpost:Piece=ai.expansion(self) if laborers>0 and camp and farm else null
+	for b:Piece in [camp,farm,keep,outpost]:
 		if b and b.progress<1:
 			project=b
 			break
@@ -809,14 +810,17 @@ func red_strategy() -> void:
 	ai.plan(self,camp)
 	var army:=count(RAIDER,false,true)
 	if pop(true)>=cap(true): return
-	if laborers<3 and keep.queue==0 and red_gold>=COST[WORKER][0]:
+	if laborers<(4 if outpost else 3) and keep.queue==0 and red_gold>=COST[WORKER][0]:
 		red_gold-=COST[WORKER][0]
 		keep.queue=1
 		return
-	if not camp or camp.progress<1 or camp.queue>0 or army>=RED_ARMY_LIMIT: return
-	if red_gold>=RED_COST[0] and red_wood>=RED_COST[1]:
-		red_gold-=RED_COST[0]
-		red_wood-=RED_COST[1]
+	if not camp or camp.progress<1 or camp.queue>0 or army>=RED_ARMY_LIMIT+(3 if outpost else 0): return
+	var role:int=[0,1,2,3,1,4,5,6][(red_trained+1)%8] if tick>=450 else 0
+	var price:Array=Corps.PRICE[role] if role else RED_COST
+	if red_gold>=price[0] and red_wood>=price[1]:
+		camp.variant=role
+		red_gold-=price[0]
+		red_wood-=price[1]
 		camp.queue=1
 
 func red_train(b:Piece) -> void:
@@ -831,7 +835,7 @@ func red_train(b:Piece) -> void:
 	b.queue=0
 	if soldier:
 		red_trained+=1
-		if tick>=450: equip(a,[0,1,2,3,1,4,5,6][red_trained%8])
+		if b.variant: equip(a,b.variant)
 		var goal:=destination(land.red.rank(garrison_index%12),{})
 		garrison_index+=1
 		if goal!=INVALID: move(a,goal)
@@ -1018,6 +1022,12 @@ func labor(p: Piece) -> void:
 		else: wood-=1
 		site.hp=mini(site.total,site.hp+24)
 	if site.hp>=site.total and site.progress>=1:
+		if p.red and site.kind==FARM and site.variant==10 and things.has(site.resource):
+			p.stop()
+			p.task="gather"
+			p.resource=site.resource
+			p.cargo_kind=MINE
+			return
 		resume_work(p)
 
 func resume_work(p:Piece) -> void:
@@ -1308,6 +1318,7 @@ func step() -> void:
 		if result!="": break
 		if not things.has(p.id): continue
 		p.prev=p.at
+		if p.red and p.kind==RAIDER and tick%10==0 and p.task=="idle" and p.at.distance_squared_to(land.red.gate)<64: p.hp=mini(p.total,p.hp+5)
 		if p.kind<WORKER:
 			if p.kind==FARM and not p.red: Industry.tower(self,p)
 			elif p.red: red_train(p)

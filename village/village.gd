@@ -438,7 +438,8 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 		if p.progress>.3: show_house(p.kind,b,enemy,Color(1,1,1,(p.progress-.3)*1.4))
 		if not atlas: caption(Vector2(pt.x-65,pt.y-12),"施工 %d%%"%floori(p.progress*100),14,CREAM,130)
 	else:
-		if p.kind==FARM and p.variant: Sim.Industry.render(self,p.variant,b,tone)
+		if p.kind==FARM and p.variant and enemy: surface.draw_texture_rect_region(FORT,b,Rect2(318,938,300,297),tone)
+		elif p.kind==FARM and p.variant: Sim.Industry.render(self,p.variant,b,tone)
 		elif p.kind==HALL and not p.red and g.tech[0]: Sim.Industry.render(self,-1,b,tone)
 		else: show_house(p.kind,b,enemy,tone*(Color(.95,.96,1.) if not enemy else Color.WHITE))
 		if not natural and p.hp < p.total*.62: fire(b,12 if p.hp<p.total*.3 else 6)
@@ -1111,7 +1112,7 @@ func chart() -> void:
 	draw_rect(ATLAS.grow(1),GOLD,false,2)
 	icon("star",Vector2(30,31))
 	text(Vector2(56,40),"王國邊境",23,GOLD)
-	text(Vector2(184,39),"V26.4",18,CREAM)
+	text(Vector2(184,39),"V26.5",18,CREAM)
 	if not started:
 		button(Rect2(269,12,182,40),"自訂遭遇戰  O","setup","",true,17)
 		button(Rect2(459,12,171,40),"地圖種子  %05d"%g.land.number,"setup")
