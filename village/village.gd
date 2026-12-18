@@ -2,6 +2,7 @@ extends Node2D
 @export var show_title:=false
 var controls:=preload("res://bindings.gd").new()
 var show_income:=false
+var show_journal:=false
 var sorted_at:=Vector4i(-1,-1,-1,-1)
 var roster:=0
 var story:=preload("res://campaign.gd").new()
@@ -202,6 +203,7 @@ func restart(number:=Sim.Map.DEMO,restored:Sim=null,options:Sim.Rules=null,level
 	story.saved=false
 	sorted_at.x=-1
 	show_income=false
+	show_journal=false
 	plan_mode=false
 	saved_tick=-1
 	save_delay=-1.
@@ -1565,6 +1567,10 @@ func filter_role(role:int):
 
 func activate(key:String) -> void:
 	if duel.active:
+		if key=="next_map" and g.result!="":
+			lobby.enter(self)
+			lobby.page="duel"
+			return
 		if key=="autoplay":
 			duel.autoplay=not duel.autoplay
 			duel.next_order=g.tick
@@ -1578,7 +1584,9 @@ func activate(key:String) -> void:
 			g.alert("AI 挑戰不存檔，按 F10 返回主選單")
 			return
 	if key=="trend" and (confirm=="report" or g.result!=""):
-		show_income=not show_income
+		var to_journal:=show_income
+		show_income=not show_income and not show_journal
+		show_journal=to_journal
 		return
 	if g.rules.mission:
 		if key=="mission_focus":

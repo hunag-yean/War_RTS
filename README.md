@@ -1,16 +1,35 @@
-# 王國邊境 · 河谷守望 V28.0
+# 王國邊境 · 河谷守望 V30.0
 
-**[下載 Windows x64 遊戲](https://raw.githubusercontent.com/hunag-yean/War_RTS/riverwatch-v28.0-download/Riverwatch-V28.0-Windows.zip)**　·　[完整包與安裝說明](https://github.com/hunag-yean/War_RTS/tree/riverwatch-v28.0-download)　·　[繁中操作手冊](village/README.md)
+**[下載 Windows x64 遊戲](https://raw.githubusercontent.com/hunag-yean/War_RTS/riverwatch-v30.0-download/Riverwatch-V30.0-Windows.zip)**　·　[完整版 ZIP](https://github.com/hunag-yean/War_RTS/archive/refs/heads/riverwatch-v30.0-download.zip)　·　[操作手冊](village/README.md)
 
-解壓縮後雙擊 `Riverwatch.exe`，建議先選「新手教學」，按畫面提示採集、建造和出兵。教學不會寫入正式存檔。想試試兩軍對兩軍，可選「自訂遭遇戰」→「雙方聯軍」→「套用並預覽」→「開始遊戲」。其餘三軍由電腦控制。
+解壓縮 Windows 版，雙擊 `Riverwatch.exe` 即可離線遊玩。網頁版與 Windows 版分開存檔。完整版另附網頁檔、Godot 專案、操作手冊、授權與實機截圖。
 
-使用 Git 的玩家請切換到 `codex/riverwatch-v28.0` 分支。用 Godot 4.7.2 Standard 匯入 `village/project.godot` 並按 F5。
+![AI 代打，部隊分兵爭奪兩座烽火臺](docs/riverwatch-v30.0/Captain.png)
 
-[![河谷守望主選單](docs/riverwatch-title.png)](docs/riverwatch-title.png)
+## 第一次進入河谷
 
-## 選擇版本
+- 想看電腦怎麼玩，選「AI 對戰」→「河谷急襲」→「AI 代打觀戰」。點左上「接手指揮」即可控制原班部隊。挑戰局不寫入正式存檔。
+- 想從頭學，選「新手教學」。左鍵框選，右鍵下令，F 選農民、G 選軍隊、空白鍵暫停。選兵按 F4 設定隊形和號令。按 Tab 看戰報，點圖表標題可切換走勢與事件。
+- 想玩故事，選「河谷戰役」。兩族各五關，右上方切換章節。第二章第一關可以直接開始。兩章共用一格續玩，過關星數分開保留。
+- 想重玩同一張圖，在「自訂遭遇戰」選「收藏／分享」。輸入 `608112341310116` 會還原赤牙與聯軍在霜雪荒原對戰大師級 AI 的設定。檢查預覽後再套用。
 
-### [河谷守望 V28.0 · 單人即時戰略](village/README.md)
+## 原始碼與實機畫面
+
+使用 Git 切到 `codex/riverwatch-v30.0` 分支，以 Godot 4.7.2 Standard 匯入 `village/project.godot` 後按 F5。其他歷史專案維持原狀。
+
+[赤牙部隊展示](docs/riverwatch-v30.0/Elite.png)　·　[AI 挑戰](docs/riverwatch-v30.0/Duel.png)　·　[部隊戰術](docs/riverwatch-v30.0/Orders.png)　·　[赤牙篇](docs/riverwatch-v30.0/FangCampaign.png)　·　[地圖收藏](docs/riverwatch-v30.0/Book.png)　·　[戰場紀錄](docs/riverwatch-v30.0/Journal.png)
+
+| 分支 | 更新重點 |
+| --- | --- |
+| [V29.4](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v29.4) | 兩族動作圖集、採集與施工階段 |
+| [V29.5](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v29.5) | 命中材質與立體聲音效 |
+| [V29.6](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v29.6) | F4 兩族戰術和號令 |
+| [V29.7](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v29.7) | 三場 AI 對戰，可觀戰或接手 |
+| [V29.8](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v29.8) | 遭遇戰收藏與分享代碼 |
+| [V29.9](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v29.9) | 赤牙戰役五關 |
+| [V30.0](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v30.0) | 戰場紀錄、相容性測試與完整版 |
+
+## 歷史版本
 
 **V28.0**　主選單新增新手教學，自訂遭遇戰可選星鐵王國或赤牙氏族、六種敵軍個性、四個出生方位與聯軍。按「經濟」分配農民，選農民按 O 進工坊，選兵營按 K 挑兵種。戰場頂部有各族專屬技能。
 

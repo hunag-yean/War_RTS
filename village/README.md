@@ -1,4 +1,10 @@
-# 王國邊境 · 河谷守望 V29.9
+# 王國邊境 · 河谷守望 V30.0
+
+[下載 Windows x64](https://raw.githubusercontent.com/hunag-yean/War_RTS/riverwatch-v30.0-download/Riverwatch-V30.0-Windows.zip)　·　[完整包與截圖](https://github.com/hunag-yean/War_RTS/tree/riverwatch-v30.0-download)
+
+## V30.0
+
+完整版。按 Tab 開戰報，點圖表上方標題輪流查看軍隊人數、每分鐘金木與戰場紀錄。紀錄顯示最近五件已知事件，含據點易手、首次交鋒、號令及補給，讀檔後接續。AI 挑戰結束可重新選關。兩族十關戰役、三場 AI 挑戰及自訂遭遇戰可離線單人遊玩。
 
 ## V29.9
 
@@ -112,10 +118,10 @@ V28.0 優先讀取本版進度，沒有存檔時可接續 V27 的手動與自動
 
 ## 開始遊戲
 
-- **Windows**　[下載遊戲](https://raw.githubusercontent.com/hunag-yean/War_RTS/riverwatch-v29.0-download/Riverwatch-V29.0-Windows.zip)，解壓縮後雙擊 Riverwatch.exe。若使用 Godot 4.7.2 Standard，直接匯入本目錄的 project.godot 並按 F5。
+- **Windows**　[下載遊戲](https://raw.githubusercontent.com/hunag-yean/War_RTS/riverwatch-v30.0-download/Riverwatch-V30.0-Windows.zip)，解壓縮後雙擊 Riverwatch.exe。若使用 Godot 4.7.2 Standard，直接匯入本目錄的 project.godot 並按 F5。
 - **第一場**　主選單點「開始新局」，跟隨畫面下方的[開局指引](#第一次玩主堡戰)。想要盟軍幫忙，可以在「自訂遭遇戰」選擇「我方聯軍」，然後點「套用並預覽」和「開始遊戲」。
 - **存檔**　戰場左上角點「選單」→「存檔與讀檔」。手動存檔有三格，覆寫同一格需按兩次。每 10 秒另有自動存檔。想要保留目前戰局，開始新局前先手動存檔。讀取未結束的戰局後按空白鍵恢復。網頁與 Windows 不共用進度。
-- **選擇版本**　[下載包含 Windows、Web 和 Godot 原始碼的完整包](https://github.com/hunag-yean/War_RTS/archive/refs/heads/riverwatch-v29.0-download.zip)。Windows 遊戲位在包內的另一個 ZIP。
+- **選擇版本**　[下載包含 Windows、Web 和 Godot 原始碼的完整包](https://github.com/hunag-yean/War_RTS/archive/refs/heads/riverwatch-v30.0-download.zip)。Windows 遊戲位在包內的另一個 ZIP。
 
 ## V27.9
 
@@ -370,51 +376,21 @@ V28.0 優先讀取本版進度，沒有存檔時可接續 V27 的手動與自動
 
 ### Godot 效果模組
 
+- V30.0 的角色動作由 `motion.gd` 與 `action_art.gd` 處理，多方向原畫和建築對應見 `regiment.gd`。`duel.gd` 負責 AI 代打，`chapter.gd` 和 `campaign.gd` 分管關卡和戰役進度，`map_book.gd` 負責代碼檢查與本機收藏。
 - V28.0 的預設人物由 `painted.gd` 及 `companies.gd` 按朝向和動作選圖。保留舊版骨架資產，在 `guard_rig.tscn` 中可用 AnimationPlayer 編輯 `watch`、`stride`、`swing`。盾衛使用 Skeleton2D 及 8 根 Bone2D，依圖集分區控制關節。`guard_rig.gd` 預先取樣姿勢供所有盾衛共用。農民和赤牙單位保留原動畫。
 - `terrain_tiles.gd` 使用 TileMapLayer 管理七種地表。地格和尋路資料共用隨機地圖。`surface.gdshader` 在靜態地表之上計算水波與流動的反光。
 - `field_fx.gd` 管理 PointLight2D、GPUParticles2D、刀光。戰場、迷霧與操作介面分層繪製。
-- `soundscape.gd` 調度 12 個音效聲道，從 `art/sound` 讀取 52 段 Ogg Vorbis（含音樂與環境音）。視野外的採集、行軍與交鋒不播放現場聲。警報和勝負樂句有獨立聲道。
+- `soundscape.gd` 調度 12 個音效聲道，從 `art/sound` 讀取 82 段 Ogg Vorbis（79 段音效和 3 段配樂與環境音）。視野外的採集、行軍與交鋒不播放現場聲。警報和勝負樂句有獨立聲道。
 - 切換陸路時兩套 Flow Field 共用橋區以外的鄰接資料，橋面及周圍一格會重新計算。這項最佳化與 P 鍵無關。
 
-在專案目錄下執行以下指令。三十五組測試涵蓋兩族勝利、教學與正式戰局隔離、百人口聯軍、五十人過橋、快捷鍵互換、礦區調度、城門通行、戰鬥平衡、角色圖集及 AI 個性、主選單、手動存讀檔、跨局設定、盟軍、音樂、敵方擴張、分礦交貨、科技、兵種、連續移動、大小地圖讀取、四角定位、左欄操作、單位比例、音效分流、自訂開局、種子輸入、雙臺倒數與勝負、戰報與再戰、建造佇列、三種難度、斥候攔截、分兵突襲、編隊、巡邏、戰鬥後續行、警報支援、舊版存檔相容性、派工、批量與連續訓練、警報定位、存讀檔一致性、備份恢復、指引開局、採集與施工、佔領與視野轉移、補給逾時和減傷、敵軍分兵、動畫、特效切換、命中時鏡頭穩定、暫停、地格與流場一致性，以及 128 組地圖編號的封橋通行性與資源配置、實際過橋與繞行、視野遮蔽與記憶、經濟與建築、敵營補給，以及攻下主堡與村莊失守。
+在專案目錄匯入後，以下指令可執行全套測試。略過的 review294 是影片擷取腳本。長時間測試包含兩小時遊戲內模擬、128 張地圖、400 單位壓力測試、戰役實際下令通關，以及存檔相容性檢查。
 
 ```bash
 godot --headless --import
-godot --headless -s tests/crowd.gd
-godot --headless -s tests/bindings.gd
-godot --headless -s tests/ledger.gd
-godot --headless -s tests/gates.gd
-godot --headless -s tests/balance.gd
-godot --headless -s tests/painted.gd
-godot --headless -s tests/profiles.gd
-godot --headless -s tests/factions.gd
-godot --headless -s tests/scale.gd
-godot --headless -s tests/tutorial.gd
-godot --headless -s tests/lobby.gd
-godot --headless -s tests/teams.gd
-godot --headless -s tests/music.gd
-godot --headless -s tests/expansion.gd
-godot --headless -s tests/logistics.gd
-godot --headless -s tests/industry.gd
-godot --headless -s tests/corps.gd
-godot --headless -s tests/march.gd
-godot --headless -s tests/command.gd
-godot --headless -s tests/tactics.gd
-godot --headless -s tests/ai.gd
-godot --headless -s tests/projects.gd
-godot --headless -s tests/report.gd
-godot --headless -s tests/skirmish.gd
-godot --headless -s tests/checkpoint.gd
-godot --headless -s tests/large_world.gd
-godot --headless -s tests/maps.gd
-godot --headless -s tests/opening.gd
-godot --headless -s tests/objectives.gd
-godot --headless -s tests/fog.gd
-godot --headless -s tests/presentation.gd
-godot --headless -s tests/effects.gd
-godot --headless -s tests/sim.gd
-godot --headless -s tests/field.gd
-godot --headless -s tests/victory.gd
+for test_file in tests/*.gd; do
+  if [ "$test_file" = "tests/review294.gd" ]; then continue; fi
+  godot --headless -s "$test_file" || exit 1
+done
 ```
 
 若要自行匯出，先安裝對應版本的官方匯出範本，建立 `build/web` 和 `build/windows` 資料夾，再從 Godot 的專案匯出選單選取 Web 或 Windows Desktop。匯出的網頁版需由 HTTP 伺服器提供。

@@ -83,6 +83,7 @@ func release(g,who:int) -> void:
 	if who:
 		last="王國取得補給" if who==BLUE else "赤牙取得補給"
 		supplies[0 if who==BLUE else 1]+=1
+		g.log_event(9 if who==BLUE else 10)
 		var at:Vector2i=g.land.stops[lane]
 		for p in g.forces.values():
 			if p.red!=(who==RED) or p.kind<g.WORKER or p.at.distance_squared_to(at)>36: continue
@@ -129,6 +130,7 @@ func update(g) -> void:
 				if p.red: cart_red=true
 				else: cart_blue=true
 		if posts[i].update(blue,red):
+			g.log_event((5 if blue else 7)+i)
 			g.alert(ROUTES[i]+("烽火臺已點亮，視野擴大" if blue else "烽火臺被赤牙佔領"),"flag")
 	if phase!=HERE: return
 	blocked=cart_blue and cart_red

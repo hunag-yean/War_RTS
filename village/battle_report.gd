@@ -6,6 +6,18 @@ const RULE:=Color("355166")
 const SOFT:=Color("b7cfe1")
 const LINE:=Color("81e6bc")
 
+static func events(v,g:S):
+	v.panel(Rect2(609,188,370,209),CARD,RULE)
+	v.text(Vector2(798,222),"最近五筆",15,SOFT,158)
+	if g.journal.is_empty(): v.text(Vector2(609,310),"目前沒有紀錄",17,SOFT,370)
+	for i in g.journal.size():
+		var item:Vector2i=g.journal[-i-1]
+		var y:=258+i*29
+		v.text(Vector2(626,y),v.clock_text(item.x),15,SOFT)
+		var tint:Color=v.RED if item.y in [2,7,8,10] else LINE
+		v.draw_circle(Vector2(698,y-6),3,tint)
+		v.text(Vector2(715,y),S.EVENTS[item.y],16,tint)
+
 static func resources(v,g:S):
 	var now:=g.income()
 	var samples:=g.income_history.duplicate()
@@ -110,9 +122,10 @@ static func draw(v) -> void:
 		v.panel(Rect2(at,Vector2(138,99)),CARD,RULE)
 		v.text(at+Vector2(0,33),names[i],16,SOFT,138)
 		v.text(at+Vector2(0,77),str(totals[i]),32,LINE if i==0 else v.CREAM,138)
-	if v.show_income: resources(v,g)
+	if v.show_journal: events(v,g)
+	elif v.show_income: resources(v,g)
 	else: trend(v,g)
-	v.button(Rect2(623,197,154,36),"每分鐘採集　⇄" if v.show_income else "軍隊人數　⇄","trend","切換兵力及每分鐘金木走勢",false,15)
+	v.button(Rect2(623,197,154,36),"戰場紀錄　⇄" if v.show_journal else ("每分鐘採集　⇄" if v.show_income else "軍隊人數　⇄"),"trend","切換兵力、每分鐘採集及戰場紀錄",false,15)
 	var economy:="送回 %d 金　 %d 木"%[g.delivered_gold,g.delivered-g.delivered_gold]
 	if g.delivered_gold<0: economy="金木送回合計 %d"%g.delivered
 	var extra:="探索 %d%%"%g.sight.percent()
@@ -135,5 +148,5 @@ static func draw(v) -> void:
 		return
 	if won: v.button(Rect2(305,545,210,53),"繼續建造","close")
 	var start:=535 if won else 419
-	v.button(Rect2(start,545,210,53),"換圖再戰","next_map")
+	v.button(Rect2(start,545,210,53),"重選挑戰" if v.duel.active else "換圖再戰","next_map")
 	v.button(Rect2(start+230,545,210,53),"同圖再戰","rematch","",true,18)

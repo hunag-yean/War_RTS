@@ -156,6 +156,22 @@ var delivered_gold:=0
 const HISTORY_LIMIT:=256
 var income_history:Array=[]
 var guard_history:Array=[]
+const EVENTS=["出發建立營地","首次擊退敵軍","我方首次傷亡","新建築完工","發現敵方主堡","主路烽火臺點亮","側路烽火臺點亮","敵軍佔領主路","敵軍佔領側路","我方取得補給","敵軍取得補給","發動盾陣","發動齊射","發動戰吼","發動破城","發現古蹟"]
+var journal:Array=[Vector2i.ZERO]
+
+func log_event(code:int):
+	journal.append(Vector2i(tick,code))
+	if journal.size()>5: journal.pop_front()
+
+func restore_journal(entries)->bool:
+	if not entries is Array or entries.size()>5: return false
+	var last:=-1
+	for e in entries:
+		if not e is Vector2i or e.x<0 or e.x<last or e.x>tick or e.y<0 or e.y>=EVENTS.size(): return false
+		last=e.x
+	journal=entries.duplicate()
+	return true
+
 var cues:={}
 var red_gold:int
 var red_wood:int
@@ -235,6 +251,7 @@ func update_sight() -> void:
 		if p.kind>=WORKER or (not p.red and p.kind<=BARRACKS) or not seen(p): continue
 		if p.red and p.kind==HALL and not keep_found:
 			keep_found=true
+			log_event(4)
 			alert("發現赤牙主堡！按 End 定位")
 		if not known.has(p.id):
 			var copy:=Piece.new(p.id,p.kind,p.at,p.area.size)
@@ -967,8 +984,12 @@ func destroy(p: Piece, demolish:=false) -> void:
 		occupied.erase(p.at)
 		effect(p,"",Color.WHITE,"fall",9)
 		effects.back().variant=p.variant
-		if p.red: slain+=1
-		elif not demolish: losses+=1
+		if p.red:
+			slain+=1
+			if slain==1: log_event(1)
+		elif not demolish:
+			losses+=1
+			if losses==1: log_event(2)
 		return
 	if p.kind==TREE:
 		stumps[p.at]=tick
@@ -998,6 +1019,7 @@ func destroy(p: Piece, demolish:=false) -> void:
 func command_power()->bool:
 	if conquered or tick-command_tick<225 or not count(GUARD): return false
 	command_tick=tick
+	log_event(11+int(rules.clan)*2+int(field_orders.alternate))
 	alert(field_orders.name_for(self)+"　"+field_orders.BENEFITS[int(rules.clan)][int(field_orders.alternate)]+"，持續八秒","flag")
 	return true
 
@@ -1257,6 +1279,7 @@ func labor(p: Piece) -> void:
 		site.hp=mini(site.total,site.hp+ceili(.9*site.total*site.progress)-before)
 		if site.progress>=1.0 and not p.red:
 			built+=1
+			log_event(3)
 			alert((Industry.title(site.variant,rules.clan) if site.kind==FARM else NAMES[site.kind])+"完工！","done")
 	elif p.work%3==1:
 		if (red_wood if p.red else wood)==0:
@@ -1706,6 +1729,7 @@ func landmarks():
 			for p:Piece in forces.values():
 				if p.red or p.banner or p.kind<WORKER or p.near(ruin)>1: continue
 				claimed.append(ruin)
+				log_event(15)
 				gold+=65
 				wood+=35
 				alert("探索古蹟　＋65 金　＋35 木","supply")
