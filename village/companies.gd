@@ -40,8 +40,8 @@ static func icon(v,role:int,red:bool,r:Rect2):
 static func draw(v,p,pt:Vector2,tint:Color,fallen:=false):
 	var k:=sheet(p.variant,p.red)
 	var h:=posmod(roundi(Vector2(p.facing).angle()*4/PI),8)
-	var phase:float=v.g.tick+v.elapsed/.2-p.last_strike
-	var moving:bool=p.at!=p.prev
+	var phase:float=0.0 if fallen else v.g.tick+v.elapsed/.2-p.last_strike
+	var moving:bool=not fallen and p.at!=p.prev
 	var pose:=0
 	if fallen: pose=5
 	elif phase<2: pose=3 if phase<.7 else 4

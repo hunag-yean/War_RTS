@@ -41,6 +41,10 @@ func run():
 	g.tick+=6
 	g.resolve_shots()
 	assert(e.hp<e.total and g.shots.is_empty())
+	g.destroy(a)
+	v.refresh_display(0,[])
+	await process_frame
+	await process_frame
 	print("Corps recruitment, refund, archery, restore PASS")
 	v.queue_free()
 	quit()
