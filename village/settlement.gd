@@ -67,6 +67,9 @@ class Piece:
 	var waypoints:Array=[]
 	var column:=INVALID
 	var flank:=INVALID
+	var blocked:=0
+	var closest_step:=Flow.INF_COST
+	var retry:=0
 
 	func _init(uid: int, type: int, pos: Vector2i, size: Vector2i) -> void:
 		id = uid
@@ -80,6 +83,9 @@ class Piece:
 
 	func stop() -> void:
 		waypoints.clear()
+		blocked=0
+		closest_step=Flow.INF_COST
+		retry=0
 		column=INVALID
 		flank=INVALID
 		task = "idle"
@@ -921,10 +927,33 @@ func stride(p: Piece, f: Flow) -> void:
 		# Seek the first lower contour around a blocker. The target itself may
 		# be occupied by the garrison, so searching for an empty target can never finish.
 		var distance:=f.distance_at(before)
-		if distance==1 and occupied.has(f.goal): return
+		if distance==1 and occupied.has(f.goal) and p.task!="move": return
 		dest=f.detour(before,occupied,crossings,{},distance-1)
-	if before==dest: return
-	p.facing=dest-before
+	if before==dest:
+		p.blocked+=1
+		if p.blocked>=3 and f.distance_at(before)<Flow.INF_COST:
+			# Give stationary allies a free adjacent tile. Never displace a sentry or enemy.
+			for next:Vector2i in f.edges.get(before,[]):
+				if not occupied.has(next) or f.distance_at(next)>=f.distance_at(before) or crossings.has(before+next): continue
+				var q:Piece=forces[occupied[next]]
+				if q.red!=p.red or q.task!="idle" or q.prev!=q.at: continue
+				for side:Vector2i in f.edges[next]:
+					if occupied.has(side) or crossings.has(next+side) or f.distance_at(side)<f.distance_at(next): continue
+					occupied.erase(next)
+					occupied[side]=q.id
+					crossings[next+side]=true
+					q.at=side
+					q.home=side
+					q.area.position=side
+					dest=next
+					break
+				if dest!=before: break
+		if before==dest: return
+	p.blocked=0
+	stride_to(p,dest)
+
+func stride_to(p:Piece,dest:Vector2i):
+	p.facing=dest-p.at
 	crossings[p.at+dest]=true
 	occupied.erase(p.at)
 	occupied[dest]=p.id
@@ -1176,6 +1205,8 @@ func next_leg(p:Piece) -> void:
 	p.task="move"
 	p.target=0
 	p.goal=leg[0]
+	p.closest_step=Flow.INF_COST
+	p.retry=0
 	p.column=leg[1]
 	p.flank=INVALID
 	p.intercept=INVALID
@@ -1241,6 +1272,14 @@ func fight(p: Piece) -> void:
 	elif p.kind==WORKER:
 		target=closest(p,GUARD if p.red else RAIDER,1)
 	if not target: return
+	if target.kind<=BARRACKS and p.blocked>=3 and target.near(p.at)>1 and p.kind>=GUARD:
+		var best_distance:=Flow.INF_COST
+		for slot in spaces(target.area,true):
+			if slot.distance_squared_to(p.at)>=best_distance: continue
+			if route(Rect2i(slot,Vector2i.ONE),true,detour(p)).distance_at(p.at)>=Flow.INF_COST: continue
+			best_distance=slot.distance_squared_to(p.at)
+			p.flank=slot
+		p.blocked=0
 	if p.flank!=INVALID and target.near(p.at)>1 and Corps.REACH[p.variant]==1:
 		if target.near(p.flank)==1 and not occupied.has(p.flank) and graph.open(p.flank):
 			var path:=route(Rect2i(p.flank,Vector2i.ONE),true,detour(p))
@@ -1338,19 +1377,40 @@ func step() -> void:
 			continue
 		if p.task=="move":
 			# March down a shared flow through narrow entrances, fan out on approach.
-			if p.column!=INVALID:
+			if p.column!=INVALID and p.blocked<5:
 				if p.at.distance_squared_to(p.column)>36 and graph.open(p.column):
 					var trunk:=route(Rect2i(p.column,Vector2i.ONE),true,detour(p))
 					if trunk.distance_at(p.at)<Flow.INF_COST:
 						advance(p,trunk)
 						continue
 				p.column=INVALID
+			if (p.blocked>=5 and p.at.distance_squared_to(p.goal)<25) or not graph.open(p.goal):
+				p.column=INVALID
+				var next:=destination(p.goal,{p.goal:true},detour(p))
+				if next!=INVALID: p.goal=next
+				p.blocked=0
 			if p.at==p.goal or not graph.open(p.goal) or (occupied.has(p.goal) and p.at.distance_squared_to(p.goal)<=2):
 				next_leg(p)
 				if p.task=="move": continue
 			else:
 				var f:=route(Rect2i(p.goal,Vector2i.ONE),true,detour(p))
-				if f.distance_at(p.at)==Flow.INF_COST:
+				var remaining:=f.distance_at(p.at)
+				if remaining<p.closest_step:
+					p.closest_step=remaining
+					p.retry=0
+				elif remaining<Flow.INF_COST:
+					p.retry+=1
+					if p.retry>=6:
+						# Keep navigating around a pocket until the unit reaches a
+						# strictly lower contour. Normal downhill steps can oscillate.
+						var free:=f.detour(p.at,occupied,crossings,{},maxi(0,p.closest_step-1))
+						if free!=p.at:
+							stride_to(p,free)
+							continue
+						if p.retry>=12 and remaining<=6:
+							next_leg(p)
+							continue
+				if remaining==Flow.INF_COST:
 					p.stop()
 					if not p.red: alert("目的地無法通行")
 				else:

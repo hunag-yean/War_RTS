@@ -634,12 +634,17 @@ func draw_overlay() -> void:
 	CommandHud.pulses(self,false)
 	for id in selected:
 		var p:Sim.Piece=g.forces.get(id)
-		if not p or p.red or p.waypoints.is_empty(): continue
+		if not p or p.red or p.goal==Sim.INVALID or (p.waypoints.is_empty() and p.task not in ["move","advance","patrol"]): continue
 		var from:=foot(p)
+		var leg:=0
 		for d in [[p.goal]]+p.waypoints:
+			leg+=1
 			var to:=loc(d[0])
+			if not atlas:
+				draw_circle(to,10/zoom,INK)
+				text(to+Vector2(-14,5)/zoom,str(leg),maxi(10,int(14/zoom)),MINT,28/zoom)
 			draw_dashed_line(from,to,Color("bcf1cdbb"),2.0/zoom,7.0/zoom)
-			draw_circle(to,4/zoom,MINT)
+			draw_arc(to,10/zoom,0,TAU,20,MINT,1.5/zoom)
 			from=to
 		break
 	if not atlas and tag_time>0: ellipse(tag_pos,Vector2(24,13)*(1.2-tag_time),MINT,2)
