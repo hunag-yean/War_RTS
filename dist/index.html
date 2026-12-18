@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>王國邊境｜月門之誓 V24.3</title>
+<meta name="description" content="王國邊境，單人奇幻即時戰略。率領星鐵王國或赤牙氏族，在三座河谷戰場展開陸海空會戰，點燃烽火、奪回軍旗、護送油輪。">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="titleScreen">
+ <div class="sky"></div><div class="embers" aria-hidden="true"></div>
+ <div class="titleLockup">
+  <div class="eyebrow">KINGDOM FRONTIER</div>
+  <h2>王國邊境</h2>
+  <div class="subtitle"><i></i>月門之誓<i></i></div>
+ </div>
+ <div class="muster">
+  <div class="chooser" aria-label="選擇陣營">
+   <button id="human" aria-pressed="true"><canvas></canvas><span><b>星鐵王國</b><small>人類　·　聖誓騎士</small></span></button>
+   <button id="orc" aria-pressed="false"><canvas></canvas><span><b>赤牙氏族</b><small>獸人　·　獨眼巨魔</small></span></button>
+  </div>
+  <div class="setup">
+   <div class="kind"><button id="ford" aria-pressed="true">渡口交鋒</button><button id="classic" aria-pressed="false">標準開局</button><button id="drill" aria-pressed="false">前線演練</button><button id="story" aria-pressed="false">劇情戰役</button></div>
+   <label>難度 <select id="level" aria-label="對手難度"><option value="easy">休閒</option><option value="normal" selected>標準</option><option value="hard">困難</option></select></label>
+  </div>
+  <div class="extent kind" role="group" aria-label="戰場大小">
+   <button id="expanse" aria-pressed="true">大型戰場 <small>104 × 68</small></button>
+   <button id="compact" aria-pressed="false">經典戰場 <small>52 × 34</small></button>
+  </div>
+  <div id="maps" role="group" aria-label="選擇戰場">
+   <button data-board="valley" aria-pressed="true"><canvas></canvas><span><b>灰石谷</b><small>雙橋夾擊</small></span></button>
+   <button data-board="frost" aria-pressed="false"><canvas></canvas><span><b>霜松渡</b><small>單橋攻防</small></span></button>
+   <button data-board="delta" aria-pressed="false"><canvas></canvas><span><b>赤砂洲</b><small>沙洲爭奪</small></span></button>
+  </div>
+  <div id="chapters" hidden role="group" aria-label="選擇章節">
+    <button data-chapter="1"><canvas></canvas><span><b>第一章　烽火渡口</b><small>霜松渡 · 據守</small></span></button>
+    <button data-chapter="2"><canvas></canvas><span><b>第二章　赤砂軍旗</b><small>赤砂洲 · 奪旗</small></span></button>
+    <button data-chapter="3"><canvas></canvas><span><b>第三章　黑潮封鎖</b><small>灰石谷 · 海防</small></span></button>
+  </div>
+  <div class="brief" id="brief" aria-live="polite"></div>
+  <div class="deploy"><button id="start" disabled>進入戰場</button><button id="loadSave" disabled>讀取戰局</button></div>
+ </div>
+ <div class="ver">WEB　V24.3</div><button id="titleView" title="點擊切換新版盾衛與建築或 V24.2">B 款　銀甲盾衛</button>
+ <button id="openAtlas" disabled><canvas></canvas>建築圖鑑</button>
+ <button id="openRanks" disabled><canvas></canvas>兵種動作</button>
+ <button id="introSound" title="語音、音效、環境與配樂" aria-label="聲音設定"><canvas data-icon="sound"></canvas><span>聲音設定</span></button>
+</div>
+<header>
+ <div class="brand"><canvas data-icon="crest"></canvas><h1>王國邊境</h1></div>
+ <div class="economy">
+  <div title="農民將黃金送回主堡後入帳"><canvas data-icon="gold"></canvas><span>黃金</span><b id="gold">600</b><small class="job" id="goldJobs" title="採金人數">0</small></div>
+  <div title="建築消耗木材"><canvas data-icon="wood"></canvas><span>木材</span><b id="wood">350</b><small class="job" id="woodJobs" title="伐木人數">0</small></div>
+  <div id="oilDock" title="按 O 定位油輪或船塢，右鍵點油田採油" role="button" tabindex="0" aria-label="石油與航運"><canvas data-icon="oil"></canvas><span>石油</span><b id="oil">0</b><small class="job" id="oilJobs" title="運輸中油輪">0</small></div>
+  <div title="農場可額外提供 6 人口"><canvas data-icon="people"></canvas><span>人口</span><b id="pop">7 / 12</b></div>
+ </div>
+ <div class="controls">
+  <button id="techtoggle" title="查看科技樹（Tab）">科技樹</button>
+  <span class="timer"><canvas data-icon="clock"></canvas><b id="time">00:00</b></span>
+  <button id="speed" title="切換速度" aria-label="切換速度">1×</button>
+  <button id="pause" title="暫停（空白鍵）" aria-label="暫停"><canvas data-icon="pause"></canvas></button>
+  <button id="sound" title="聲音設定（N 靜音）" aria-label="聲音設定"><canvas data-icon="sound"></canvas></button>
+  <button id="wide" title="全螢幕" aria-label="全螢幕"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button>
+  <button id="saveNow" title="儲存或讀取戰局（P）">存檔</button>
+  <button id="settings" title="選單與操作指南" aria-label="選單與操作指南"><canvas data-icon="gear"></canvas></button>
+ </div>
+</header>
+<div id="loading"><div>王國邊境</div><span>正在整備部隊</span></div>
+<main>
+ <aside>
+  <div class="maphead"><span></span><b id="regionName">灰石谷</b><span></span></div>
+  <div class="mapframe trim"><canvas id="minimap" width="312" height="204" aria-label="戰略地圖，點擊跳轉視角"></canvas></div>
+  <div id="selection" class="trim"></div>
+  <div class="orderhead"><span id="command-context">指令</span><button id="help" aria-label="操作指南" title="操作指南">?</button></div>
+  <div id="commands"></div>
+  <div class="extra" id="queue"></div>
+ </aside>
+ <section class="battle">
+  <canvas id="battlefield" tabindex="0" aria-label="戰場，左鍵選取，右鍵下令"></canvas>
+  <button class="objective" id="objective"><canvas data-icon="redflag"></canvas><span id="goal"></span></button>
+  <div class="labor" id="labor" hidden>
+   <button id="findIdle" title="輪流選取閒置工人（I）"><canvas></canvas><span>閒置 <b id="nIdle">0</b></span><kbd>I</kbd></button>
+   <button id="dispatch" title="將所有閒置工人分派至附近的金礦和樹林（K）">一鍵分工<kbd>K</kbd></button>
+  </div>
+  <div id="speech" role="status" hidden><canvas></canvas><div><b></b><span></span></div></div>
+  <button id="warning" hidden title="查看遭襲地點（J）"><canvas data-icon="attack"></canvas><span></span><kbd>J</kbd></button>
+  <div id="stats" hidden></div><div id="notice" aria-live="polite"></div>
+  <button id="cinema" title="隱藏或顯示介面（F4）" aria-pressed="false">觀戰　F4</button><div class="zoom"><button id="perspective" title="比較新版盾衛、建築與 V24.2（F2）" aria-pressed="true">B 款盾衛</button><button id="grid" title="切換色塊與尋路檢視（V）" aria-pressed="false"><i></i>網格檢視</button><button id="zoomout" title="縮小">−</button><button id="scale" title="還原縮放">100%</button><button id="zoomin" title="放大">+</button></div>
+  <div id="mode" hidden></div>
+  <div id="paused" hidden><button id="continue">繼續遊戲</button></div>
+  <div id="end" hidden><div class="endcard"><canvas data-icon="crest"></canvas><h2 id="result"></h2><p id="summary"></p><div id="scoreBoard"></div><button id="nextStory" hidden>進入第二章</button><button id="backTitle">選擇陣營</button> <button id="again">再戰一局</button></div></div>
+ </section>
+</main>
+<dialog id="mixer" aria-labelledby="mixTitle">
+ <div class="dialoghead"><h2 id="mixTitle">聲音設定</h2><button id="closeMix" aria-label="關閉聲音設定">×</button></div>
+ <div class="sliders">
+  <label for="vol-effects">戰場音效<input id="vol-effects" type="range" min="0" max="100" step="1"><output id="show-effects" for="vol-effects"></output></label>
+  <label for="vol-voice">角色語音<input id="vol-voice" type="range" min="0" max="100" step="1"><output id="show-voice" for="vol-voice"></output></label>
+  <label for="vol-nature">自然環境<input id="vol-nature" type="range" min="0" max="100" step="1"><output id="show-nature" for="vol-nature"></output></label>
+  <label for="vol-music">背景配樂<input id="vol-music" type="range" min="0" max="100" step="1"><output id="show-music" for="vol-music"></output></label>
+ </div>
+ <div id="musicStrip"><span>灰石谷序曲</span><button id="toggleMusic">開啟配樂</button></div>
+ <div class="audioTabs">
+  <button id="voiceTab" aria-pressed="true" aria-controls="voiceSamples">語音試聽</button>
+  <button id="sfxTab" aria-pressed="false" aria-controls="soundSamples">音效試聽</button>
+  <label id="subLabel"><input type="checkbox" id="subtitles" checked>繁中字幕</label>
+ </div>
+ <div class="listen" id="voiceSamples">
+  <button data-role="worker" data-line="gold"><canvas data-role-icon="worker"></canvas>農民</button>
+  <button data-role="guard" data-line="attack"><canvas data-role-icon="guard"></canvas>王國盾衛</button>
+  <button data-role="lord" data-line="move"><canvas data-role-icon="rider"></canvas>王家騎士</button>
+  <button data-role="raider" data-line="attack"><canvas data-role-icon="raider" data-red></canvas>赤牙戰士</button>
+  <button data-role="giant" data-line="select"><canvas data-role-icon="cyclops" data-red></canvas>獨眼巨魔</button>
+  <button data-role="watch" data-line="base"><canvas data-role-icon="hall"></canvas>基地警報</button>
+ </div>
+ <div class="listen" id="soundSamples" hidden>
+  <button data-sample="mine"><canvas data-icon="gather"></canvas>採掘金礦</button>
+  <button data-sample="chop"><canvas data-icon="wood"></canvas>伐木</button>
+  <button data-sample="slash"><canvas data-icon="attack"></canvas>刀盾交鋒</button>
+  <button data-sample="giant"><canvas id="giantIcon"></canvas>巨魔低吼</button>
+  <button data-sample="thunder"><canvas id="stormIcon"></canvas>雷瞳覺醒</button>
+  <button data-sample="blast"><canvas data-icon="catapult"></canvas>投石轟擊</button>
+ </div>
+ <div id="mixStatus" role="status"></div>
+ <div class="mixButtons"><button id="muteAll" aria-pressed="false">全部靜音</button><button id="resetMix">恢復預設</button><button id="doneMix">完成</button></div>
+</dialog>
+<dialog id="ranks" aria-labelledby="unitTitle">
+ <div class="dialoghead"><h2 id="unitTitle">兵種動作</h2><button id="closeRanks" aria-label="關閉兵種動作">×</button></div>
+ <div class="rowChoice"><select id="rankSelect" aria-label="選擇兵種"></select><button id="showStyle">切換造型</button><button id="otherTeam">切換陣營</button></div>
+ <canvas id="turntable" width="1000" height="540" aria-label="兵種造型與動作示範"></canvas>
+ <div id="actBar"><button data-pose="0">待命</button><button data-pose="1">行進</button><button data-pose="2">攻擊</button><button id="freezePose">暫停動作</button></div>
+</dialog>
+<dialog id="atlasBook" aria-labelledby="atlasTitle">
+ <div class="dialoghead"><h2 id="atlasTitle">建築圖鑑</h2><button id="closeAtlas" aria-label="關閉圖鑑">×</button></div>
+ <div class="bookTabs">
+  <button data-set="5" aria-pressed="false">實戰比例</button><button data-set="0" aria-pressed="true">主堡升階</button><button data-set="1">聚落設施</button><button data-set="2">工業生產</button><button data-set="3">進階建築</button><button data-set="4">海上設施</button><button data-set="6">金礦</button>
+ </div>
+ <div id="atlasRows"></div>
+ <div class="artBar"><button id="previousArt" aria-pressed="false">比較舊版</button><button id="switchClan" hidden>切換陣營</button><button id="applyArt">套用新建築</button></div>
+ <p id="bookHint"></p>
+</dialog>
+<dialog id="briefing" aria-labelledby="chName">
+ <div class="dialoghead"><h2 id="chName">第一章　烽火渡口</h2><button id="cancelChapter" aria-label="關閉任務簡報">×</button></div>
+ <div class="chapterArt"><canvas width="860" height="190"></canvas><strong id="chapterSide"></strong></div>
+ <div id="snowOrders"><p>暴雪封住北方山徑，最後一支車隊還在山裡。只有點亮西岸的烽火，援軍才能找到渡口。</p>
+ <ol>
+  <li>按 <kbd>F</kbd> 選取部隊，右鍵點擊金色圓圈內的烽火臺。至少兩名地面戰士須在圈內停留 <b>5 秒</b>。</li>
+  <li>點火後，守住烽火臺與主堡 <b>90 秒</b>，抵擋三波敵軍。提前攻破敵方主堡也能獲勝。</li>
+ </ol>
+ <p class="hint">先按 K 分派工人，在橋頭加蓋警戒塔。若發現投石車，優先攔截。</p>
+ </div>
+ <div id="sandOrders">
+  <p>運糧隊穿過霜松渡後，斥候在沙洲北端找到了失落的軍旗。兩岸的敵軍正在集結。</p>
+  <ol>
+   <li>按 <kbd>F</kbd> 選軍隊，再按 <kbd>A</kbd> 點金色旗幟。讓至少一名地面戰士在圈內守住 <b>12 秒</b>。</li>
+   <li>奪旗後，點左上任務選取旗手，右鍵點西岸主堡。限時 <b id="timeLimit"></b> 內帶回軍旗，或直接摧毀敵方主堡。</li>
+  </ol>
+  <p class="hint">旗手倒下時，派另一名地面戰士在掉旗處停留 1 秒。倒數會繼續。</p>
+ </div>
+ <div id="oilOrders">
+  <p>敵艦正沿河道南下。守住西岸船塢與主堡，為前線運回 <b id="quota"></b> 石油，建造戰艦並擊沉所有封鎖艦。</p>
+  <ol>
+   <li>按 <kbd>K</kbd> 分派工人。開局已選取油輪，按 <kbd>G</kbd> 就近採油，或右鍵點金圈裡的油田。平台建造費為 60 金、40 木。</li>
+   <li>送回 80 油後，點選船塢，按 <kbd>Q</kbd> 建造戰艦。點上方任務選取艦隊，右鍵攻擊進入視野的敵艦。</li>
+  </ol>
+  <p class="hint">累計交貨量不會因造船減少。也可以直接摧毀敵方主堡獲勝。</p>
+ </div>
+ <button id="march">率軍出發</button>
+</dialog>
+<dialog id="archives" aria-labelledby="saveTitle">
+ <div class="dialoghead"><h2 id="saveTitle">戰局存檔</h2><button id="closeSave" aria-label="關閉戰局存檔">×</button></div>
+ <p>本機每 30 秒自動儲存。跨裝置或切換線上、離線版時，可用 JSON 檔轉移戰局。</p>
+ <div id="slots"></div>
+ <div id="saveMsg" role="status"></div>
+ <div class="saveActions">
+  <input type="file" id="loadFile" accept=".json,application/json" hidden>
+  <button id="importGame">匯入檔案</button><button id="exportGame">匯出本局</button>
+  <button id="acceptGame" hidden>確認載入</button><button id="doneSave">返回</button>
+ </div>
+</dialog>
+<dialog id="menu">
+ <div class="dialoghead"><h2 id="menuTitle">烽火渡口</h2><button id="close" aria-label="關閉">×</button></div>
+ <p id="instructions"></p>
+ <button id="saveMenu">儲存或讀取戰局（P）</button>
+ <dl>
+  <dt>地圖與視野</dt><dd>小地圖可點擊或拖曳。按 H 回主堡，滾輪調整視野，按 X 在遠景與原比例間切換。按 V 檢查實際占地。</dd>
+  <dt>框選與編隊</dt><dd>左鍵拖曳，最多 9 人。連點兩下選取畫面內同類單位，Shift 增減選取。Ctrl 加數字儲存編隊，數字鍵召回。</dd>
+  <dt>移動與攻擊</dt><dd>右鍵地面移動，右鍵敵人攻擊。A 再點地面會沿途迎戰。S 停止，Esc 取消。</dd>
+  <dt>採集與施工</dt><dd>工人右鍵點金礦或樹林，自動往返主堡。樹樁和枯礦可以通行。B 開啟建造，右鍵工地可接續或合力施工。</dd>
+  <dt>石油與艦隊</dt><dd>伐木場完工後，工人可在緊鄰河岸的陸地蓋船塢。船塢按 W 造油輪，O 找油輪，G 就近採油。二階主堡可造戰艦與煉油廠。選取船塢後右鍵點油田，可讓新油輪自動開工。</dd>
+  <dt>訓練與集結</dt><dd>選取建築訓練或研究，點佇列可取消並退款。右鍵地面設定集結點。Tab 查看科技樹，點選項目可定位生產建築。</dd>
+  <dt>陸海空與法術</dt><dd>工人可以在緊鄰河岸的陸地興建船塢。戰艦可穿越橋下，飛行單位可越過障礙。選取英雄或施法者，按 Z 再左鍵點選範圍。</dd>
+  <dt>工人分派</dt><dd>I 找閒置工人，K 自動分派閒置工人採金、伐木。選取主堡後右鍵點金礦或樹林，新工人會直接開工。原本在採集的工人完工後會回去採集。</dd>
+  <dt>遊戲技術</dt><dd>Babylon.js、WebAssembly、PixiJS、EasyStar.js、RBush、bitECS、Howler.js、Yuka 與 Tiled 地圖。<a style="color:#ffda87" href="THIRD-PARTY.txt" download="THIRD-PARTY.txt">下載授權與 bitECS 原始碼</a></dd>
+  <dt>築城與攻城</dt><dd>選工人，按建造（B）、城防（D），選城牆（Q）拖出最多八段，或選城門（W）預留通道。選取完工的城門按 G 開關，開啟時敵我皆可通行。城牆、城門和塔可按 R 花 30 金、35 木加固一次。選投石車按 P 集中轟擊敵方建築。</dd>
+  <dt>隊形</dt><dd>框選兩名以上的部隊，點左側「隊形」或按 C 切換。下達移動或攻擊移動後，部隊會在目的地排成方陣、橫陣或楔形。方陣與楔形優先安排近戰兵站前排，遇到障礙會調整站位。</dd>
+  <dt>觸控操作</dt><dd>雙指拖曳移動地圖，捏合或張開縮放。單指拖曳框選部隊，點地面移動、點敵軍攻擊。選工人後點工地協助建造，選油輪後點油田採油，滿載時點船塢或煉油廠卸油。</dd>
+  <dt>盾衛與建築</dt><dd>預設使用 B 款銀甲盾衛和兩族手繪建築。戰場按 F2 可與 V24.2 來回比較，也可在下方分別選擇部隊和建築外觀。主畫面的「兵種動作」可查看八方向示範。</dd>
+  <dt>視野與鏡頭</dt><dd>黑色區域尚未探索，灰霧區只保留地形記憶。將游標移到戰場邊緣、按方向鍵、點小地圖或用滑鼠中鍵拖曳可移動畫面，滾輪縮放。H 回主堡，F 選軍隊，空白鍵暫停。J 跳至遇襲地點，V 切換色塊及尋路檢視，F2 比較新版盾衛、建築與 V24.2，F3 顯示幀率，F4 隱藏或還原介面。點喇叭調整音量，N 快速靜音。</dd>
+ </dl>
+ <label>建築外觀<select id="buildArt"><option value="estate">V24.3　兩族手繪建築</option><option value="keep">月門　3D 城塞</option><option value="high">D　高嶺城塞</option><option value="fort">立體城塞 v1.1</option><option value="new">聚落風格 v1.0</option><option value="old">舊版造型 v0.7</option></select></label>
+ <label>部隊造型<select id="turnMode"><option value="regalia">V24.3　B 款盾衛與 2D 部隊</option><option value="patrol">V24.2　手繪 2D 部隊</option><option value="realm">V24　月門 3D</option><option value="forge">v1.3　暗黑微縮戰場</option><option value="ridge">2.5D　斜俯視</option><option value="epic">D　高嶺史詩</option><option value="eight">八方向立體像素</option><option value="legacy">舊版手繪造型</option></select></label>
+ <label>顯示模式（L）<select id="quality"><option value="rich">完整畫質</option><option value="fast">效能優先</option></select></label>
+ <label>新對局難度<select id="difficulty"><option value="easy">休閒</option><option value="normal" selected>標準</option><option value="hard">困難</option></select></label>
+ <div class="menurow"><button id="leave">選擇陣營</button><button id="restart">重新開局</button><button id="resume">返回戰場</button></div>
+</dialog>
+<dialog id="tech">
+ <div class="dialoghead"><h2 id="techTitle">科技樹</h2><button id="closeTech" aria-label="關閉科技樹">×</button></div>
+ <div class="book"><div id="tree"></div><section id="explain"></section></div>
+</dialog>
+<div id="tip" role="tooltip" hidden></div>
+<script src="realm.min.js"></script>
+<script src="pixi.min.js"></script>
+<script type="module" src="app.js"></script>
+</body></html>

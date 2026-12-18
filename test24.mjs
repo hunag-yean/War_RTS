@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import {Game,BUILD,UNIT} from './dist/engine.js';
+import {serialize,portable} from './dist/saves.js';
+import {commandIcon} from './dist/icons.js';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+const tick=(g,n)=>{for(let i=0;i<n*30;i++)g.step(1/30)};
+const copy=g=>portable(serialize(g,{selection:[],groups:{},center:{x:10,y:14},zoom:1,speed:1},1)).game;
+const source=readFileSync('dist/app.js','utf8');
+const commands=source.slice(source.indexOf('function commandList'),source.indexOf('function updateCommands'));
+for(const red of [true,false]){
+ const g=new Game('normal',undefined,undefined,red,false,'valley',false,false,true);
+ g.units=[];g.ai=()=>{};g.resources=[];g.buildings=g.buildings.filter(o=>o.type==='hall');
+ for(const row of g.map)row.fill('grass');
+ g.rebuild();g.fog[0].fill(2);
+ const u=g.addUnit(0,'worker',6.5,9.5);
+ const input={game:g,BUILD,army:()=>[u],workers:()=>[u],own:()=>[u],page:'build',setMode(m){this.mode=m},price:()=>'',openTech(){},selectIdle(){},pickSoldiers(){},home(){},isMage:()=>false,stop(){},notify(){}};
+ const actions=runInNewContext(commands+';commandList',input);
+ actions().find(o=>o?.key==='D').fn();assert.equal(input.page,'defense');
+ assert.deepEqual(Array.from(actions().slice(0,3),o=>o.id),['wall','gate','tower']);
+ const start={x:4,y:7},end={x:8,y:7};
+ assert.equal(g.wallPlan(start,{x:33,y:7}).length,8);
+ assert(g.buildWall([u],start,{x:4,y:3})==='');
+ const count=g.buildings.length,wood=g.banks[0].wood;
+ assert(g.buildWall([u],start,end));assert.equal(g.banks[0].wood,wood);assert.equal(count,g.buildings.length);
+ tick(g,1);
+ const saved=copy(g);saved.ai=()=>{};tick(saved,48);
+ assert.equal(saved.defenses.filter(b=>b.progress===1).length,5);
+ assert.equal(saved.banks[0].wood,275);
+ const worker=saved.units[0];
+ saved.fog[0].fill(2);
+ assert(saved.build(worker,'gate',4,8));tick(saved,17);
+ const gate=saved.buildings.at(-1);assert.equal(gate.progress,1);assert(saved.blocked(gate.x,gate.y));
+ assert.equal(saved.toggleGate(gate),'');assert(!saved.blocked(gate.x,gate.y));
+ assert(!saved.canPlace('wall',4,8));assert(!copy(saved).blocked(gate.x,gate.y));
+ const soldier=saved.addUnit(0,red?'raider':'guard',4.5,8.5);
+ assert(saved.toggleGate(gate));assert(gate.open);
+ soldier.x=6.5;worker.x=7.5;assert.equal(saved.toggleGate(gate),'');assert(saved.blocked(gate.x,gate.y));
+ assert(saved.reinforce(gate));assert(!saved.reinforce(gate));assert.equal(gate.maxHp,BUILD.gate.hp+150);
+ const cat=saved.addUnit(1,'catapult',2.5,8.5);saved.fog[1].fill(2);
+ saved.fire(cat,gate);cat.order='hold';cat.cd=20;
+ tick(saved,1);assert.equal(gate.hp,gate.maxHp-3*UNIT.catapult.dmg);
+ for(let i=0;i<3;i++)saved.fire(cat,gate);
+ tick(saved,1);assert(!saved.blocked(gate.x,gate.y));assert(!saved.defenses.includes(gate));
+}
+for(const id of ['wall','gate','openGate','shutGate','siege','reinforce'])assert.notEqual(commandIcon(id),commandIcon('crest'));
+console.log('Both factions: commands, walls, save during construction, gate passage, safety, reinforcement, siege and destruction passed')

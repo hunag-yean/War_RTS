@@ -1,0 +1,3021 @@
+pixi.js-legacy 7.4.3
+The MIT License
+
+Copyright (c) 2013-2023 Mathew Groves, Chad Engler
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+
+@pixi/utils/node_modules/eventemitter3 4.0.7
+The MIT License (MIT)
+
+Copyright (c) 2014 Arnout Kazemier
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+earcut 2.2.4
+ISC License
+
+Copyright (c) 2016, Mapbox
+
+Permission to use, copy, modify, and/or distribute this software for any purpose
+with or without fee is hereby granted, provided that the above copyright notice
+and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.
+
+
+ismobilejs 1.1.1
+MIT License
+
+Copyright (c) 2019 Kai Mallea
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+url 0.11.4
+The MIT License (MIT)
+
+Copyright 2014 Joyent, Inc. and other Node contributors.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+easystarjs 0.4.4
+The MIT License (MIT)
+
+Copyright (c) 2012-2020 Bryce Neal
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+heap 0.2.6
+ Xueqiao Xu &lt;xueqiaoxu@gmail.com&gt;
+
+PSF LICENSE AGREEMENT FOR PYTHON 2.7.2
+
+1. This LICENSE AGREEMENT is between the Python Software Foundation (“PSF”), and the Individual or Organization (“Licensee”) accessing and otherwise using Python 2.7.2 software in source or binary form and its associated documentation.
+2. Subject to the terms and conditions of this License Agreement, PSF hereby grants Licensee a nonexclusive, royalty-free, world-wide license to reproduce, analyze, test, perform and/or display publicly, prepare derivative works, distribute, and otherwise use Python 2.7.2 alone or in any derivative version, provided, however, that PSF’s License Agreement and PSF’s notice of copyright, i.e., “Copyright © 2001-2012 Python Software Foundation; All Rights Reserved” are retained in Python 2.7.2 alone or in any derivative version prepared by Licensee.
+3. In the event Licensee prepares a derivative work that is based on or incorporates Python 2.7.2 or any part thereof, and wants to make the derivative work available to others as provided herein, then Licensee hereby agrees to include in any such work a brief summary of the changes made to Python 2.7.2.
+4. PSF is making Python 2.7.2 available to Licensee on an “AS IS” basis. PSF MAKES NO REPRESENTATIONS OR WARRANTIES, EXPRESS OR IMPLIED. BY WAY OF EXAMPLE, BUT NOT LIMITATION, PSF MAKES NO AND DISCLAIMS ANY REPRESENTATION OR WARRANTY OF MERCHANTABILITY OR FITNESS FOR ANY PARTICULAR PURPOSE OR THAT THE USE OF PYTHON 2.7.2 WILL NOT INFRINGE ANY THIRD PARTY RIGHTS.
+5. PSF SHALL NOT BE LIABLE TO LICENSEE OR ANY OTHER USERS OF PYTHON 2.7.2 FOR ANY INCIDENTAL, SPECIAL, OR CONSEQUENTIAL DAMAGES OR LOSS AS A RESULT OF MODIFYING, DISTRIBUTING, OR OTHERWISE USING PYTHON 2.7.2, OR ANY DERIVATIVE THEREOF, EVEN IF ADVISED OF THE POSSIBILITY THEREOF.
+6. This License Agreement will automatically terminate upon a material breach of its terms and conditions.
+7. Nothing in this License Agreement shall be deemed to create any relationship of agency, partnership, or joint venture between PSF and Licensee. This License Agreement does not grant permission to use PSF trademarks or trade name in a trademark sense to endorse or promote products or services of Licensee, or any third party.
+8. By copying, installing or otherwise using Python 2.7.2, Licensee agrees to be bound by the terms and conditions of this License Agreement.
+
+
+rbush 3.0.1
+MIT License
+
+Copyright (c) 2016 Vladimir Agafonkin
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+
+quickselect 2.0.0
+ISC License
+
+Copyright (c) 2018, Vladimir Agafonkin
+
+Permission to use, copy, modify, and/or distribute this software for any purpose
+with or without fee is hereby granted, provided that the above copyright notice
+and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.
+
+
+bitecs 0.4.0
+Mozilla Public License Version 2.0
+==================================
+
+1. Definitions
+--------------
+
+1.1. "Contributor"
+    means each individual or legal entity that creates, contributes to
+    the creation of, or owns Covered Software.
+
+1.2. "Contributor Version"
+    means the combination of the Contributions of others (if any) used
+    by a Contributor and that particular Contributor's Contribution.
+
+1.3. "Contribution"
+    means Covered Software of a particular Contributor.
+
+1.4. "Covered Software"
+    means Source Code Form to which the initial Contributor has attached
+    the notice in Exhibit A, the Executable Form of such Source Code
+    Form, and Modifications of such Source Code Form, in each case
+    including portions thereof.
+
+1.5. "Incompatible With Secondary Licenses"
+    means
+
+    (a) that the initial Contributor has attached the notice described
+        in Exhibit B to the Covered Software; or
+
+    (b) that the Covered Software was made available under the terms of
+        version 1.1 or earlier of the License, but not also under the
+        terms of a Secondary License.
+
+1.6. "Executable Form"
+    means any form of the work other than Source Code Form.
+
+1.7. "Larger Work"
+    means a work that combines Covered Software with other material, in
+    a separate file or files, that is not Covered Software.
+
+1.8. "License"
+    means this document.
+
+1.9. "Licensable"
+    means having the right to grant, to the maximum extent possible,
+    whether at the time of the initial grant or subsequently, any and
+    all of the rights conveyed by this License.
+
+1.10. "Modifications"
+    means any of the following:
+
+    (a) any file in Source Code Form that results from an addition to,
+        deletion from, or modification of the contents of Covered
+        Software; or
+
+    (b) any new file in Source Code Form that contains any Covered
+        Software.
+
+1.11. "Patent Claims" of a Contributor
+    means any patent claim(s), including without limitation, method,
+    process, and apparatus claims, in any patent Licensable by such
+    Contributor that would be infringed, but for the grant of the
+    License, by the making, using, selling, offering for sale, having
+    made, import, or transfer of either its Contributions or its
+    Contributor Version.
+
+1.12. "Secondary License"
+    means either the GNU General Public License, Version 2.0, the GNU
+    Lesser General Public License, Version 2.1, the GNU Affero General
+    Public License, Version 3.0, or any later versions of those
+    licenses.
+
+1.13. "Source Code Form"
+    means the form of the work preferred for making modifications.
+
+1.14. "You" (or "Your")
+    means an individual or a legal entity exercising rights under this
+    License. For legal entities, "You" includes any entity that
+    controls, is controlled by, or is under common control with You. For
+    purposes of this definition, "control" means (a) the power, direct
+    or indirect, to cause the direction or management of such entity,
+    whether by contract or otherwise, or (b) ownership of more than
+    fifty percent (50%) of the outstanding shares or beneficial
+    ownership of such entity.
+
+2. License Grants and Conditions
+--------------------------------
+
+2.1. Grants
+
+Each Contributor hereby grants You a world-wide, royalty-free,
+non-exclusive license:
+
+(a) under intellectual property rights (other than patent or trademark)
+    Licensable by such Contributor to use, reproduce, make available,
+    modify, display, perform, distribute, and otherwise exploit its
+    Contributions, either on an unmodified basis, with Modifications, or
+    as part of a Larger Work; and
+
+(b) under Patent Claims of such Contributor to make, use, sell, offer
+    for sale, have made, import, and otherwise transfer either its
+    Contributions or its Contributor Version.
+
+2.2. Effective Date
+
+The licenses granted in Section 2.1 with respect to any Contribution
+become effective for each Contribution on the date the Contributor first
+distributes such Contribution.
+
+2.3. Limitations on Grant Scope
+
+The licenses granted in this Section 2 are the only rights granted under
+this License. No additional rights or licenses will be implied from the
+distribution or licensing of Covered Software under this License.
+Notwithstanding Section 2.1(b) above, no patent license is granted by a
+Contributor:
+
+(a) for any code that a Contributor has removed from Covered Software;
+    or
+
+(b) for infringements caused by: (i) Your and any other third party's
+    modifications of Covered Software, or (ii) the combination of its
+    Contributions with other software (except as part of its Contributor
+    Version); or
+
+(c) under Patent Claims infringed by Covered Software in the absence of
+    its Contributions.
+
+This License does not grant any rights in the trademarks, service marks,
+or logos of any Contributor (except as may be necessary to comply with
+the notice requirements in Section 3.4).
+
+2.4. Subsequent Licenses
+
+No Contributor makes additional grants as a result of Your choice to
+distribute the Covered Software under a subsequent version of this
+License (see Section 10.2) or under the terms of a Secondary License (if
+permitted under the terms of Section 3.3).
+
+2.5. Representation
+
+Each Contributor represents that the Contributor believes its
+Contributions are its original creation(s) or it has sufficient rights
+to grant the rights to its Contributions conveyed by this License.
+
+2.6. Fair Use
+
+This License is not intended to limit any rights You have under
+applicable copyright doctrines of fair use, fair dealing, or other
+equivalents.
+
+2.7. Conditions
+
+Sections 3.1, 3.2, 3.3, and 3.4 are conditions of the licenses granted
+in Section 2.1.
+
+3. Responsibilities
+-------------------
+
+3.1. Distribution of Source Form
+
+All distribution of Covered Software in Source Code Form, including any
+Modifications that You create or to which You contribute, must be under
+the terms of this License. You must inform recipients that the Source
+Code Form of the Covered Software is governed by the terms of this
+License, and how they can obtain a copy of this License. You may not
+attempt to alter or restrict the recipients' rights in the Source Code
+Form.
+
+3.2. Distribution of Executable Form
+
+If You distribute Covered Software in Executable Form then:
+
+(a) such Covered Software must also be made available in Source Code
+    Form, as described in Section 3.1, and You must inform recipients of
+    the Executable Form how they can obtain a copy of such Source Code
+    Form by reasonable means in a timely manner, at a charge no more
+    than the cost of distribution to the recipient; and
+
+(b) You may distribute such Executable Form under the terms of this
+    License, or sublicense it under different terms, provided that the
+    license for the Executable Form does not attempt to limit or alter
+    the recipients' rights in the Source Code Form under this License.
+
+3.3. Distribution of a Larger Work
+
+You may create and distribute a Larger Work under terms of Your choice,
+provided that You also comply with the requirements of this License for
+the Covered Software. If the Larger Work is a combination of Covered
+Software with a work governed by one or more Secondary Licenses, and the
+Covered Software is not Incompatible With Secondary Licenses, this
+License permits You to additionally distribute such Covered Software
+under the terms of such Secondary License(s), so that the recipient of
+the Larger Work may, at their option, further distribute the Covered
+Software under the terms of either this License or such Secondary
+License(s).
+
+3.4. Notices
+
+You may not remove or alter the substance of any license notices
+(including copyright notices, patent notices, disclaimers of warranty,
+or limitations of liability) contained within the Source Code Form of
+the Covered Software, except that You may alter any license notices to
+the extent required to remedy known factual inaccuracies.
+
+3.5. Application of Additional Terms
+
+You may choose to offer, and to charge a fee for, warranty, support,
+indemnity or liability obligations to one or more recipients of Covered
+Software. However, You may do so only on Your own behalf, and not on
+behalf of any Contributor. You must make it absolutely clear that any
+such warranty, support, indemnity, or liability obligation is offered by
+You alone, and You hereby agree to indemnify every Contributor for any
+liability incurred by such Contributor as a result of warranty, support,
+indemnity or liability terms You offer. You may include additional
+disclaimers of warranty and limitations of liability specific to any
+jurisdiction.
+
+4. Inability to Comply Due to Statute or Regulation
+---------------------------------------------------
+
+If it is impossible for You to comply with any of the terms of this
+License with respect to some or all of the Covered Software due to
+statute, judicial order, or regulation then You must: (a) comply with
+the terms of this License to the maximum extent possible; and (b)
+describe the limitations and the code they affect. Such description must
+be placed in a text file included with all distributions of the Covered
+Software under this License. Except to the extent prohibited by statute
+or regulation, such description must be sufficiently detailed for a
+recipient of ordinary skill to be able to understand it.
+
+5. Termination
+--------------
+
+5.1. The rights granted under this License will terminate automatically
+if You fail to comply with any of its terms. However, if You become
+compliant, then the rights granted under this License from a particular
+Contributor are reinstated (a) provisionally, unless and until such
+Contributor explicitly and finally terminates Your grants, and (b) on an
+ongoing basis, if such Contributor fails to notify You of the
+non-compliance by some reasonable means prior to 60 days after You have
+come back into compliance. Moreover, Your grants from a particular
+Contributor are reinstated on an ongoing basis if such Contributor
+notifies You of the non-compliance by some reasonable means, this is the
+first time You have received notice of non-compliance with this License
+from such Contributor, and You become compliant prior to 30 days after
+Your receipt of the notice.
+
+5.2. If You initiate litigation against any entity by asserting a patent
+infringement claim (excluding declaratory judgment actions,
+counter-claims, and cross-claims) alleging that a Contributor Version
+directly or indirectly infringes any patent, then the rights granted to
+You by any and all Contributors for the Covered Software under Section
+2.1 of this License shall terminate.
+
+5.3. In the event of termination under Sections 5.1 or 5.2 above, all
+end user license agreements (excluding distributors and resellers) which
+have been validly granted by You or Your distributors under this License
+prior to termination shall survive termination.
+
+************************************************************************
+*                                                                      *
+*  6. Disclaimer of Warranty                                           *
+*  -------------------------                                           *
+*                                                                      *
+*  Covered Software is provided under this License on an "as is"       *
+*  basis, without warranty of any kind, either expressed, implied, or  *
+*  statutory, including, without limitation, warranties that the       *
+*  Covered Software is free of defects, merchantable, fit for a        *
+*  particular purpose or non-infringing. The entire risk as to the     *
+*  quality and performance of the Covered Software is with You.        *
+*  Should any Covered Software prove defective in any respect, You     *
+*  (not any Contributor) assume the cost of any necessary servicing,   *
+*  repair, or correction. This disclaimer of warranty constitutes an   *
+*  essential part of this License. No use of any Covered Software is   *
+*  authorized under this License except under this disclaimer.         *
+*                                                                      *
+************************************************************************
+
+************************************************************************
+*                                                                      *
+*  7. Limitation of Liability                                          *
+*  --------------------------                                          *
+*                                                                      *
+*  Under no circumstances and under no legal theory, whether tort      *
+*  (including negligence), contract, or otherwise, shall any           *
+*  Contributor, or anyone who distributes Covered Software as          *
+*  permitted above, be liable to You for any direct, indirect,         *
+*  special, incidental, or consequential damages of any character      *
+*  including, without limitation, damages for lost profits, loss of    *
+*  goodwill, work stoppage, computer failure or malfunction, or any    *
+*  and all other commercial damages or losses, even if such party      *
+*  shall have been informed of the possibility of such damages. This   *
+*  limitation of liability shall not apply to liability for death or   *
+*  personal injury resulting from such party's negligence to the       *
+*  extent applicable law prohibits such limitation. Some               *
+*  jurisdictions do not allow the exclusion or limitation of           *
+*  incidental or consequential damages, so this exclusion and          *
+*  limitation may not apply to You.                                    *
+*                                                                      *
+************************************************************************
+
+8. Litigation
+-------------
+
+Any litigation relating to this License may be brought only in the
+courts of a jurisdiction where the defendant maintains its principal
+place of business and such litigation shall be governed by laws of that
+jurisdiction, without reference to its conflict-of-law provisions.
+Nothing in this Section shall prevent a party's ability to bring
+cross-claims or counter-claims.
+
+9. Miscellaneous
+----------------
+
+This License represents the complete agreement concerning the subject
+matter hereof. If any provision of this License is held to be
+unenforceable, such provision shall be reformed only to the extent
+necessary to make it enforceable. Any law or regulation which provides
+that the language of a contract shall be construed against the drafter
+shall not be used to construe this License against a Contributor.
+
+10. Versions of the License
+---------------------------
+
+10.1. New Versions
+
+Mozilla Foundation is the license steward. Except as provided in Section
+10.3, no one other than the license steward has the right to modify or
+publish new versions of this License. Each version will be given a
+distinguishing version number.
+
+10.2. Effect of New Versions
+
+You may distribute the Covered Software under the terms of the version
+of the License under which You originally received the Covered Software,
+or under the terms of any subsequent version published by the license
+steward.
+
+10.3. Modified Versions
+
+If you create software not governed by this License, and you want to
+create a new license for such software, you may create and use a
+modified version of this License if you rename the license and remove
+any references to the name of the license steward (except to note that
+such modified license differs from this License).
+
+10.4. Distributing Source Code Form that is Incompatible With Secondary
+Licenses
+
+If You choose to distribute Source Code Form that is Incompatible With
+Secondary Licenses under the terms of this version of the License, the
+notice described in Exhibit B of this License must be attached.
+
+Exhibit A - Source Code Form License Notice
+-------------------------------------------
+
+  This Source Code Form is subject to the terms of the Mozilla Public
+  License, v. 2.0. If a copy of the MPL was not distributed with this
+  file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+If it is not possible or desirable to put the notice in a particular
+file, then You may include the notice in a location (such as a LICENSE
+file in a relevant directory) where a recipient would be likely to look
+for such a notice.
+
+You may add additional accurate notices of copyright ownership.
+
+Exhibit B - "Incompatible With Secondary Licenses" Notice
+---------------------------------------------------------
+
+  This Source Code Form is "Incompatible With Secondary Licenses", as
+  defined by the Mozilla Public License, v. 2.0.
+
+
+howler 2.2.4
+Copyright (c) 2013-2020 James Simpson and GoldFire Studios, Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+yuka 0.7.8
+The MIT License
+
+Copyright © 2022 Yuka authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+
+bitECS 0.4.0 / MPL-2.0 / original core sources follow.
+
+../../src/core/utils/defineHiddenProperty.ts
+export const defineHiddenProperty = (obj:any,key:any,value:any) => Object.defineProperty(obj, key, {
+    value,
+    enumerable: false,
+    writable: true,
+    configurable: true,
+})
+
+export const defineHiddenProperties = (obj:any,kv:any) => {
+    const descriptors = {
+        enumerable: false,
+        writable: true,
+        configurable: true,
+    }
+    Object.defineProperties(obj, Reflect.ownKeys(kv).reduce((a,k) => Object.assign(a, {[k]: {value: kv[k], ...descriptors}}), {}))
+}
+
+../../src/core/EntityIndex.ts
+/**
+ * Represents the structure for managing entity IDs.
+ */
+export type EntityIndex = {
+    /** The number of currently alive entities. */
+    aliveCount: number
+    /** Array of entity IDs, densely packed. */
+    dense: number[]
+    /** Sparse array mapping entity IDs to their index in the dense array. */
+    sparse: number[]
+    /** The highest entity ID that has been assigned. */
+    maxId: number
+    /** Flag indicating if versioning is enabled. */
+    versioning: boolean
+    /** Number of bits used for versioning. */
+    versionBits: number
+    /** Bit mask for entity ID. */
+    entityMask: number
+    /** Bit shift for version. */
+    versionShift: number
+    /** Bit mask for version. */
+    versionMask: number
+}
+
+/**
+ * Extracts the entity ID from a versioned entity ID by stripping off the version.
+ * @param {EntityIndex} index - The EntityIndex containing the masks.
+ * @param {number} id - The versioned entity ID.
+ * @returns {number} The entity ID without the version.
+ */
+export const getId = (index: EntityIndex, id: number): number => id & index.entityMask;
+
+/**
+ * Extracts the version from an entity ID.
+ * @param {EntityIndex} index - The EntityIndex containing the masks and shifts.
+ * @param {number} id - The entity ID.
+ * @returns {number} The version.
+ */
+export const getVersion = (index: EntityIndex, id: number): number => 
+    (id >>> index.versionShift) & ((1 << index.versionBits) - 1);
+
+/**
+ * Increments the version of an entity ID.
+ * @param {EntityIndex} index - The EntityIndex containing the masks and shifts.
+ * @param {number} id - The entity ID.
+ * @returns {number} The new entity ID with incremented version.
+ */
+export const incrementVersion = (index: EntityIndex, id: number): number => {
+    const currentVersion = getVersion(index, id);
+    const newVersion = (currentVersion + 1) & ((1 << index.versionBits) - 1);
+    return (id & index.entityMask) | (newVersion << index.versionShift);
+}
+
+/**
+ * Creates configuration options for entity ID recycling with versioning.
+ * @param {number} [versionBits] - Optional number of bits to use for version numbers. Defaults to 8 if not specified.
+ * @returns {object} Configuration object with versioning enabled and specified version bits.
+ */
+export const withVersioning = (versionBits?: number) => ({
+    versioning: true,
+    versionBits
+})
+
+/**
+ * Creates and initializes a new EntityIndex.
+ * @param {object|function} [options] - Optional configuration object from withVersioning() or withVersioning function.
+ * @param {boolean} options.versioning - Flag to enable versioning for recycled IDs.
+ * @param {number} options.versionBits - Number of bits to use for versioning (default: 8).
+ * @returns {EntityIndex} A new EntityIndex object.
+ */
+export const createEntityIndex = (options?: ReturnType<typeof withVersioning> | typeof withVersioning): EntityIndex => {
+    const config = options 
+        ? typeof options === 'function' 
+            ? options()
+            : options
+        : { versioning: false, versionBits: 8 }
+
+    const versionBits = config.versionBits ?? 8
+    const versioning = config.versioning ?? false
+    
+    const entityBits = 32 - versionBits
+    const entityMask = (1 << entityBits) - 1
+    const versionShift = entityBits
+    const versionMask = ((1 << versionBits) - 1) << versionShift
+
+    return {
+        aliveCount: 0,
+        dense: [],
+        sparse: [],
+        maxId: 0,
+        versioning,
+        versionBits,
+        entityMask,
+        versionShift,
+        versionMask
+    }
+}
+
+/**
+ * Adds a new entity ID to the index or recycles an existing one.
+ * @param {EntityIndex} index - The EntityIndex to add to.
+ * @returns {number} The new or recycled entity ID.
+ */
+export const addEntityId = (index: EntityIndex): number => {
+    if (index.aliveCount < index.dense.length) {
+        // Recycle id
+        const recycledId = index.dense[index.aliveCount];
+        const entityId = recycledId;
+        index.sparse[entityId] = index.aliveCount;
+        index.aliveCount++;
+        return recycledId;
+    }
+
+    // Create new id
+    const id = ++index.maxId;
+    index.dense.push(id);
+    index.sparse[id] = index.aliveCount;
+    index.aliveCount++;
+
+    return id;
+}
+
+/**
+ * Removes an entity ID from the index.
+ * @param {EntityIndex} index - The EntityIndex to remove from.
+ * @param {number} id - The entity ID to remove.
+ */
+export const removeEntityId = (index: EntityIndex, id: number): void => {
+    const denseIndex = index.sparse[id];
+    if (denseIndex === undefined || denseIndex >= index.aliveCount) {
+        // Entity is not alive or doesn't exist, nothing to be done
+        return;
+    }
+
+    const lastIndex = index.aliveCount - 1;
+    const lastId = index.dense[lastIndex];
+
+    // Swap with the last element
+    index.sparse[lastId] = denseIndex;
+    index.dense[denseIndex] = lastId;
+
+    // Update the removed entity's record
+    index.sparse[id] = lastIndex; // Set to lastIndex instead of undefined
+    index.dense[lastIndex] = id; // Keep the original id, don't strip version
+
+    // Version the ID if enabled
+    if (index.versioning) {
+        const newId = incrementVersion(index, id);
+        index.dense[lastIndex] = newId;
+    }
+
+    index.aliveCount--;
+}
+
+/**
+ * Checks if an entity ID is currently alive in the index.
+ * @param {EntityIndex} index - The EntityIndex to check.
+ * @param {number} id - The entity ID to check.
+ * @returns {boolean} True if the entity ID is alive, false otherwise.
+ */
+export const isEntityIdAlive = (index: EntityIndex, id: number): boolean => {
+    const entityId = getId(index, id);
+    const denseIndex = index.sparse[entityId];
+    return denseIndex !== undefined && denseIndex < index.aliveCount && index.dense[denseIndex] === id;
+}
+
+
+../../src/core/World.ts
+import { defineHiddenProperty } from './utils/defineHiddenProperty'
+import { createEntityIndex, EntityIndex } from './EntityIndex'
+import { ComponentRef, ComponentData } from './Component'
+import { Query, QueryResult } from './Query'
+import { EntityId } from './Entity'
+import { type SparseSet } from './utils/SparseSet'
+
+export const $internal = Symbol.for('bitecs_internal')
+
+export type WorldContext = {
+    entityIndex: EntityIndex
+    entityMasks: number[][]
+    entityComponents: Map<EntityId, Set<ComponentRef>>
+    bitflag: number
+    componentMap: Map<ComponentRef, ComponentData>
+    componentCount: number
+    queries: Set<Query>
+    queriesHashMap: Map<string, Query>
+    notQueries: Set<any>
+    dirtyQueries: Set<any>
+    entitiesWithRelations: Set<EntityId>
+    hierarchyData: Map<ComponentRef, {
+        depths: Uint32Array
+        dirty: SparseSet
+        depthToEntities: Map<number, SparseSet>
+        maxDepth: number
+    }>
+    hierarchyActiveRelations: Set<ComponentRef>
+    hierarchyQueryCache: Map<ComponentRef, { hash: string, result: QueryResult }>
+}
+
+export type InternalWorld = {
+    [$internal]: WorldContext
+}
+
+export type World<T extends object = {}> = { [K in keyof T]: T[K] }
+
+const createBaseWorld = <T extends object>(context?: T, entityIndex?: EntityIndex): World<T> => 
+    defineHiddenProperty(context || {} as T, $internal, {
+        entityIndex: entityIndex || createEntityIndex(),
+        entityMasks: [[]],
+        entityComponents: new Map(),
+        bitflag: 1,
+        componentMap: new Map(),
+        componentCount: 0,
+        queries: new Set(),
+        queriesHashMap: new Map(),
+        notQueries: new Set(),
+        dirtyQueries: new Set(),
+        entitiesWithRelations: new Set(),
+        // Initialize hierarchy tracking
+        hierarchyData: new Map(),
+        hierarchyActiveRelations: new Set(),
+        hierarchyQueryCache: new Map(),
+}) as World<T>
+
+/**
+ * Creates a new world with various configurations.
+ * @template T
+ * @param {...Array<EntityIndex | object>} args - EntityIndex, context object, or both.
+ * @returns {World<T>} The created world.
+ */
+
+// TODO: middleware
+
+export function createWorld<T extends object = {}>(
+    ...args: Array<EntityIndex | T>
+): World<T> {
+    let entityIndex: EntityIndex | undefined
+    let context: T | undefined
+
+    args.forEach(arg => {
+        if (typeof arg === 'object' && 'dense' in arg && 'sparse' in arg && 'aliveCount' in arg) {
+            entityIndex = arg as EntityIndex
+        } else if (typeof arg === 'object') {
+            context = arg as T
+        }
+    })
+
+    return createBaseWorld<T>(context, entityIndex)
+}
+
+/**
+ * Resets a world.
+ *
+ * @param {World} world
+ * @returns {object}
+ */
+export const resetWorld = (world: World) => {
+    const ctx = (world as InternalWorld)[$internal]
+    ctx.entityIndex = createEntityIndex()
+    ctx.entityMasks = [[]]
+    ctx.entityComponents = new Map()
+    ctx.bitflag = 1
+    ctx.componentMap = new Map()
+    ctx.componentCount = 0
+    ctx.queries = new Set()
+    ctx.queriesHashMap = new Map()
+    ctx.notQueries = new Set()
+    ctx.dirtyQueries = new Set()
+    ctx.entitiesWithRelations = new Set()
+    ctx.hierarchyData = new Map()
+    ctx.hierarchyActiveRelations = new Set()
+    ctx.hierarchyQueryCache = new Map()
+    return world
+}
+
+/**
+ * Deletes a world by removing its internal data.
+ *
+ * @param {World} world - The world to be deleted.
+ */
+export const deleteWorld = (world: World) => {
+    delete (world as any)[$internal];
+}
+
+/**
+ * Returns all components registered to a world
+ *
+ * @param {World} world
+ * @returns Array
+ */
+export const getWorldComponents = (world: World) =>
+    Array.from((world as InternalWorld)[$internal].componentMap.keys())
+
+/**
+ * Returns all existing entities in a world
+ *
+ * @param {World} world
+ * @returns Array
+ */
+export const getAllEntities = (world: World): readonly EntityId[] => Array.from((world as InternalWorld)[$internal].entityComponents.keys())
+
+
+../../src/core/utils/SparseSet.ts
+export type SparseSet = {
+    add: (val: number) => void
+    remove: (val: number) => void
+    has: (val: number) => boolean
+    sparse: number[]
+    dense: number[] | Uint32Array
+    reset: () => void
+    sort: (compareFn?: (a: number, b: number) => number) => void
+}
+
+export const createSparseSet = (): SparseSet => {
+	const dense: number[] = []
+	const sparse: number[] = []
+
+	const has = (val: number) => dense[sparse[val]] === val
+
+	const add = (val: number) => {
+		if (has(val)) return
+		sparse[val] = dense.push(val) - 1
+	}
+
+	const remove = (val: number) => {
+		if (!has(val)) return
+		const index = sparse[val]
+		const swapped = dense.pop()!
+		if (swapped !== val) {
+			dense[index] = swapped
+			sparse[swapped] = index
+		}
+	}
+
+	const reset = () => {
+		dense.length = 0
+		sparse.length = 0
+	}
+
+	const sort = (compareFn?: (a: number, b: number) => number) => {
+		dense.sort(compareFn)
+		for (let i = 0; i < dense.length; i++) {
+			sparse[dense[i]] = i
+		}
+	}
+
+	return {
+		add,
+		remove,
+		has,
+		sparse,
+		dense,
+		reset,
+		sort,
+	}
+}
+
+const SharedArrayBufferOrArrayBuffer = typeof SharedArrayBuffer !== 'undefined' ? SharedArrayBuffer : ArrayBuffer
+
+export const createUint32SparseSet = (initialCapacity: number = 1000): SparseSet => {
+	const sparse: number[] = []
+	let length = 0
+	let dense: Uint32Array = new Uint32Array(new SharedArrayBufferOrArrayBuffer(initialCapacity * 4))
+
+	const has = (val: number) => val < sparse.length && sparse[val] < length && dense[sparse[val]] === val
+
+	const add = (val: number) => {
+		if (has(val)) return
+		if (length >= dense.length) {
+			const newDense = new Uint32Array(new SharedArrayBufferOrArrayBuffer(dense.length * 2 * 4))
+			newDense.set(dense)
+			dense = newDense
+		}
+		dense[length] = val
+		sparse[val] = length
+		length++
+	}
+
+	const remove = (val: number) => {
+		if (!has(val)) return
+		length--
+		const index = sparse[val]
+		const swapped = dense[length]
+		dense[index] = swapped
+		sparse[swapped] = index
+	}
+
+	const reset = () => {
+		length = 0
+		sparse.length = 0
+	}
+
+	const sort = (compareFn?: (a: number, b: number) => number) => {
+		// Create temporary array for sorting
+		const temp = Array.from(dense.subarray(0, length))
+		temp.sort(compareFn)
+		
+		// Copy back to dense array
+		for (let i = 0; i < temp.length; i++) {
+			dense[i] = temp[i]
+		}
+		
+		// rebuild sparse mapping
+		for (let i = 0; i < length; i++) {
+			sparse[dense[i]] = i
+		}
+	}
+
+	return {
+		add,
+		remove,
+		has,
+		sparse,
+		get dense() {
+			return new Uint32Array(dense.buffer, 0, length)
+		},
+		reset,
+		sort,
+	}
+}
+
+../../src/core/utils/Observer.ts
+import { EntityId } from "../Entity"
+
+export type Observer = (entity: EntityId, ...args: any[]) => void | object
+
+export interface Observable {
+  subscribe: (observer: Observer) => () => void
+  notify: (entity: EntityId, ...args: any[])  => void | object
+}
+
+export const createObservable = (): Observable => {
+  const observers = new Set<Observer>()
+
+  const subscribe = (observer: Observer) => {
+    observers.add(observer)
+    return () => {
+      observers.delete(observer)
+    }
+  }
+  const notify = (entity: EntityId, ...args: any[]) => {
+    return Array.from(observers).reduce((acc, listener) => {
+      const result = listener(entity, ...args)
+      return result && typeof result === 'object' ? { ...acc, ...result } : acc
+    }, {})
+  }
+
+  return {
+    subscribe,
+    notify
+  }
+}
+
+
+../../src/core/Relation.ts
+import { getEntityComponents, World } from '.'
+import { EntityId } from './Entity'
+import { defineHiddenProperty } from './utils/defineHiddenProperty'
+
+/**
+ * Callback function type for when a target is removed from a relation.
+ * @callback OnTargetRemovedCallback
+ * @param {number} subject - The subject entity ID.
+ * @param {number} target - The target entity ID.
+ */
+export type OnTargetRemovedCallback = (subject: EntityId, target: EntityId) => void
+
+/**
+ * Possible types for a relation target.
+ * @typedef {number | '*' | typeof Wildcard} RelationTarget
+ */
+export type RelationTarget = number | '*' | typeof Wildcard
+/**
+ * Symbol for accessing the relation of a component.
+ * @type {Symbol}
+ */
+export const $relation = Symbol.for('bitecs-relation')
+
+/**
+ * Symbol for accessing the pair target of a component.
+ * @type {Symbol}
+ */
+export const $pairTarget = Symbol.for('bitecs-pairTarget')
+
+/**
+ * Symbol for checking if a component is a pair component.
+ * @type {Symbol}
+ */
+export const $isPairComponent = Symbol.for('bitecs-isPairComponent')
+
+/**
+ * Symbol for accessing the relation data of a component.
+ * @type {Symbol}
+ */
+export const $relationData = Symbol.for('bitecs-relationData')
+
+/**
+ * Interface for relation data.
+ * @interface RelationData
+ * @template T
+ */
+type RelationData<T> = {
+    pairsMap: Map<number | string | Relation<any>, T>
+    initStore: (eid: EntityId) => T
+    exclusiveRelation: boolean
+    autoRemoveSubject: boolean
+    onTargetRemoved: OnTargetRemovedCallback
+}
+
+/**
+ * Type definition for a Relation function.
+ * @template T
+ * @typedef {function} Relation
+ * @param {RelationTarget} target - The target of the relation.
+ * @returns {T} The relation component.
+ */
+export type Relation<T> = (target: RelationTarget) => T
+
+/**
+ * Creates a base relation.
+ * @template T
+ * @returns {Relation<T>} The created base relation.
+ */
+const createBaseRelation = <T>(): Relation<T> => {
+    const data = {
+        pairsMap: new Map(),
+        initStore: undefined,
+        exclusiveRelation: false,
+        autoRemoveSubject: false,
+        onTargetRemoved: undefined
+    }
+    const relation = (target: RelationTarget): T => {
+        if (target === undefined) throw Error('Relation target is undefined')
+        const normalizedTarget = target === '*' ? Wildcard : target
+        if (!data.pairsMap.has(normalizedTarget)) {
+            const component = data.initStore ? data.initStore(target) : {} as T
+            defineHiddenProperty(component, $relation, relation)
+            defineHiddenProperty(component, $pairTarget, normalizedTarget)
+            defineHiddenProperty(component, $isPairComponent, true)
+            data.pairsMap.set(normalizedTarget, component)
+        }
+
+        return data.pairsMap.get(normalizedTarget)!
+    }
+
+    defineHiddenProperty(relation, $relationData, data)
+
+    return relation as Relation<T>
+}
+
+/**
+ * Adds a store to a relation.
+ * @template T
+ * @param {function(): T} createStore - Function to create the store.
+ * @returns {function(Relation<T>): Relation<T>} A function that modifies the relation.
+ */
+export const withStore = <T>(createStore: (eid: EntityId) => T) => (relation: Relation<T>): Relation<T> => {
+    const ctx = relation[$relationData] as RelationData<T>
+    ctx.initStore = createStore
+    return relation
+}
+
+/**
+ * Makes a relation exclusive.
+ * @template T
+ * @param {Relation<T>} relation - The relation to make exclusive.
+ * @returns {Relation<T>} The modified relation.
+ */
+export const makeExclusive = <T>(relation: Relation<T>): Relation<T> => {
+    const ctx = relation[$relationData] as RelationData<T>
+    ctx.exclusiveRelation = true
+    return relation
+}
+
+/**
+ * Adds auto-remove subject behavior to a relation.
+ * @template T
+ * @param {Relation<T>} relation - The relation to modify.
+ * @returns {Relation<T>} The modified relation.
+ */
+export const withAutoRemoveSubject = <T>(relation: Relation<T>): Relation<T> => {
+    const ctx = relation[$relationData] as RelationData<T>
+    ctx.autoRemoveSubject = true
+    return relation
+}
+
+/**
+ * Adds an onTargetRemoved callback to a relation.
+ * @template T
+ * @param {OnTargetRemovedCallback} onRemove - The callback to add.
+ * @returns {function(Relation<T>): Relation<T>} A function that modifies the relation.
+ */
+export const withOnTargetRemoved = <T>(onRemove: OnTargetRemovedCallback) => (relation: Relation<T>): Relation<T> => {
+    const ctx = relation[$relationData] as RelationData<T>
+    ctx.onTargetRemoved = onRemove
+    return relation
+}
+
+// TODO: withSetter
+/**
+ * Adds validation to a relation.
+ * @template T
+ * @param {function(T): boolean} validateFn - The validation function.
+ * @returns {function(Relation<T>): Relation<T>} A function that modifies the relation.
+ */
+const withValidation = <T>(validateFn: (value: T) => boolean) => (relation: Relation<T>): Relation<T> => {
+    const originalRelation = relation
+    return ((target: RelationTarget): T => {
+        const component = originalRelation(target)
+        if (!validateFn(component)) {
+            throw new Error('Validation failed for relation component')
+        }
+        return component
+    }) as Relation<T>
+}
+
+/**
+ * Creates a pair from a relation and a target.
+ * @template T
+ * @param {Relation<T>} relation - The relation.
+ * @param {RelationTarget} target - The target.
+ * @returns {T} The created pair.
+ * @throws {Error} If the relation is undefined.
+ */
+export const Pair = <T>(relation: Relation<T>, target: RelationTarget): T => {
+    if (relation === undefined) throw Error('Relation is undefined')
+    return relation(target)
+}
+
+/**
+ * Gets the relation targets for an entity.
+ * @param {World} world - The world object.
+ * @param {Relation<any>} relation - The relation to get targets for.
+ * @param {number} eid - The entity ID.
+ * @returns {Array<any>} An array of relation targets.
+ */
+export const getRelationTargets = (world: World, eid: EntityId, relation: Relation<any>): number[] => {
+	const components = getEntityComponents(world, eid)
+	const targets = []
+	for (const c of components) {
+		if (c[$relation] === relation && c[$pairTarget] !== Wildcard && !isRelation(c[$pairTarget])) {
+			targets.push(c[$pairTarget])
+		}
+	}
+	return targets
+}
+
+/**
+ * Creates a new relation.
+ * @template T
+ * @param {...Array<function(Relation<T>): Relation<T>>} modifiers - Modifier functions for the relation.
+ * @returns {Relation<T>} The created relation.
+ */
+export function createRelation<T>(...modifiers: Array<(relation: Relation<T>) => Relation<T>>): Relation<T>
+
+/**
+ * Creates a new relation with options.
+ * @template T
+ * @param {Object} options - Options for creating the relation.
+ * @param {function(): T} [options.store] - Function to create the store.
+ * @param {boolean} [options.exclusive] - Whether the relation is exclusive.
+ * @param {boolean} [options.autoRemoveSubject] - Whether to auto-remove the subject.
+ * @param {OnTargetRemovedCallback} [options.onTargetRemoved] - Callback for when a target is removed.
+ * @returns {Relation<T>} The created relation.
+ */
+export function createRelation<T>(options: {
+    store?: () => T
+    exclusive?: boolean
+    autoRemoveSubject?: boolean
+    onTargetRemoved?: OnTargetRemovedCallback
+}): Relation<T>
+export function createRelation<T>(
+    ...args: Array<(relation: Relation<T>) => Relation<T>> | [{
+        store?: () => T
+        exclusive?: boolean
+        autoRemoveSubject?: boolean
+        onTargetRemoved?: OnTargetRemovedCallback
+    }]
+): Relation<T> {
+    if (args.length === 1 && typeof args[0] === 'object') {
+        const { store, exclusive, autoRemoveSubject, onTargetRemoved } = args[0]
+        const modifiers = [
+            store && withStore(store),
+            exclusive && makeExclusive,
+            autoRemoveSubject && withAutoRemoveSubject,
+            onTargetRemoved && withOnTargetRemoved(onTargetRemoved)
+        ].filter(Boolean) as Array<(relation: Relation<T>) => Relation<T>>
+        return modifiers.reduce((acc, modifier) => modifier(acc), createBaseRelation<T>())
+    } else {
+        const modifiers = args as Array<(relation: Relation<T>) => Relation<T>>
+        return modifiers.reduce((acc, modifier) => modifier(acc), createBaseRelation<T>())
+    }
+}
+
+/**
+ * Symbol used to mark a relation as a wildcard relation
+ */
+export const $wildcard = Symbol.for('bitecs-wildcard')
+
+/**
+ * Creates a wildcard relation that matches any target.
+ * @template T
+ * @returns {Relation<T>} The created wildcard relation.
+ */
+export function createWildcardRelation<T>(): Relation<T> {
+    const relation = createBaseRelation<T>()
+    Object.defineProperty(relation, $wildcard, {
+        value: true,
+        enumerable: false,
+        writable: false,
+        configurable: false
+    })
+    return relation
+}
+
+/**
+ * Gets the singleton wildcard instance.
+ * @returns {Relation<any>} The global wildcard relation instance.
+ */
+export function getWildcard(): Relation<any> {
+    const GLOBAL_WILDCARD = Symbol.for('bitecs-global-wildcard')
+    
+    if (!(globalThis as any)[GLOBAL_WILDCARD]) {
+        (globalThis as any)[GLOBAL_WILDCARD] = createWildcardRelation()
+    }
+    
+    return (globalThis as any)[GLOBAL_WILDCARD]
+}
+
+/**
+ * Wildcard relation.
+ * @type {Relation<any>}
+ */
+export const Wildcard = getWildcard()
+
+/**
+ * Creates an IsA relation.
+ * @template T
+ * @returns {Relation<T>} The created IsA relation.
+ */
+export function createIsARelation<T>(): Relation<T> {
+    return createBaseRelation<T>()
+}
+
+/**
+ * Gets the singleton IsA instance.
+ * @returns {Relation<any>} The global IsA relation instance.
+ */
+export function getIsA(): Relation<any> {
+    const GLOBAL_ISA = Symbol.for('bitecs-global-isa')
+    
+    if (!(globalThis as any)[GLOBAL_ISA]) {
+        (globalThis as any)[GLOBAL_ISA] = createIsARelation()
+    }
+    
+    return (globalThis as any)[GLOBAL_ISA]
+}
+
+/**
+ * IsA relation.
+ * @type {Relation<any>}
+ */
+export const IsA = getIsA()
+
+/**
+ * Checks if a relation is a wildcard relation.
+ * @param {any} relation - The relation to check.
+ * @returns {boolean} True if the relation is a wildcard relation, false otherwise.
+ */
+export function isWildcard(relation: any): boolean {
+    if (!relation) return false
+    const symbols = Object.getOwnPropertySymbols(relation)
+    return symbols.includes($wildcard)
+}
+
+/**
+ * Checks if a component is a relation.
+ * @param {any} component - The component to check.
+ * @returns {boolean} True if the component is a relation, false otherwise.
+ */
+export function isRelation(component: any): boolean {
+    if (!component) return false
+    const symbols = Object.getOwnPropertySymbols(component)
+    return symbols.includes($relationData)
+}
+
+
+../../src/core/Hierarchy.ts
+import { World, InternalWorld, $internal } from './World'
+import { EntityId } from './Entity'
+import { ComponentRef } from './Component'
+import { getRelationTargets, Wildcard, Pair } from './Relation'
+import { query, queryHash, queryInternal, type QueryResult } from './Query'
+import { createSparseSet, createUint32SparseSet, type SparseSet } from './utils/SparseSet'
+
+// Constants
+const MAX_HIERARCHY_DEPTH = 64 // Prevent stack overflow in deep hierarchies
+const INVALID_DEPTH = 0xFFFFFFFF // 32-bit max value indicates uncomputed depth
+const DEFAULT_BUFFER_GROWTH = 1024 // Growth increment for depth arrays
+
+type HierarchyData = {
+    depths: Uint32Array
+    dirty: SparseSet
+    depthToEntities: Map<number, SparseSet>
+    maxDepth: number
+}
+
+/**
+ * Grows the depths array to accommodate a specific entity
+ */
+function growDepthsArray(hierarchyData: HierarchyData, entity: EntityId): Uint32Array {
+    const { depths } = hierarchyData
+    if (entity < depths.length) return depths
+    
+    const newSize = Math.max(entity + 1, depths.length * 2, depths.length + DEFAULT_BUFFER_GROWTH)
+    const newDepths = new Uint32Array(newSize)
+    newDepths.fill(INVALID_DEPTH)
+    newDepths.set(depths)
+    hierarchyData.depths = newDepths
+    return newDepths
+}
+
+/**
+ * Updates the depthToEntities cache when an entity's depth changes
+ */
+function updateDepthCache(hierarchyData: HierarchyData, entity: EntityId, newDepth: number, oldDepth?: number): void {
+    const { depthToEntities } = hierarchyData
+    
+    // Remove from old depth cache if exists
+    if (oldDepth !== undefined && oldDepth !== INVALID_DEPTH) {
+        const oldSet = depthToEntities.get(oldDepth)
+        if (oldSet) {
+            oldSet.remove(entity)
+            if (oldSet.dense.length === 0) depthToEntities.delete(oldDepth)
+        }
+    }
+    
+    // Add to new depth cache (skip INVALID_DEPTH)
+    if (newDepth !== INVALID_DEPTH) {
+        if (!depthToEntities.has(newDepth)) depthToEntities.set(newDepth, createUint32SparseSet())
+        depthToEntities.get(newDepth)!.add(entity)
+    }
+}
+
+/**
+ * Updates max depth if the new depth is greater
+ */
+function updateMaxDepth(hierarchyData: HierarchyData, depth: number): void {
+    if (depth > hierarchyData.maxDepth) {
+        hierarchyData.maxDepth = depth
+    }
+}
+
+/**
+ * Sets entity depth and updates all related caches
+ */
+function setEntityDepth(hierarchyData: HierarchyData, entity: EntityId, newDepth: number, oldDepth?: number): void {
+    hierarchyData.depths[entity] = newDepth
+    updateDepthCache(hierarchyData, entity, newDepth, oldDepth)
+    updateMaxDepth(hierarchyData, newDepth)
+}
+
+/**
+ * Invalidates hierarchy query cache for a relation
+ */
+function invalidateQueryCache(world: World, relation: ComponentRef): void {
+    const ctx = (world as InternalWorld)[$internal]
+    ctx.hierarchyQueryCache.delete(relation)
+}
+
+/**
+ * Gets hierarchy data for a relation, activating tracking if needed
+ */
+function getHierarchyData(world: World, relation: ComponentRef): HierarchyData {
+    const ctx = (world as InternalWorld)[$internal]
+    
+    if (!ctx.hierarchyActiveRelations.has(relation)) {
+        ctx.hierarchyActiveRelations.add(relation)
+        
+        // Initialize tracking for this relation
+        ensureDepthTracking(world, relation)
+        
+        // Populate depths for all existing entities and their targets
+        populateExistingDepths(world, relation)
+    }
+    
+    return ctx.hierarchyData.get(relation)!
+}
+
+/**
+ * Populates depth calculations for all existing entities with this relation
+ */
+function populateExistingDepths(world: World, relation: ComponentRef): void {
+    const entitiesWithRelation = query(world, [Pair(relation, Wildcard)])
+    
+    // Calculate depths for entities with this relation
+    for (const entity of entitiesWithRelation) {
+        getEntityDepth(world, relation, entity)
+    }
+    
+    // Calculate depths for all relation targets (avoid extra allocation)
+    const processedTargets = new Set<EntityId>()
+    for (const entity of entitiesWithRelation) {
+        for (const target of getRelationTargets(world, entity, relation)) {
+            if (!processedTargets.has(target)) {
+                processedTargets.add(target)
+                getEntityDepth(world, relation, target)
+            }
+        }
+    }
+}
+
+/**
+ * Ensures depth tracking is initialized for a relation. This must be called before
+ * using hierarchy features for a specific relation component.
+ * @param {World} world - The world object.
+ * @param {ComponentRef} relation - The relation component to initialize tracking for.
+ */
+export function ensureDepthTracking(world: World, relation: ComponentRef): void {
+    const ctx = (world as InternalWorld)[$internal]
+    
+    if (!ctx.hierarchyData.has(relation)) {
+        const initialSize = Math.max(DEFAULT_BUFFER_GROWTH, ctx.entityIndex.dense.length * 2)
+        const depthArray = new Uint32Array(initialSize)
+        depthArray.fill(INVALID_DEPTH)
+        
+        ctx.hierarchyData.set(relation, {
+            depths: depthArray,
+            dirty: createSparseSet(),
+            depthToEntities: new Map(),
+            maxDepth: 0
+        })
+    }
+}
+
+/**
+ * Calculates the hierarchy depth of an entity for a given relation. Depth is measured
+ * as the distance from the root entities (entities with no parent relations).
+ * @param {World} world - The world object.
+ * @param {ComponentRef} relation - The relation component to calculate depth for.
+ * @param {EntityId} entity - The entity ID to calculate depth for.
+ * @param {Set<EntityId>} [visited] - Internal set to track visited entities for cycle detection.
+ * @returns {number} The hierarchy depth of the entity.
+ */
+export function calculateEntityDepth(world: World, relation: ComponentRef, entity: EntityId, visited = new Set<EntityId>()): number {
+    if (visited.has(entity)) return 0
+    visited.add(entity)
+    
+    const targets = getRelationTargets(world, entity, relation)
+    if (targets.length === 0) return 0
+    if (targets.length === 1) return getEntityDepthWithVisited(world, relation, targets[0], visited) + 1
+    
+    let minDepth = Infinity
+    for (const target of targets) {
+        const depth = getEntityDepthWithVisited(world, relation, target, visited)
+        if (depth < minDepth) {
+            minDepth = depth
+            if (minDepth === 0) break
+        }
+    }
+    return minDepth === Infinity ? 0 : minDepth + 1
+}
+
+/**
+ * Internal helper to get entity depth with cycle detection
+ */
+function getEntityDepthWithVisited(world: World, relation: ComponentRef, entity: EntityId, visited: Set<EntityId>): number {
+    const ctx = (world as InternalWorld)[$internal]
+    ensureDepthTracking(world, relation)
+    
+    const hierarchyData = ctx.hierarchyData.get(relation)!
+    let { depths } = hierarchyData
+    
+    depths = growDepthsArray(hierarchyData, entity)
+    
+    if (depths[entity] === INVALID_DEPTH) {
+        const depth = calculateEntityDepth(world, relation, entity, visited)
+        setEntityDepth(hierarchyData, entity, depth)
+        return depth
+    }
+    
+    return depths[entity]
+}
+
+/**
+ * Gets the cached depth of an entity, calculating if needed
+ */
+function getEntityDepth(world: World, relation: ComponentRef, entity: EntityId): number {
+    return getEntityDepthWithVisited(world, relation, entity, new Set())
+}
+
+/**
+ * Marks an entity and its children as needing depth recalculation. This is used
+ * internally when hierarchy changes occur.
+ * @param {World} world - The world object.
+ * @param {ComponentRef} relation - The relation component.
+ * @param {EntityId} parent - The parent entity ID.
+ * @param {SparseSet} dirty - The set to mark dirty entities in.
+ * @param {SparseSet} [visited] - Internal set to track visited entities for cycle detection.
+ */
+export function markChildrenDirty(world: World, relation: ComponentRef, parent: EntityId, dirty: SparseSet, visited = createSparseSet()): void {
+    if (visited.has(parent)) return
+    visited.add(parent)
+    
+    const children = query(world, [relation(parent)])
+    for (const child of children) {
+        dirty.add(child)
+        markChildrenDirty(world, relation, child, dirty, visited)
+    }
+}
+
+/**
+ * Updates hierarchy depth when a relation is added. This function is called automatically
+ * when components are added to maintain accurate depth tracking.
+ * @param {World} world - The world object.
+ * @param {ComponentRef} relation - The relation component.
+ * @param {EntityId} entity - The entity ID that had a relation added.
+ * @param {EntityId} [parent] - The parent entity ID in the relation.
+ * @param {Set<EntityId>} [updating] - Internal set to track entities being updated.
+ */
+export function updateHierarchyDepth(
+    world: World, 
+    relation: ComponentRef, 
+    entity: EntityId, 
+    parent?: EntityId,
+    updating = new Set<EntityId>()
+): void {
+    const ctx = (world as InternalWorld)[$internal]
+    
+    // Skip if hierarchy tracking is not active for this relation
+    if (!ctx.hierarchyActiveRelations.has(relation)) {
+        return
+    }
+    ensureDepthTracking(world, relation)
+    
+    const hierarchyData = ctx.hierarchyData.get(relation)!
+    
+    // Prevent recursive updates - entity already being updated in this call stack
+    if (updating.has(entity)) {
+        // Just mark as dirty for later processing
+        hierarchyData.dirty.add(entity)
+        return
+    }
+    
+    updating.add(entity)
+    
+    const { depths, dirty } = hierarchyData
+    
+    // Calculate new depth
+    const newDepth = parent !== undefined ? 
+        getEntityDepth(world, relation, parent) + 1 : 0
+    
+    // Prevent excessive depth (cycle detection)
+    if (newDepth > MAX_HIERARCHY_DEPTH) {
+        return
+    }
+    
+    const oldDepth = depths[entity]
+    setEntityDepth(hierarchyData, entity, newDepth, oldDepth === INVALID_DEPTH ? undefined : oldDepth)
+    
+    // If depth changed, mark children as dirty for recalculation
+    if (oldDepth !== newDepth) {
+        markChildrenDirty(world, relation, entity, dirty, createSparseSet())
+        invalidateQueryCache(world, relation)
+    }
+}
+
+/**
+ * Invalidates hierarchy depth when a relation is removed. This function is called automatically
+ * when components are removed to maintain accurate depth tracking.
+ * @param {World} world - The world object.
+ * @param {ComponentRef} relation - The relation component.
+ * @param {EntityId} entity - The entity ID that had a relation removed.
+ */
+export function invalidateHierarchyDepth(world: World, relation: ComponentRef, entity: EntityId): void {
+    const ctx = (world as InternalWorld)[$internal]
+    
+    // Skip if hierarchy tracking is not active for this relation
+    if (!ctx.hierarchyActiveRelations.has(relation)) {
+        return
+    }
+    
+    const hierarchyData = ctx.hierarchyData.get(relation)!
+    let { depths } = hierarchyData
+    
+    // Expand array if needed
+    depths = growDepthsArray(hierarchyData, entity)
+    
+    invalidateSubtree(world, relation, entity, depths, createSparseSet())
+    invalidateQueryCache(world, relation)
+}
+
+/**
+ * Recursively invalidates an entire subtree
+ */
+function invalidateSubtree(world: World, relation: ComponentRef, entity: EntityId, depths: Uint32Array, visited: SparseSet): void {
+    if (visited.has(entity)) return
+    visited.add(entity)
+    
+    const ctx = (world as InternalWorld)[$internal]
+    const hierarchyData = ctx.hierarchyData.get(relation)!
+    
+    // Invalidate this entity and update cache
+    if (entity < depths.length) {
+        const oldDepth = depths[entity]
+        if (oldDepth !== INVALID_DEPTH) {
+            hierarchyData.depths[entity] = INVALID_DEPTH
+            updateDepthCache(hierarchyData, entity, INVALID_DEPTH, oldDepth)
+        }
+    }
+    
+    // Find and invalidate all children
+    const children = query(world, [relation(entity)])
+    for (const child of children) {
+        invalidateSubtree(world, relation, child, depths, visited)
+    }
+}
+
+/**
+ * Processes all dirty depth calculations for a relation. This ensures all cached
+ * depth values are up to date before performing hierarchy operations.
+ * @param {World} world - The world object.
+ * @param {ComponentRef} relation - The relation component to flush dirty depths for.
+ */
+export function flushDirtyDepths(world: World, relation: ComponentRef): void {
+    const ctx = (world as InternalWorld)[$internal]
+    const hierarchyData = ctx.hierarchyData.get(relation)
+    
+    if (!hierarchyData) return
+    
+    const { dirty, depths } = hierarchyData
+    
+    if (dirty.dense.length === 0) return
+    
+    // Simple approach: just calculate all dirty depths
+    for (const entity of dirty.dense) {
+        if (depths[entity] === INVALID_DEPTH) {
+            const newDepth = calculateEntityDepth(world, relation, entity)
+            setEntityDepth(hierarchyData, entity, newDepth)
+        }
+    }
+    
+    dirty.reset()
+}
+
+/**
+ * Query entities in hierarchical order (depth-based ordering). Returns entities grouped by depth:
+ * all depth 0, then depth 1, then depth 2, etc. This ensures parents always come before their children.
+ * @param {World} world - The world object.
+ * @param {ComponentRef} relation - The relation component that defines the hierarchy.
+ * @param {ComponentRef[]} components - Additional components to filter by.
+ * @param {Object} [options] - Query options.
+ * @param {boolean} [options.buffered] - Whether to return results as Uint32Array instead of number[].
+ * @returns {QueryResult} Array or Uint32Array of entity IDs in hierarchical order.
+ */
+export function queryHierarchy(world: World, relation: ComponentRef, components: ComponentRef[], options: { buffered?: boolean } = {}): QueryResult {
+    const ctx = (world as InternalWorld)[$internal]
+    
+    // Ensure hierarchy is active
+    getHierarchyData(world, relation)
+    
+    // Check cache for this query
+    const queryKey = queryHash(world, [relation, ...components])
+    const cached = ctx.hierarchyQueryCache.get(relation)
+    
+    if (cached && cached.hash === queryKey) {
+        return cached.result
+    }
+    
+    // Update any dirty depths before sorting
+    flushDirtyDepths(world, relation)
+    
+    // Ensure query is cached using existing infrastructure, then get Query object
+    queryInternal(world, components, options)
+    const queryObj = ctx.queriesHashMap.get(queryHash(world, components))!
+    
+    const hierarchyData = ctx.hierarchyData.get(relation)!
+    const { depths } = hierarchyData
+    
+    // Sort the query's sparse set in place - no allocation needed!
+    queryObj.sort((a, b) => {
+        const depthA = depths[a]
+        const depthB = depths[b]
+        return depthA !== depthB ? depthA - depthB : a - b
+    })
+    
+    // Cache this result (dense is already the correct type)
+    const result = options.buffered ? queryObj.dense as Readonly<Uint32Array> : queryObj.dense as readonly EntityId[]
+    ctx.hierarchyQueryCache.set(relation, { hash: queryKey, result: result as QueryResult })
+    
+    return result
+}
+
+/**
+ * Get all entities at a specific depth level in the hierarchy.
+ * @param {World} world - The world object.
+ * @param {ComponentRef} relation - The relation component that defines the hierarchy.
+ * @param {number} depth - The specific depth level to query (0 = root level).
+ * @param {Object} [options] - Query options.
+ * @param {boolean} [options.buffered] - Whether to return results as Uint32Array instead of number[].
+ * @returns {QueryResult} Array or Uint32Array of entity IDs at the specified depth.
+ */
+export function queryHierarchyDepth(world: World, relation: ComponentRef, depth: number, options: { buffered?: boolean } = {}): QueryResult {
+    // Ensure hierarchy is active and get data
+    const hierarchyData = getHierarchyData(world, relation)
+    flushDirtyDepths(world, relation)
+    
+    const entitiesAtDepth = hierarchyData.depthToEntities.get(depth)
+    
+    if (entitiesAtDepth) {
+        return options.buffered ? entitiesAtDepth.dense as Readonly<Uint32Array> : entitiesAtDepth.dense as readonly EntityId[]
+    }
+    
+    return options.buffered ? new Uint32Array(0) as Readonly<Uint32Array> : [] as readonly EntityId[]
+}
+
+/**
+ * Get the hierarchy depth of a specific entity for a given relation.
+ * @param {World} world - The world object.
+ * @param {EntityId} entity - The entity ID to get depth for.
+ * @param {ComponentRef} relation - The relation component that defines the hierarchy.
+ * @returns {number} The depth of the entity (0 = root level, higher numbers = deeper).
+ */
+export function getHierarchyDepth(world: World, entity: EntityId, relation: ComponentRef): number {
+    getHierarchyData(world, relation)
+    return getEntityDepthWithVisited(world, relation, entity, new Set())
+}
+
+/**
+ * Get the maximum depth in the hierarchy for a given relation.
+ * @param {World} world - The world object.
+ * @param {ComponentRef} relation - The relation component that defines the hierarchy.
+ * @returns {number} The maximum depth found in the hierarchy.
+ */
+export function getMaxHierarchyDepth(world: World, relation: ComponentRef): number {
+    const hierarchyData = getHierarchyData(world, relation)
+    return hierarchyData.maxDepth
+}
+
+../../src/core/Query.ts
+import { createSparseSet, createUint32SparseSet, type SparseSet } from './utils/SparseSet'
+import { hasComponent, registerComponent } from './Component'
+import { ComponentRef, ComponentData } from './Component'
+import { World } from "./World"
+import { InternalWorld } from './World'
+import { $internal } from './World'
+import { createObservable } from './utils/Observer'
+import { EntityId, Prefab } from './Entity'
+import { queryHierarchy, queryHierarchyDepth } from './Hierarchy'
+
+/**
+ * @typedef {Readonly<Uint32Array> | readonly EntityId[]} QueryResult
+ * @description The result of a query as a readonly array of entity IDs.
+ */
+export type QueryResult = Readonly<Uint32Array> | readonly EntityId[]
+
+/**
+ * @typedef {Object} QueryOptions
+ * @description Options for configuring query behavior.
+ * @property {boolean} [commit=true] - Whether to commit pending entity removals before querying.
+ * @property {boolean} [buffered=false] - Whether to return results as Uint32Array instead of number[].
+ */
+export interface QueryOptions {
+	commit?: boolean
+	buffered?: boolean
+}
+
+/**
+ * @typedef {Object} Query
+ * @description Represents a query in the ECS using original blazing-fast bitmask evaluation.
+ * @property {ComponentRef[]} allComponents - All components referenced in the query.
+ * @property {ComponentRef[]} orComponents - Components in an OR relationship.
+ * @property {ComponentRef[]} notComponents - Components that should not be present.
+ * @property {Record<number, number>} masks - Bitmasks for each component generation.
+ * @property {Record<number, number>} orMasks - OR bitmasks for each component generation.
+ * @property {Record<number, number>} notMasks - NOT bitmasks for each component generation.
+ * @property {Record<number, number>} hasMasks - HAS bitmasks for each component generation.
+ * @property {number[]} generations - Component generations.
+ * @property {SparseSet} toRemove - Set of entities to be removed.
+ * @property {ReturnType<typeof createObservable>} addObservable - Observable for entity additions.
+ * @property {ReturnType<typeof createObservable>} removeObservable - Observable for entity removals.
+ */
+export type Query = SparseSet & {
+	allComponents: ComponentRef[]
+	orComponents: ComponentRef[]
+	notComponents: ComponentRef[]
+	masks: Record<number, number>
+	orMasks: Record<number, number>
+	notMasks: Record<number, number>
+	hasMasks: Record<number, number>
+	generations: number[]
+	toRemove: SparseSet
+	addObservable: ReturnType<typeof createObservable>
+	removeObservable: ReturnType<typeof createObservable>
+	queues: Record<any, any>
+}
+
+/**
+ * @typedef {'Or' | 'And' | 'Not'} QueryOperatorType
+ * @description Types of query operators.
+ */
+export type QueryOperatorType = 'Or' | 'And' | 'Not'
+/**
+ * Symbol for query operator type.
+ * @type {Symbol}
+ */
+export const $opType = Symbol.for('bitecs-opType')
+
+/**
+ * Symbol for query operator terms.
+ * @type {Symbol}
+ */
+export const $opTerms = Symbol.for('bitecs-opTerms')
+
+/**
+ * @typedef {Object} OpReturnType
+ * @property {symbol} [$opType] - The type of the operator.
+ * @property {symbol} [$opTerms] - The components involved in the operation.
+ */
+export type OpReturnType = {
+	[$opType]: string
+	[$opTerms]: ComponentRef[]
+}
+
+/**
+ * @typedef {Function} QueryOperator
+ * @description A function that creates a query operator.
+ * @param {...ComponentRef} components - The components to apply the operator to.
+ * @returns {OpReturnType} The result of the operator.
+ */
+export type QueryOperator = (...components: ComponentRef[]) => OpReturnType
+
+/**
+ * @typedef {ComponentRef | QueryOperator | HierarchyTerm} QueryTerm
+ * @description A term in a query, either a component reference, query operator, or hierarchy term.
+ */
+export type QueryTerm = ComponentRef | QueryOperator | HierarchyTerm
+
+
+const createOp = (type: string) => (...components: ComponentRef[]) => ({ [$opType]: type, [$opTerms]: components })
+
+export const Or: QueryOperator = createOp('Or')
+export const And: QueryOperator = createOp('And')
+export const Not: QueryOperator = createOp('Not')
+export const Any = Or
+export const All = And
+export const None = Not
+
+// NEW: Hierarchy combinator symbols
+export const $hierarchyType = Symbol.for('bitecs-hierarchyType')
+export const $hierarchyRel = Symbol.for('bitecs-hierarchyRel')
+export const $hierarchyDepth = Symbol.for('bitecs-hierarchyDepth')
+
+/**
+ * @typedef {Object} HierarchyTerm
+ * @description Represents a hierarchy query term for topological ordering.
+ * @property {symbol} [$hierarchyType] - Always 'Hierarchy'.
+ * @property {ComponentRef} [$hierarchyRel] - The relation component for hierarchy.
+ * @property {number} [$hierarchyDepth] - Optional depth limit.
+ */
+export type HierarchyTerm = {
+	[$hierarchyType]: 'Hierarchy'
+	[$hierarchyRel]: ComponentRef
+	[$hierarchyDepth]?: number
+}
+
+/**
+ * @function Hierarchy
+ * @description Creates a hierarchy query term for topological ordering (parents before children).
+ * @param {ComponentRef} relation - The relation component (e.g., ChildOf).
+ * @param {number} [depth] - Optional depth limit.
+ * @returns {HierarchyTerm} The hierarchy term.
+ */
+export const Hierarchy = (relation: ComponentRef, depth?: number): HierarchyTerm => ({
+	[$hierarchyType]: 'Hierarchy',
+	[$hierarchyRel]: relation,
+	[$hierarchyDepth]: depth
+})
+
+/**
+ * @function Cascade
+ * @description Alias for Hierarchy - creates a hierarchy query term for topological ordering.
+ * @param {ComponentRef} relation - The relation component (e.g., ChildOf).
+ * @param {number} [depth] - Optional depth limit.
+ * @returns {HierarchyTerm} The hierarchy term.
+ */
+export const Cascade = Hierarchy
+
+// Query modifier symbols
+export const $modifierType = Symbol.for('bitecs-modifierType')
+
+/**
+ * @typedef {Object} QueryModifier
+ * @description Represents a query modifier that can be mixed into query terms.
+ * @property {symbol} [$modifierType] - The type of modifier ('buffer' | 'nested').
+ */
+export type QueryModifier = {
+	[$modifierType]: 'buffer' | 'nested'
+}
+
+export const asBuffer: QueryModifier = { [$modifierType]: 'buffer' }
+export const isNested: QueryModifier = { [$modifierType]: 'nested' }
+export const noCommit = isNested
+
+/**
+ * @typedef {Function} ObservableHook
+ * @description A function that creates an observable hook for queries.
+ * @param {...QueryTerm} terms - The query terms to observe.
+ * @returns {{type: 'add' | 'remove' | 'set', terms: QueryTerm[]}} The observable hook configuration.
+ */
+export type ObservableHookDef = (...terms: QueryTerm[]) => {
+	[$opType]: 'add' | 'remove' | 'set' | 'get'
+	[$opTerms]: QueryTerm[]
+}
+
+export type ObservableHook = ReturnType<ObservableHookDef>
+
+const createHook = (type: 'add' | 'remove' | 'set' | 'get') => (...terms: QueryTerm[]) => ({ [$opType]: type, [$opTerms]: terms })
+export const onAdd: ObservableHookDef = createHook('add')
+export const onRemove: ObservableHookDef = createHook('remove')
+export const onSet: ObservableHookDef = (component: ComponentRef) => ({ [$opType]: 'set', [$opTerms]: [component] })
+export const onGet: ObservableHookDef = (component: ComponentRef) => ({ [$opType]: 'get', [$opTerms]: [component] })
+
+/**
+ * @function observe
+ * @description Observes changes in entities based on specified components.
+ * @param {World} world - The world object.
+ * @param {ObservableHook} hook - The observable hook.
+ * @param {function(number): any} callback - The callback function to execute when changes occur.
+ * @returns {function(): void} A function to unsubscribe from the observation.
+ */
+export function observe(world: World, hook: ObservableHook, callback: (eid: EntityId, ...args: any[]) => any): () => void {
+	const ctx = (world as InternalWorld)[$internal]
+	const { [$opType]: type, [$opTerms]: components } = hook
+
+	if (type === 'add' || type === 'remove') {
+		const queryData = ctx.queriesHashMap.get(queryHash(world, components)) || registerQuery(world, components)
+		return queryData[type === 'add' ? 'addObservable' : 'removeObservable'].subscribe(callback)
+	}
+	
+	if (type === 'set' || type === 'get') {
+		if (components.length !== 1) throw new Error('Set and Get hooks can only observe a single component')
+		const componentData = ctx.componentMap.get(components[0]) || registerComponent(world, components[0])
+		return componentData[type === 'set' ? 'setObservable' : 'getObservable'].subscribe(callback)
+	}
+
+	throw new Error(`Invalid hook type: ${type}`)
+}
+
+/**
+ * @function queryHash
+ * @description Generates a hash for a query based on its terms.
+ * @param {World} world - The world object.
+ * @param {QueryTerm[]} terms - The query terms.
+ * @returns {string} The generated hash.
+ */
+export const queryHash = (world: World, terms: QueryTerm[]): string => {
+	const ctx = (world as InternalWorld)[$internal]
+	const getComponentId = (component: ComponentRef): number => {
+		if (!ctx.componentMap.has(component)) registerComponent(world, component)
+		return ctx.componentMap.get(component)!.id
+	}
+	const termToString = (term: QueryTerm): string => 
+		$opType in term ? `${term[$opType].toLowerCase()}(${term[$opTerms].map(termToString).sort().join(',')})` : getComponentId(term).toString()
+	
+	return terms.map(termToString).sort().join('-')
+}
+
+/**
+ * @function registerQuery  
+ * @description Registers a new query in the world using unified clause-mask compilation.
+ * @param {World} world - The world object.
+ * @param {QueryTerm[]} terms - The query terms.
+ * @param {Object} [options] - Additional options.
+ * @param {boolean} [options.buffered] - Whether the query should be buffered.
+ * @returns {Query} The registered query.
+ */
+export const registerQuery = (world: World, terms: QueryTerm[], options: { buffered?: boolean } = {}): Query => {
+	const ctx = (world as InternalWorld)[$internal]
+	const hash = queryHash(world, terms)
+
+	const queryComponents: ComponentRef[] = []
+	const collect = (term: QueryTerm) => {
+		if ($opType in term) term[$opTerms].forEach(collect)
+		else {
+			if (!ctx.componentMap.has(term)) registerComponent(world, term)
+			queryComponents.push(term)
+		}
+	}
+	terms.forEach(collect)
+	
+	// Use original simple approach for blazing-fast simple queries
+	// TODO: Add nested combinator support later if needed
+	const components: ComponentRef[] = []
+	const notComponents: ComponentRef[] = []
+	const orComponents: ComponentRef[] = []
+
+	const addToArray = (arr: ComponentRef[], comps: ComponentRef[]) => {
+		comps.forEach(comp => {
+			if (!ctx.componentMap.has(comp)) registerComponent(world, comp)
+			arr.push(comp)
+		})
+	}
+	
+	terms.forEach(term => {
+		if ($opType in term) {
+			const { [$opType]: type, [$opTerms]: comps } = term
+			if (type === 'Not') addToArray(notComponents, comps)
+			else if (type === 'Or') addToArray(orComponents, comps)
+			else if (type === 'And') addToArray(components, comps)
+			else throw new Error(`Nested combinator ${type} not supported yet - use simple queries for best performance`)
+		} else {
+			if (!ctx.componentMap.has(term)) registerComponent(world, term)
+			components.push(term)
+		}
+	})
+
+	const allComponentsData = queryComponents.map(c => ctx.componentMap.get(c)!)
+	const generations = [...new Set(allComponentsData.map(c => c.generationId))]
+	const reduceBitflags = (a: Record<number, number>, c: ComponentData) => (a[c.generationId] = (a[c.generationId] || 0) | c.bitflag, a)
+	
+	const masks = components.map(c => ctx.componentMap.get(c)!).reduce(reduceBitflags, {})
+	const notMasks = notComponents.map(c => ctx.componentMap.get(c)!).reduce(reduceBitflags, {})
+	const orMasks = orComponents.map(c => ctx.componentMap.get(c)!).reduce(reduceBitflags, {})
+	const hasMasks = allComponentsData.reduce(reduceBitflags, {})
+
+	const query = Object.assign(options.buffered ? createUint32SparseSet() : createSparseSet(), {
+		allComponents: queryComponents, orComponents, notComponents, masks, notMasks, orMasks, hasMasks, generations,
+		toRemove: createSparseSet(), addObservable: createObservable(), removeObservable: createObservable(), queues: {}
+	}) as Query
+
+	ctx.queries.add(query)
+
+	ctx.queriesHashMap.set(hash, query)
+
+	allComponentsData.forEach((c) => {
+		c.queries.add(query)
+	})
+
+	if (notComponents.length) ctx.notQueries.add(query)
+
+	const entityIndex = ctx.entityIndex
+	for (let i = 0; i < entityIndex.aliveCount; i++) {
+		const eid = entityIndex.dense[i]
+		if (hasComponent(world, eid, Prefab)) continue
+		const match = queryCheckEntity(world, query, eid)
+		if (match) {
+			queryAddEntity(query, eid)
+		}
+	}
+
+	return query
+}
+
+
+
+/**
+ * @function queryInternal
+ * @description Internal implementation for nested queries.
+ * @param {World} world - The world object.
+ * @param {QueryTerm[]} terms - The query terms.
+ * @param {Object} [options] - Additional options.
+ * @param {boolean} [options.buffered] - Whether the query should be buffered.
+ * @returns {QueryResult} The result of the query.
+ */
+export function queryInternal(world: World, terms: QueryTerm[], options: { buffered?: boolean } = {}): QueryResult {
+	const ctx = (world as InternalWorld)[$internal]
+	const hash = queryHash(world, terms)
+	let queryData = ctx.queriesHashMap.get(hash)
+	if (!queryData) {
+		queryData = registerQuery(world, terms, options)
+	} else if (options.buffered && !('buffer' in queryData.dense)) {
+		queryData = registerQuery(world, terms, { buffered: true })
+	}
+
+	return options.buffered ? queryData.dense as Readonly<Uint32Array> : queryData.dense as readonly EntityId[]
+}
+
+/**
+ * @function query
+ * @description Performs a unified query operation with configurable options.
+ * @param {World} world - The world object.
+ * @param {QueryTerm[]} terms - The query terms.
+ * @param {...QueryModifier} modifiers - Query modifiers (asBuffer, isNested, etc.).
+ * @returns {QueryResult} The result of the query.
+ */
+export function query(world: World, terms: QueryTerm[], ...modifiers: (QueryModifier | QueryOptions)[]): QueryResult {
+	const hierarchyTerm = terms.find(term => term && typeof term === 'object' && $hierarchyType in term) as HierarchyTerm | undefined
+	const regularTerms = terms.filter(term => !(term && typeof term === 'object' && $hierarchyType in term))
+	
+	let buffered = false, commit = true
+	const hasModifiers = modifiers.some(m => m && typeof m === 'object' && $modifierType in m)
+	
+	for (const modifier of modifiers) {
+		if (hasModifiers && modifier && typeof modifier === 'object' && $modifierType in modifier) {
+			const mod = modifier as QueryModifier
+			if (mod[$modifierType] === 'buffer') buffered = true
+			if (mod[$modifierType] === 'nested') commit = false
+		} else if (!hasModifiers) {
+			const opts = modifier as QueryOptions
+			if (opts.buffered !== undefined) buffered = opts.buffered
+			if (opts.commit !== undefined) commit = opts.commit
+		}
+	}
+
+	if (hierarchyTerm) {
+		const { [$hierarchyRel]: relation, [$hierarchyDepth]: depth } = hierarchyTerm
+		return depth !== undefined ? queryHierarchyDepth(world, relation, depth, { buffered }) : queryHierarchy(world, relation, regularTerms, { buffered })
+	}
+
+	if (commit) commitRemovals(world)
+	return queryInternal(world, regularTerms, { buffered })
+}
+
+
+
+/**
+ * @function queryCheckEntity
+ * @description Original blazing-fast query evaluation using simple bitmasks.
+ * @param {World} world - The world object.
+ * @param {Query} query - The query to check against.
+ * @param {number} eid - The entity ID to check.
+ * @returns {boolean} True if the entity matches the query, false otherwise.
+ */
+export function queryCheckEntity(world: World, query: Query, eid: EntityId): boolean {
+	const ctx = (world as InternalWorld)[$internal]
+	const { masks, notMasks, orMasks, generations } = query
+
+	let hasOrMatch = Object.keys(orMasks).length === 0
+
+	for (let i = 0; i < generations.length; i++) {
+		const generationId = generations[i]
+		const qMask = masks[generationId]
+		const qNotMask = notMasks[generationId]
+		const qOrMask = orMasks[generationId]
+		const eMask = ctx.entityMasks[generationId][eid]
+
+		if (qNotMask && (eMask & qNotMask) !== 0) {
+			return false
+		}
+
+		if (qMask && (eMask & qMask) !== qMask) {
+			return false
+		}
+
+		if (qOrMask && (eMask & qOrMask) !== 0) {
+			hasOrMatch = true
+		}
+	}
+
+	return hasOrMatch
+}
+
+
+
+/**
+ * @function queryCheckComponent
+ * @description Checks if a component matches a query.
+ * @param {Query} query - The query to check against.
+ * @param {ComponentData} c - The component data to check.
+ * @returns {boolean} True if the component matches the query, false otherwise.
+ */
+export const queryCheckComponent = (query: Query, c: ComponentData) => {
+	const { generationId, bitflag } = c
+	const { hasMasks } = query
+	const mask = hasMasks[generationId]
+	return (mask & bitflag) === bitflag
+}
+
+/**
+ * @function queryAddEntity
+ * @description Adds an entity to a query.
+ * @param {Query} query - The query to add the entity to.
+ * @param {number} eid - The entity ID to add.
+ */
+export const queryAddEntity = (query: Query, eid: EntityId) => {
+	// If there is a pending removal for this entity in this query, cancel it and emit add again.
+	// This ensures remove-then-add within the same frame produces a fresh onAdd event for observers.
+	if (query.toRemove.has(eid)) {
+		query.toRemove.remove(eid)
+		query.addObservable.notify(eid)
+		return
+	}
+	// Prevent duplicate onAdd notifications when multiple components cause the same entity
+	// to newly satisfy an Or(...) or mixed combinator query within a single update sequence.
+	if (query.has(eid)) return
+
+	query.add(eid)
+	
+	// Notify after the entity is actually added to the query set to reflect state transition.
+	query.addObservable.notify(eid)
+}
+
+/**
+ * @function queryCommitRemovals
+ * @description Commits removals for a query.
+ * @param {Query} query - The query to commit removals for.
+ */
+const queryCommitRemovals = (query: Query) => {
+	for (let i = 0; i < query.toRemove.dense.length; i++) {
+		const eid = query.toRemove.dense[i]
+
+		query.remove(eid)
+	}
+	query.toRemove.reset()
+}
+
+/**
+ * @function commitRemovals
+ * @description Commits all pending removals for queries in the world.
+ * @param {World} world - The world object.
+ */
+export const commitRemovals = (world: World) => {
+	const ctx = (world as InternalWorld)[$internal]
+	if (!ctx.dirtyQueries.size) return
+	ctx.dirtyQueries.forEach(queryCommitRemovals)
+	ctx.dirtyQueries.clear()
+}
+
+/**
+ * @function queryRemoveEntity
+ * @description Removes an entity from a query.
+ * @param {World} world - The world object.
+ * @param {Query} query - The query to remove the entity from.
+ * @param {number} eid - The entity ID to remove.
+ */
+export const queryRemoveEntity = (world: World, query: Query, eid: EntityId) => {
+	const ctx = (world as InternalWorld)[$internal]
+	const has = query.has(eid)
+	if (!has || query.toRemove.has(eid)) return
+	query.toRemove.add(eid)
+	ctx.dirtyQueries.add(query)
+	query.removeObservable.notify(eid)
+}
+
+/**
+ * @function removeQuery
+ * @description Removes a query from the world.
+ * @param {World} world - The world object.
+ * @param {QueryTerm[]} terms - The query terms of the query to remove.
+ */
+export const removeQuery = (world: World, terms: QueryTerm[]) => {
+	const ctx = (world as InternalWorld)[$internal]
+	const hash = queryHash(world, terms)
+	const query = ctx.queriesHashMap.get(hash)
+	if (query) {
+		ctx.queries.delete(query)
+		ctx.queriesHashMap.delete(hash)
+	}
+}
+
+
+../../src/core/Component.ts
+import { entityExists, EntityId, getEntityComponents, Prefab } from './Entity'
+import { queryAddEntity, queryCheckEntity, queryRemoveEntity } from './Query'
+import { Query } from './Query'
+import {
+	IsA,
+	Pair,
+	Wildcard,
+	getRelationTargets,
+	$relationData,
+	$isPairComponent,
+	$pairTarget,
+	$relation
+} from './Relation'
+import { createObservable, Observable } from './utils/Observer'
+import { $internal, InternalWorld, World, WorldContext } from './World'
+import { updateHierarchyDepth, invalidateHierarchyDepth } from './Hierarchy'
+
+/**
+ * Represents a reference to a component.
+ * @typedef {any} ComponentRef
+ */
+export type ComponentRef = any
+
+/**
+ * Represents the data associated with a component.
+ * @interface ComponentData
+ * @property {number} id - The unique identifier for the component.
+ * @property {number} generationId - The generation ID of the component.
+ * @property {number} bitflag - The bitflag used for component masking.
+ * @property {ComponentRef} ref - Reference to the component.
+ * @property {Set<Query>} queries - Set of queries associated with the component.
+ * @property {Observable} setObservable - Observable for component changes.
+ */
+export interface ComponentData {
+	id: number
+	generationId: number
+	bitflag: number
+	ref: ComponentRef
+	queries: Set<Query>
+	setObservable: Observable
+	getObservable: Observable
+}
+
+/**
+ * Registers a component with the world.
+ * @param {World} world - The world object.
+ * @param {ComponentRef} component - The component to register.
+ * @returns {ComponentData} The registered component data.
+ * @throws {Error} If the component is null or undefined.
+ */
+export const registerComponent = (world: World, component: ComponentRef) => {
+	if (!component) {
+		throw new Error(`bitECS - Cannot register null or undefined component`)
+	}
+
+	const ctx = (world as InternalWorld)[$internal]
+	const queries = new Set<Query>()
+
+	const data: ComponentData = {
+		id: ctx.componentCount++,
+		generationId: ctx.entityMasks.length - 1,
+		bitflag: ctx.bitflag,
+		ref: component,
+		queries,
+		setObservable: createObservable(),
+		getObservable: createObservable(),
+	}
+
+	ctx.componentMap.set(component, data)
+
+	ctx.bitflag *= 2
+	if (ctx.bitflag >= 2 ** 31) {
+		ctx.bitflag = 1
+		ctx.entityMasks.push([])
+	}
+
+	return data
+}
+
+/**
+ * Registers multiple components with the world.
+ * @param {World} world - The world object.
+ * @param {ComponentRef[]} components - Array of components to register.
+ */
+export const registerComponents = (world: World, components: ComponentRef[]) => {
+	components.forEach((component) => registerComponent(world, component))
+}
+
+/**
+ * Checks if an entity has a specific component.
+ * @param {World} world - The world object.
+ * @param {number} eid - The entity ID.
+ * @param {ComponentRef} component - The component to check for.
+ * @returns {boolean} True if the entity has the component, false otherwise.
+ */
+export const hasComponent = (world: World, eid: EntityId, component: ComponentRef): boolean => {
+	const ctx = (world as InternalWorld)[$internal]
+	const registeredComponent = ctx.componentMap.get(component)
+	if (!registeredComponent) return false
+
+	const { generationId, bitflag } = registeredComponent
+	const mask = ctx.entityMasks[generationId][eid]
+
+	return (mask & bitflag) === bitflag
+}
+/**
+ * Retrieves the data associated with a component for a specific entity.
+ * @param {World} world - The world object.
+ * @param {EntityId} eid - The entity ID.
+ * @param {ComponentRef} component - The component to retrieve data for.
+ * @returns {any} The component data, or undefined if the component is not found or the entity doesn't have the component.
+ */
+export const getComponent = (world: World, eid: EntityId, component: ComponentRef): any => {
+	const ctx = (world as InternalWorld)[$internal]
+	const componentData = ctx.componentMap.get(component)
+
+	if (!componentData) {
+		return undefined
+	}
+
+	if (!hasComponent(world, eid, component)) {
+		return undefined
+	}
+
+	// Notify observers that this component is being accessed
+	return componentData.getObservable.notify(eid)
+}
+
+/**
+ * Helper function to set component data.
+ * @param {ComponentRef} component - The component to set.
+ * @param {any} data - The data to set for the component.
+ * @returns {{ component: ComponentRef, data: any }} An object containing the component and its data.
+ */
+export const set = <T extends ComponentRef>(component: T, data: any): { component: T, data: any } => ({
+	component,
+	data
+})
+
+/**
+ * Recursvely inherits components from one entity to another.
+ * @param {World} world - The world object.
+ * @param {number} baseEid - The ID of the entity inheriting components.
+ * @param {number} inheritedEid - The ID of the entity being inherited from.
+ * @param {boolean} isFirstSuper - Whether this is the first super in the inheritance chain.
+ */
+const recursivelyInherit = (ctx: WorldContext, world: World, baseEid: EntityId, inheritedEid: EntityId, visited = new Set<EntityId>()): void => {
+	// Guard against circular inheritance
+	if (visited.has(inheritedEid)) return
+	visited.add(inheritedEid)
+	
+	// Add IsA relation first
+	addComponent(world, baseEid, IsA(inheritedEid))
+	
+	// Copy components and their data from this level
+	// This needs to happen before recursing to ancestors so closer ancestors take precedence
+	for (const component of getEntityComponents(world, inheritedEid)) {
+		// TODO: inherit reference vs copy
+		if (component === Prefab) continue
+		
+		// Only add component if entity doesn't already have it
+		// This ensures closer ancestors take precedence
+		if (!hasComponent(world, baseEid, component)) {
+			addComponent(world, baseEid, component)
+			
+			const componentData = ctx.componentMap.get(component)
+			if (componentData?.setObservable) {
+				const data = getComponent(world, inheritedEid, component)
+				componentData.setObservable.notify(baseEid, data)
+			}
+		}
+	}
+	
+	// Then recursively inherit from ancestors
+	// This ensures more distant ancestors don't override closer ones
+	for (const parentEid of getRelationTargets(world, inheritedEid, IsA)) {
+		recursivelyInherit(ctx, world, baseEid, parentEid, visited)
+	}
+}
+
+/**
+ * Represents a component with data to be set on an entity.
+ */
+type ComponentSetter<T = any> = { component: ComponentRef; data: T }
+
+/**
+ * Sets component data on an entity. Always calls the setter observable even if entity already has the component.
+ * @param {World} world - The world object.
+ * @param {EntityId} eid - The entity ID.
+ * @param {ComponentRef} component - The component to set.
+ * @param {any} data - The data to set for the component.
+ * @throws {Error} If the entity does not exist in the world.
+ */
+export const setComponent = (
+  world: World,
+  eid: EntityId,
+  component: ComponentRef,
+  data: any
+): void => {
+  addComponent(world, eid, set(component, data));
+};
+
+/**
+ * Adds a single component to an entity.
+ * @param {World} world - The world object.
+ * @param {EntityId} eid - The entity ID.
+ * @param {ComponentRef | ComponentSetter} componentOrSet - Component to add or set.
+ * @returns {boolean} True if component was added, false if it already existed.
+ * @throws {Error} If the entity does not exist in the world.
+ */
+export const addComponent = (world: World, eid: EntityId, componentOrSet: ComponentRef | ComponentSetter): boolean => {
+	if (!entityExists(world, eid)) {
+		throw new Error(`Cannot add component - entity ${eid} does not exist in the world.`)
+	}
+	
+	const ctx = (world as InternalWorld)[$internal]
+	const component = 'component' in componentOrSet ? componentOrSet.component : componentOrSet
+	const data = 'data' in componentOrSet ? componentOrSet.data : undefined
+
+	if (!ctx.componentMap.has(component)) registerComponent(world, component)
+
+	const componentData = ctx.componentMap.get(component)!
+	
+	// If entity already has component, just call setter and return false
+	if (hasComponent(world, eid, component)) {
+		if (data !== undefined) {
+			componentData.setObservable.notify(eid, data)
+		}
+		return false
+	}
+
+	const { generationId, bitflag, queries } = componentData
+
+	ctx.entityMasks[generationId][eid] |= bitflag
+
+	if (!hasComponent(world, eid, Prefab)) {
+		queries.forEach((queryData: Query) => {
+			const match = queryCheckEntity(world, queryData, eid)
+
+			if (match) queryAddEntity(queryData, eid)
+			else queryRemoveEntity(world, queryData, eid)
+		})
+	}
+	ctx.entityComponents.get(eid)!.add(component)
+
+	// Call setter AFTER component is added and onAdd callbacks have fired
+	if (data !== undefined) {
+		componentData.setObservable.notify(eid, data)
+	}
+	if (component[$isPairComponent]) {
+		const relation = component[$relation]
+		const target = component[$pairTarget]
+
+		// Add both Wildcard pairs for relation and target
+		addComponents(world, eid, Pair(relation, Wildcard), Pair(Wildcard, target))
+
+		// For non-Wildcard targets, add Wildcard pair to track relation targets
+		if (typeof target === 'number') {
+			// Add Wildcard pair for target being a relation target
+			addComponents(world, target, Pair(Wildcard, eid), Pair(Wildcard, relation))
+			// Track entities with relations for autoRemoveSubject
+			ctx.entitiesWithRelations.add(target)
+			ctx.entitiesWithRelations.add(eid)
+		}
+
+		// add target to a set to make autoRemoveSubject checks faster
+		ctx.entitiesWithRelations.add(target)
+
+		const relationData = relation[$relationData]
+		if (relationData.exclusiveRelation === true && target !== Wildcard) {
+			const oldTarget = getRelationTargets(world, eid, relation)[0]
+			if (oldTarget !== undefined && oldTarget !== null && oldTarget !== target) {
+				removeComponent(world, eid, relation(oldTarget))
+			}
+		}
+
+		if (relation === IsA) {
+			const inheritedTargets = getRelationTargets(world, eid, IsA)
+			for (const inherited of inheritedTargets) {
+				recursivelyInherit(ctx, world, eid, inherited)
+			}
+		}
+
+		// Update hierarchy depth tracking for this relation
+		updateHierarchyDepth(world, relation, eid, typeof target === 'number' ? target : undefined)
+	}
+
+	return true
+}
+
+/**
+ * Adds multiple components to an entity.
+ * @param {World} world - The world object.
+ * @param {EntityId} eid - The entity ID.
+ * @param {(ComponentRef | ComponentSetter)[] | ComponentRef | ComponentSetter} components - Components to add or set (array or spread args).
+ * @throws {Error} If the entity does not exist in the world.
+ */
+export function addComponents(world: World, eid: EntityId, components: (ComponentRef | ComponentSetter)[]): void;
+export function addComponents(world: World, eid: EntityId, ...components: (ComponentRef | ComponentSetter)[]): void;
+export function addComponents(world: World, eid: EntityId, ...args: any[]): void {
+	const components = Array.isArray(args[0]) ? args[0] : args
+	components.forEach((componentOrSet: ComponentRef | ComponentSetter) => {
+		addComponent(world, eid, componentOrSet)
+	})
+}
+
+/**
+ * Removes one or more components from an entity.
+ * @param {World} world - The world object.
+ * @param {number} eid - The entity ID.
+ * @param {...ComponentRef} components - Components to remove.
+ * @throws {Error} If the entity does not exist in the world.
+ */
+export const removeComponent = (world: World, eid: EntityId, ...components: ComponentRef[]) => {
+	const ctx = (world as InternalWorld)[$internal]
+	if (!entityExists(world, eid)) {
+		throw new Error(`Cannot remove component - entity ${eid} does not exist in the world.`)
+	}
+
+	components.forEach(component => {
+		if (!hasComponent(world, eid, component)) return
+
+		const componentNode = ctx.componentMap.get(component)!
+		const { generationId, bitflag, queries } = componentNode
+
+		ctx.entityMasks[generationId][eid] &= ~bitflag
+
+		queries.forEach((queryData: Query) => {
+			queryData.toRemove.remove(eid)
+
+			const match = queryCheckEntity(world, queryData, eid)
+
+			if (match) queryAddEntity(queryData, eid)
+			else queryRemoveEntity(world, queryData, eid)
+		})
+
+		ctx.entityComponents.get(eid)!.delete(component)
+
+		if (component[$isPairComponent]) {
+			const target = component[$pairTarget]
+			const relation = component[$relation]
+			
+			// Invalidate hierarchy depth tracking for this relation
+			invalidateHierarchyDepth(world, relation, eid)
+			
+			// Remove Wildcard pair from subject
+			removeComponent(world, eid, Pair(Wildcard, target))
+
+			// Remove Wildcard pairs from target (if target is an entity)
+			if (typeof target === 'number' && entityExists(world, target)) {
+				removeComponent(world, target, Pair(Wildcard, eid))
+				removeComponent(world, target, Pair(Wildcard, relation))
+			}
+
+			// Remove relation Wildcard pair if no other targets
+			const otherTargets = getRelationTargets(world, eid, relation)
+			if (otherTargets.length === 0) {
+				removeComponent(world, eid, Pair(relation, Wildcard))
+			}
+		}
+	})
+}
+
+/**
+ * Removes one or more components from an entity. This is an alias for removeComponent.
+ * @param {World} world - The world object.
+ * @param {EntityId} eid - The entity ID.
+ * @param {...ComponentRef} components - Components to remove.
+ * @throws {Error} If the entity does not exist in the world.
+ */
+export const removeComponents = removeComponent
+
+
+../../src/core/Entity.ts
+import { addComponent, removeComponent, addComponents } from './Component'
+import {
+	query,
+	noCommit,
+	queryAddEntity,
+	queryCheckEntity,
+	queryRemoveEntity,
+} from './Query'
+import { Pair, Wildcard, $isPairComponent, $relation, $pairTarget, $relationData } from './Relation'
+import { World } from "./World"
+import { InternalWorld } from './World'
+import { addEntityId, isEntityIdAlive, removeEntityId } from './EntityIndex'
+import { $internal } from './World'
+import { ComponentRef } from './Component'
+
+export type EntityId = number
+
+export const Prefab = {}
+
+/**
+ * Creates a new prefab entity in the world. Prefabs are special entities marked with the Prefab component
+ * that are excluded from normal queries and can be used as templates for creating other entities.
+ * @param {World} world - The world object to create the prefab in.
+ * @returns {EntityId} The entity ID of the created prefab.
+ */
+export const addPrefab = (world: World): EntityId => {
+	const eid = addEntity(world)
+
+	addComponent(world, eid, Prefab)
+
+	return eid
+}
+
+/**
+ * Adds a new entity to the specified world.
+ *
+ * @param {World} world
+ * @returns {number} eid
+ */
+export function addEntity(world: World): EntityId
+export function addEntity(world: World, ...components: any[]): EntityId
+export function addEntity(world: World, ...components: any[]): EntityId {
+	const ctx = (world as InternalWorld)[$internal]
+	const eid = addEntityId(ctx.entityIndex)
+
+	ctx.notQueries.forEach((q) => {
+		const match = queryCheckEntity(world, q, eid)
+		if (match) queryAddEntity(q, eid)
+	})
+
+	ctx.entityComponents.set(eid, new Set())
+
+	if (components.length > 0) {
+		addComponents(world, eid, components as any)
+	}
+
+	return eid
+}
+
+/**
+ * Removes an existing entity from the specified world.
+ *
+ * @param {World} world
+ * @param {number} eid
+ */
+
+export const removeEntity = (world: World, eid: EntityId) => {
+	const ctx = (world as InternalWorld)[$internal]
+	// Check if entity is already removed
+	if (!isEntityIdAlive(ctx.entityIndex, eid)) return
+
+	// Remove relation components from entities that have a relation to this one, breadth-first
+	// e.g. addComponent(world, child, ChildOf(parent))
+	// when parent is removed, we need to remove the child
+	const removalQueue = [eid]
+	const processedEntities = new Set()
+    while (removalQueue.length > 0) {
+        
+		const currentEid = removalQueue.shift()!
+        if (processedEntities.has(currentEid)) continue
+        processedEntities.add(currentEid)
+
+        const componentRemovalQueue = []
+
+		if (ctx.entitiesWithRelations.has(currentEid)) {
+			for (const subject of query(world, [Wildcard(currentEid)], noCommit)) {
+				if (!entityExists(world, subject)) {
+					continue
+				}
+
+				for (const component of ctx.entityComponents.get(subject)!) {
+					if (!component[$isPairComponent]) {
+						continue
+					}
+
+					const relation = component[$relation]
+					const relationData = relation[$relationData]
+					componentRemovalQueue.push(() => removeComponent(world, subject, Pair(Wildcard, currentEid)))
+
+					if (component[$pairTarget] === currentEid) {
+						componentRemovalQueue.push(() => removeComponent(world, subject, component))
+						if (relationData.autoRemoveSubject) {
+							removalQueue.push(subject)
+						}
+						if (relationData.onTargetRemoved) {
+							componentRemovalQueue.push(() => relationData.onTargetRemoved(world, subject, currentEid))
+						}
+					}
+				}
+			}
+
+			ctx.entitiesWithRelations.delete(currentEid)
+		}
+
+        for (const removeOperation of componentRemovalQueue) {
+            removeOperation()
+        }
+
+		for (const eid of removalQueue) {
+			removeEntity(world, eid)
+		}
+
+		// Remove entity from all queries
+		for (const query of ctx.queries) {
+			queryRemoveEntity(world, query, currentEid)
+		}
+
+		// Free the entity ID
+		removeEntityId(ctx.entityIndex, currentEid)
+
+		// Remove all entity state from world
+		ctx.entityComponents.delete(currentEid)
+
+		// Clear entity bitmasks
+		for (let i = 0; i < ctx.entityMasks.length; i++) {
+			ctx.entityMasks[i][currentEid] = 0
+		}
+	}
+}
+
+/**
+ *  Returns an array of components that an entity possesses.
+ *
+ * @param {*} world
+ * @param {*} eid
+ */
+export const getEntityComponents = (world: World, eid: EntityId): ComponentRef[] => {
+	const ctx = (world as InternalWorld)[$internal]
+	if (eid === undefined) throw new Error(`getEntityComponents: entity id is undefined.`)
+	if (!isEntityIdAlive(ctx.entityIndex, eid))
+		throw new Error(`getEntityComponents: entity ${eid} does not exist in the world.`)
+	return Array.from(ctx.entityComponents.get(eid)!)
+}
+
+/**
+ * Checks the existence of an entity in a world
+ *
+ * @param {World} world
+ * @param {number} eid
+ */
+export const entityExists = (world: World, eid: EntityId) => isEntityIdAlive((world as InternalWorld)[$internal].entityIndex, eid)
+
+
+../../src/core/utils/pipe.ts
+type Func = (...args: any) => any
+export const pipe = <T extends Func, U extends Func, R extends Func>
+    (...functions: [T, ...U[], R]): ((...args: Parameters<T>) => ReturnType<R>) => {
+    return (...args: Parameters<T>): ReturnType<R> => 
+        functions.reduce((result, fn) => [fn(...result)], args as any)[0]
+}
+
+
+../../src/core/utils/soa.ts
+export const soa = <S extends Record<string, unknown>>(spec: S): S => spec as S
+
+// export function aos<T>(): T[]
+// export function aos<T, S extends Record<string, unknown>>(spec: S): T[] & S
+export function aos<T, S extends Record<string, unknown> = Record<string, unknown>>(spec?: S): T[] & S {
+    const base = [] as T[]
+    return spec ? Object.assign(base, spec) : (base as T[] & S)
+}
+
+
+
+
+Babylon.js 8.30.0
+Copyright (c) Microsoft Corporation and contributors
+# Apache License 2.0 (Apache)
+
+Apache License
+Version 2.0, January 2004
+<http://www.apache.org/licenses/>
+
+TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+## Definitions
+
+"License" shall mean the terms and conditions for use, reproduction, and distribution as defined by Sections 1 through 9 of this document.
+
+"Licensor" shall mean the copyright owner or entity authorized by the copyright owner that is granting the License.
+
+"Legal Entity" shall mean the union of the acting entity and all other entities that control, are controlled by, or are under common control with that entity. For the purposes of this definition, "control" means (i) the power, direct or indirect, to cause the direction or management of such entity, whether by contract or otherwise, or (ii) ownership of fifty percent (50%) or more of the outstanding shares, or (iii) beneficial ownership of such entity.
+
+"You" (or "Your") shall mean an individual or Legal Entity exercising permissions granted by this License.
+
+"Source" form shall mean the preferred form for making modifications, including but not limited to software source code, documentation source, and configuration files.
+
+"Object" form shall mean any form resulting from mechanical transformation or translation of a Source form, including but not limited to compiled object code, generated documentation, and conversions to other media types.
+
+"Work" shall mean the work of authorship, whether in Source or Object form, made available under the License, as indicated by a copyright notice that is included in or attached to the work (an example is provided in the Appendix below).
+
+"Derivative Works" shall mean any work, whether in Source or Object form, that is based on (or derived from) the Work and for which the editorial revisions, annotations, elaborations, or other modifications represent, as a whole, an original work of authorship. For the purposes of this License, Derivative Works shall not include works that remain separable from, or merely link (or bind by name) to the interfaces of, the Work and Derivative Works thereof.
+
+"Contribution" shall mean any work of authorship, including the original version of the Work and any modifications or additions to that Work or Derivative Works thereof, that is intentionally submitted to Licensor for inclusion in the Work by the copyright owner or by an individual or Legal Entity authorized to submit on behalf of the copyright owner. For the purposes of this definition, "submitted" means any form of electronic, verbal, or written communication sent to the Licensor or its representatives, including but not limited to communication on electronic mailing lists, source code control systems, and issue tracking systems that are managed by, or on behalf of, the Licensor for the purpose of discussing and improving the Work, but excluding communication that is conspicuously marked or otherwise designated in writing by the copyright owner as "Not a Contribution."
+
+"Contributor" shall mean Licensor and any individual or Legal Entity on behalf of whom a Contribution has been received by Licensor and subsequently incorporated within the Work.
+
+## Grant of Copyright License
+
+Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare Derivative Works of, publicly display, publicly perform, sublicense, and distribute the Work and such Derivative Works in Source or Object form.
+
+## Grant of Patent License
+
+Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable (except as stated in this section) patent license to make, have made, use, offer to sell, sell, import, and otherwise transfer the Work, where such license applies only to those patent claims licensable by such Contributor that are necessarily infringed by their Contribution(s) alone or by combination of their Contribution(s) with the Work to which such Contribution(s) was submitted. If You institute patent litigation against any entity (including a cross-claim or counterclaim in a lawsuit) alleging that the Work or a Contribution incorporated within the Work constitutes direct or contributory patent infringement, then any patent licenses granted to You under this License for that Work shall terminate as of the date such litigation is filed.
+
+## Redistribution
+
+You may reproduce and distribute copies of the Work or Derivative Works thereof in any medium, with or without modifications, and in Source or Object form, provided that You meet the following conditions:
+
+1. You must give any other recipients of the Work or Derivative Works a copy of this License; and
+
+2. You must cause any modified files to carry prominent notices stating that You changed the files; and
+
+3. You must retain, in the Source form of any Derivative Works that You distribute, all copyright, patent, trademark, and attribution notices from the Source form of the Work, excluding those notices that do not pertain to any part of the Derivative Works; and
+
+4. If the Work includes a "NOTICE" text file as part of its distribution, then any Derivative Works that You distribute must include a readable copy of the attribution notices contained within such NOTICE file, excluding those notices that do not pertain to any part of the Derivative Works, in at least one of the following places: within a NOTICE text file distributed as part of the Derivative Works; within the Source form or documentation, if provided along with the Derivative Works; or, within a display generated by the Derivative Works, if and wherever such third-party notices normally appear. The contents of the NOTICE file are for informational purposes only and do not modify the License. You may add Your own attribution notices within Derivative Works that You distribute, alongside or as an addendum to the NOTICE text from the Work, provided that such additional attribution notices cannot be construed as modifying the License.
+
+You may add Your own copyright statement to Your modifications and may provide additional or different license terms and conditions for use, reproduction, or distribution of Your modifications, or for any such Derivative Works as a whole, provided Your use, reproduction, and distribution of the Work otherwise complies with the conditions stated in this License.
+
+## Submission of Contributions
+
+Unless You explicitly state otherwise, any Contribution intentionally submitted for inclusion in the Work by You to the Licensor shall be under the terms and conditions of this License, without any additional terms or conditions. Notwithstanding the above, nothing herein shall supersede or modify the terms of any separate license agreement you may have executed with Licensor regarding such Contributions.
+
+## Trademarks
+
+This License does not grant permission to use the trade names, trademarks, service marks, or product names of the Licensor, except as required for reasonable and customary use in describing the origin of the Work and reproducing the content of the NOTICE file.
+
+## Disclaimer of Warranty
+
+Unless required by applicable law or agreed to in writing, Licensor provides the Work (and each Contributor provides its Contributions) on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied, including, without limitation, any warranties or conditions of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A PARTICULAR PURPOSE. You are solely responsible for determining the appropriateness of using or redistributing the Work and assume any risks associated with Your exercise of permissions under this License.
+
+## Limitation of Liability
+
+In no event and under no legal theory, whether in tort (including negligence), contract, or otherwise, unless required by applicable law (such as deliberate and grossly negligent acts) or agreed to in writing, shall any Contributor be liable to You for damages, including any direct, indirect, special, incidental, or consequential damages of any character arising as a result of this License or out of the use or inability to use the Work (including but not limited to damages for loss of goodwill, work stoppage, computer failure or malfunction, or any and all other commercial damages or losses), even if such Contributor has been advised of the possibility of such damages.
+
+## Accepting Warranty or Additional Liability
+
+While redistributing the Work or Derivative Works thereof, You may choose to offer, and charge a fee for, acceptance of support, warranty, indemnity, or other liability obligations and/or rights consistent with this License. However, in accepting such obligations, You may act only on Your own behalf and on Your sole responsibility, not on behalf of any other Contributor, and only if You agree to indemnify, defend, and hold each Contributor harmless for any liability incurred by, or claims asserted against, such Contributor by reason of your accepting any such warranty or additional liability.

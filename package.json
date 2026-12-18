@@ -1,0 +1,29 @@
+{
+  "name": "kingdom-frontier",
+  "version": "1.4.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "stress": "node studio/stress.mjs",
+    "test": "node test.mjs && node test11.mjs && node test12.mjs && node test13.mjs && node test14.mjs && node test19.mjs && node test20.mjs && node test21.mjs && node test22.mjs && node test23.mjs && node test24.mjs && node test241.mjs && node test242.mjs && node test243.mjs",
+    "vendor": "node studio/vendor.mjs",
+    "maps": "node studio/maps.mjs",
+    "offline": "node offline.mjs Kingdom-Frontier-Web-v1.4.html",
+    "forge": "bash studio/foundry/build.sh",
+    "realm": "node studio/realm.mjs",
+    "patrol": "node studio/patrol.mjs"
+  },
+  "dependencies": {
+    "bitecs": "0.4.0",
+    "easystarjs": "0.4.4",
+    "howler": "2.2.4",
+    "pixi.js-legacy": "7.4.3",
+    "rbush": "3.0.1",
+    "yuka": "0.7.8",
+    "@babylonjs/core": "8.30.0"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "0.1.80",
+    "esbuild": "0.25.5"
+  }
+}
