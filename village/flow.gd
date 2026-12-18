@@ -106,7 +106,7 @@ func detour(start: Vector2i, occupied: Dictionary, crossings: Dictionary, slots:
 	var queue: Array[Vector2i] = [start]
 	var via := {start: start}
 	var front := 0
-	while front < queue.size():
+	while front < queue.size() and front<120:
 		var a := queue[front]
 		front += 1
 		for b: Vector2i in edges[a]:

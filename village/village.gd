@@ -569,6 +569,16 @@ func draw_overlay() -> void:
 	draw_set_transform(display_origin,0,Vector2.ONE*zoom)
 	if not preview: draw_texture_rect(mist.paint(g.sight),Rect2(Vector2.ZERO,WORLD),false)
 	CommandHud.pulses(self,false)
+	for id in selected:
+		var p:Sim.Piece=g.forces.get(id)
+		if not p or p.red or p.waypoints.is_empty(): continue
+		var from:=foot(p)
+		for d in [[p.goal]]+p.waypoints:
+			var to:=loc(d[0])
+			draw_dashed_line(from,to,Color("bcf1cdbb"),2.0/zoom,7.0/zoom)
+			draw_circle(to,4/zoom,MINT)
+			from=to
+		break
 	if not atlas and tag_time>0: ellipse(tag_pos,Vector2(24,13)*(1.2-tag_time),MINT,2)
 	for i in g.plans.size():
 		var job:Dictionary=g.plans[i]
@@ -1045,7 +1055,7 @@ func chart() -> void:
 	draw_rect(ATLAS.grow(1),GOLD,false,2)
 	icon("star",Vector2(30,31))
 	text(Vector2(56,40),"王國邊境",23,GOLD)
-	text(Vector2(184,39),"V25.8",18,CREAM)
+	text(Vector2(184,39),"V25.9",18,CREAM)
 	if not started:
 		button(Rect2(269,12,182,40),"自訂遭遇戰  O","setup","",true,17)
 		button(Rect2(459,12,171,40),"地圖種子  %05d"%g.land.number,"setup")
@@ -1435,10 +1445,16 @@ func focus_at(where:Vector2) -> void:
 func look_map() -> void:
 	focus_at((point-MAP.position)/MAP.size*WORLD)
 
-func command() -> void:
+func command(append:=false) -> void:
 	var p:=world(point)
 	var target:=pick(p)
 	if action=="move": target=null
+	if append and not target and action in ["","move"]:
+		g.march(selected,tile(p),true)
+		tag_pos=p
+		tag_time=.76
+		cancel()
+		return
 	if action=="patrol" or (action=="attack" and (not target or not target.red)):
 		field_order(tile(p),"patrol" if action=="patrol" else "advance")
 		return
@@ -1464,10 +1480,11 @@ func click(additive:bool,twice:bool) -> void:
 		elif g.build(place,site(),selected): cancel()
 		return
 	if action!="":
-		command()
+		command(additive)
 		return
 	var a:=pick(p)
-	if a and not a.red and twice and a.kind in [GUARD,WORKER]: selected=ids(a.kind)
+	if a and not a.red and twice and a.kind in [GUARD,WORKER]:
+		selected=ids(a.kind).filter(func(id):return FIELD.has_point(foot(g.things[id])*zoom+offset))
 	elif a and not a.red and additive and a.kind in [GUARD,WORKER]:
 		selected=filtered(GUARD)+filtered(WORKER)
 		if selected.has(a.id): selected.erase(a.id)
@@ -1562,11 +1579,11 @@ func _input(e:InputEvent) -> void:
 					squad(KEY_0+int(zone[1].right(1)),true)
 					return
 			if action!="" or place>=0: cancel()
-			elif MAP.has_point(point): g.order(selected,tile((point-MAP.position)/MAP.size*WORLD))
+			elif MAP.has_point(point): g.march(selected,tile((point-MAP.position)/MAP.size*WORLD),e.shift_pressed)
 			elif FIELD.has_point(point):
 				for zone in zones:
 					if zone[0].has_point(point): return
-				command()
+				command(e.shift_pressed)
 		elif e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			if not FIELD.has_point(point): return
 			following=false

@@ -2,8 +2,8 @@ extends RefCounted
 ## Two alternating local records. Verify the payload before decoding any values.
 ## The map is deterministic. Only data is stored, never scripts, resources or nodes.
 const S=preload("res://settlement.gd")
-const FORMAT:=8
-const CURRENT:="riverwatch_258_"
+const FORMAT:=9
+const CURRENT:="riverwatch_259_"
 const GAME:=["uid","gold","wood","tick","slain","losses","result","formations","recruited",
 	"built","delivered","red_gold","red_wood","red_delivered","red_trained","conquered",
 	"rebuild_after","garrison_index","keep_found","avoid_bridge","deliveries","incidents","warning_tick"]
@@ -38,7 +38,11 @@ static func capture(v) -> Dictionary:
 	var memory:=[]
 	for p in g.things.values(): units.append(fields(p,PIECE))
 	for p in g.known.values(): memory.append(fields(p,PIECE))
-	return {"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
+	var extra:={}
+	for p:S.Piece in g.forces.values():
+		if p.column!=S.INVALID or p.flank!=S.INVALID or not p.waypoints.is_empty():
+			extra[p.id]=[p.column,p.flank,p.waypoints.duplicate(true)]
+	return {"orders":extra,"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
 		"rules":fields(g.rules,S.Rules.SAVED),"control":g.front.control,
 		"delivered_gold":g.delivered_gold,"guards":g.guard_history.duplicate(),
 		"plans":g.plans.duplicate(true),"memory":memory,"explored":g.sight.explored,"front":fields(g.front,FRONT),
@@ -109,6 +113,17 @@ static func restore(data:Dictionary) -> S:
 		if p.kind>=S.WORKER:
 			if g.occupied.has(p.at): return null
 			g.occupied[p.at]=p.id
+	if data.version>=9:
+		if not data.get("orders") is Dictionary: return null
+		for id in data.orders:
+			var p:S.Piece=g.forces.get(id)
+			var extra=data.orders[id]
+			if not p or not extra is Array or extra.size()!=3 or not extra[0] is Vector2i or not extra[1] is Vector2i or not extra[2] is Array or extra[2].size()>12: return null
+			for leg in extra[2]:
+				if not leg is Array or leg.size()!=2 or not leg[0] is Vector2i or not leg[1] is Vector2i: return null
+			p.column=extra[0]
+			p.flank=extra[1]
+			p.waypoints=extra[2].duplicate(true)
 	if data.version>=5:
 		if not data.get("delivered_gold") is int or data.delivered_gold < -1 or data.delivered_gold>g.delivered: return null
 		if not data.get("guards") is Array or data.guards.is_empty() or data.guards.size()>S.HISTORY_LIMIT: return null

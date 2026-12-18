@@ -57,6 +57,9 @@ class Piece:
 	var rally := INVALID
 	var home := INVALID
 	var intercept := INVALID
+	var waypoints:Array=[]
+	var column:=INVALID
+	var flank:=INVALID
 
 	func _init(uid: int, type: int, pos: Vector2i, size: Vector2i) -> void:
 		id = uid
@@ -69,6 +72,9 @@ class Piece:
 		home = pos
 
 	func stop() -> void:
+		waypoints.clear()
+		column=INVALID
+		flank=INVALID
 		task = "idle"
 		target = 0
 		resource = 0
@@ -555,6 +561,19 @@ func move(p: Piece, cell: Vector2i) -> void:
 	p.task="move"
 	p.goal=cell
 
+# Each leg stores the final slot and the common route destination.
+func march(ids:Array,cell:Vector2i,append:bool) -> void:
+	if not append:
+		order(ids,cell)
+		return
+	var troops:Array[Piece]=[]
+	for id in ids:
+		var p:Piece=things.get(id)
+		if p and not p.red and p.kind in [WORKER,GUARD] and p.waypoints.size()<12:
+			troops.append(p)
+	if troops.is_empty(): return
+	if arrange(troops,cell,"move",true)>0: alert("已加入行軍路線","order")
+
 func order(ids: Array, cell: Vector2i, target_id:=0) -> void:
 	var target: Piece=things.get(target_id)
 	if target and not seen(target): return
@@ -562,6 +581,7 @@ func order(ids: Array, cell: Vector2i, target_id:=0) -> void:
 	if not target and not sight.visible(cell) and not graph.open(cell):
 		cell=destination(cell,{},avoid_bridge)
 	var troops: Array[Piece]=[]
+	var surround:Array=spaces(target.area,true) if target and target.red and ids.size()>1 else []
 	for id in ids:
 		var p: Piece=things.get(id)
 		if not p or p.red: continue
@@ -574,6 +594,11 @@ func order(ids: Array, cell: Vector2i, target_id:=0) -> void:
 			p.target=target.id
 			p.goal=target.at
 			p.task="attack"
+			if not surround.is_empty() and p.kind==GUARD:
+				var first:=0
+				for i in surround.size():
+					if surround[i].distance_squared_to(p.at)<surround[first].distance_squared_to(p.at): first=i
+				p.flank=surround.pop_at(first)
 		elif target and p.kind==WORKER and target.kind in [TREE,MINE]:
 			p.stop()
 			p.resource=target.id
@@ -614,8 +639,12 @@ func deploy(ids:Array,cell:Vector2i,mode:String) -> int:
 	else: alert("請選擇較遠且能抵達的空地")
 	return sent
 
-func arrange(troops:Array[Piece],cell:Vector2i,mode:String) -> int:
+func arrange(troops:Array[Piece],cell:Vector2i,mode:String,append:=false) -> int:
 	var slots:={}
+	var center:=destination(cell,{},avoid_bridge) if troops.size()>=4 and mode=="move" else INVALID
+	if center!=INVALID:
+		# Keep neighbours in their original left-to-right order to avoid crossing paths.
+		troops.sort_custom(func(a,b):return a.at.y<b.at.y if absi(a.at.y-b.at.y)>0 else a.at.x<b.at.x)
 	var cols:=ceili(sqrt(troops.size()*1.5))
 	if formations==1: cols=troops.size()
 	if formations==2: cols=2
@@ -631,7 +660,11 @@ func arrange(troops:Array[Piece],cell:Vector2i,mode:String) -> int:
 			var path:=route(Rect2i(d,Vector2i.ONE),true,detour(p))
 			if path.distance_at(p.at)==Flow.INF_COST: continue
 		slots[d]=true
+		if append and p.task in ["move","advance","attack","aid"]:
+			p.waypoints.append([d,center])
+			continue
 		move(p,d)
+		p.column=center
 		p.task=mode
 	return slots.size()
 
@@ -1048,7 +1081,7 @@ func tactical_step(p:Piece) -> Piece:
 	var arrived:=p.at==p.goal or (occupied.has(p.goal) and p.at.distance_squared_to(p.goal)<=2)
 	if arrived:
 		if p.task!="patrol":
-			p.stop()
+			next_leg(p)
 			return null
 		var other:=p.home
 		p.home=p.goal
@@ -1066,6 +1099,18 @@ func tactical_step(p:Piece) -> Piece:
 		alert("道路阻斷，請重新下令")
 	else: advance(p,path)
 	return null
+
+func next_leg(p:Piece) -> void:
+	if p.waypoints.is_empty():
+		p.stop()
+		return
+	var leg:Array=p.waypoints.pop_front()
+	p.task="move"
+	p.target=0
+	p.goal=leg[0]
+	p.column=leg[1]
+	p.flank=INVALID
+	p.intercept=INVALID
 
 func fight(p: Piece) -> void:
 	var target: Piece
@@ -1090,7 +1135,7 @@ func fight(p: Piece) -> void:
 	elif p.task in ["attack","assault"]:
 		target=things.get(p.target)
 		if not target or not target.red:
-			p.stop()
+			next_leg(p)
 			return
 		if p.task=="attack":
 			if not seen(target):
@@ -1108,7 +1153,15 @@ func fight(p: Piece) -> void:
 		if not target: return_to_post(p)
 	elif p.kind==WORKER:
 		target=closest(p,GUARD if p.red else RAIDER,1)
-	if not target or not approach(p,target): return
+	if not target: return
+	if p.flank!=INVALID and target.near(p.at)>1:
+		if target.near(p.flank)==1 and not occupied.has(p.flank) and graph.open(p.flank):
+			var path:=route(Rect2i(p.flank,Vector2i.ONE),true,detour(p))
+			if path.distance_at(p.at)<Flow.INF_COST:
+				advance(p,path)
+				return
+		p.flank=INVALID
+	if not approach(p,target): return
 	if p.wait>tick: return
 	p.wait=tick+(5 if p.kind==GUARD else 6)
 	p.last_strike=tick
@@ -1152,8 +1205,17 @@ func step() -> void:
 			else: train(p)
 			continue
 		if p.task=="move":
+			# March down a shared flow through narrow entrances, fan out on approach.
+			if p.column!=INVALID:
+				if p.at.distance_squared_to(p.column)>36 and graph.open(p.column):
+					var trunk:=route(Rect2i(p.column,Vector2i.ONE),true,detour(p))
+					if trunk.distance_at(p.at)<Flow.INF_COST:
+						advance(p,trunk)
+						continue
+				p.column=INVALID
 			if p.at==p.goal or not graph.open(p.goal) or (occupied.has(p.goal) and p.at.distance_squared_to(p.goal)<=2):
-				p.stop()
+				next_leg(p)
+				if p.task=="move": continue
 			else:
 				var f:=route(Rect2i(p.goal,Vector2i.ONE),true,detour(p))
 				if f.distance_at(p.at)==Flow.INF_COST:
