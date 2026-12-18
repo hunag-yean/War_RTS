@@ -95,7 +95,7 @@ func draw(v):
 		for i in items.size():
 			var row:Array=items[i]
 			v.button(Rect2(457,top+(51 if v.pending_save else 54)*i,366,44),row[0],"title_"+row[1],"",i==0,19)
-		v.caption(Vector2(0,681),"V29.5　·　單人即時戰略",15,v.CREAM,1280)
+		v.caption(Vector2(0,681),"V29.6　·　單人即時戰略",15,v.CREAM,1280)
 		return
 	v.draw_rect(Rect2(0,0,1280,720),Color("0611278a"))
 	v.panel(Rect2(282,91,716,538),Color("0c192af8"),v.GOLD,12)

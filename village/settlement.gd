@@ -998,11 +998,11 @@ func destroy(p: Piece, demolish:=false) -> void:
 func command_power()->bool:
 	if conquered or tick-command_tick<225 or not count(GUARD): return false
 	command_tick=tick
-	alert("戰吼！八秒內攻擊提高" if rules.clan else "盾陣！八秒內承受傷害降低","flag")
+	alert(field_orders.name_for(self)+"　"+field_orders.BENEFITS[int(rules.clan)][int(field_orders.alternate)]+"，持續八秒","flag")
 	return true
 
 func hit(p: Piece, amount: int) -> void:
-	if not p.red and not p.banner and p.kind==GUARD and not rules.clan and tick-command_tick<40:
+	if not p.red and not p.banner and p.kind==GUARD and not rules.clan and not field_orders.alternate and tick-command_tick<40:
 		amount=maxi(1,amount-8)
 	if not p.red and not p.banner and p.kind>=WORKER and tech[2]: amount=maxi(1,amount-3)
 	if p.shield_until>tick: amount=maxi(1,amount-4)
@@ -1606,7 +1606,7 @@ func fight(p: Piece) -> void:
 		damage=Corps.adjust(damage,p.variant,target.variant)
 	if not p.red and not p.banner and tech[1]: damage+=4
 	if not p.red and not p.banner and p.kind==GUARD:
-		if rules.clan and tick-command_tick<40: damage+=8
+		damage+=field_orders.power_bonus(self,p,target)
 		if rules.clan and tech[7] and charge and p.variant in [0,3,9,10]: damage+=18
 		if not rules.clan and tech[6]:
 			for ally:Piece in forces.values():

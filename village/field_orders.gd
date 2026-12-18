@@ -4,6 +4,19 @@ const NAMES=["方陣","橫列","楔形","縱隊","分散"]
 const TIPS=["前排掩護遠程","展開正面","騎兵居前","狹道行軍","拉開間距"]
 const LEASH=[-1,0,3,6,12]
 var together:=true
+var alternate:=false
+const POWERS=[["盾陣","齊射"],["戰吼","破城"]]
+const BENEFITS=[["全軍減傷 8","弓兵、弩兵和法師攻擊 +12"],["全軍攻擊 +8","對建築 +25，巨獸及投石車 +45"]]
+
+func name_for(g)->String:
+	return POWERS[int(g.rules.clan)][int(alternate)]
+
+func power_bonus(g,p,target)->int:
+	if g.tick-g.command_tick>=40: return 0
+	if not alternate: return 8 if g.rules.clan else 0
+	if not g.rules.clan: return 12 if p.variant in [1,6,8] else 0
+	if target.kind>g.BARRACKS: return 0
+	return 45 if p.variant in [4,10] else 25
 
 static func rank_of(role:int,shape:int)->int:
 	if shape==2 and role in [3,7]: return -1
@@ -90,11 +103,13 @@ func capture(g)->Dictionary:
 	var units:={}
 	for p in g.forces.values():
 		if p.escort or p.leash!=-1 or p.pace: units[p.id]=Vector3i(p.escort,p.leash,p.pace)
-	return {"units":units,"sync":together}
+	return {"units":units,"sync":together,"alternate":alternate}
 
 func restore(g,data)->bool:
 	if not data is Dictionary or not data.get("units",{}) is Dictionary or not data.get("sync",true) is bool: return false
 	if g.formations<0 or g.formations>=NAMES.size(): return false
+	if not data.get("alternate",false) is bool: return false
+	alternate=data.get("alternate",false)
 	together=data.get("sync",true)
 	for id in data.get("units",{}):
 		var info=data.units[id]
@@ -108,7 +123,7 @@ func restore(g,data)->bool:
 func menu(v):
 	var g=v.g
 	var ids:Array=v.filtered(g.GUARD)
-	v.panel(Rect2(204,80,872,560))
+	v.panel(Rect2(204,80,872,602))
 	v.text(Vector2(204,131),"部隊戰術　·　%d 名"%ids.size(),25,v.GOLD,872)
 	for i in 5:
 		var r:=Rect2(237+i*163,161,153,151)
@@ -128,12 +143,19 @@ func menu(v):
 	v.text(Vector2(204,470),"護衛後點選友軍或建築。撤退會中斷戰鬥，向指定位置重新集結。",16,v.CREAM,872)
 	for i in 3:
 		v.button(Rect2(236+i*272,493,263,49),["護衛目標","撤退至指定點","原地整隊"][i],["escort","retreat","regroup"][i])
-	v.button(Rect2(236,561,806,46),"返回戰場　·　Esc","close")
+	var clan:=int(g.rules.clan)
+	var locked:bool=g.tick-g.command_tick<40
+	v.text(Vector2(238,585),"發動中" if locked else "全軍號令",17,v.GOLD)
+	for i in 2:
+		v.button(Rect2(330+i*360,554,353,48),POWERS[clan][i]+"　"+BENEFITS[clan][i],"doctrine_"+str(i),"",i==int(alternate))
+	v.button(Rect2(236,616,806,46),"返回戰場　·　Esc","close")
 
 func control(v,key:String):
 	var ids:Array=v.filtered(v.GUARD)
 	var g=v.g
-	if key=="sync": together=not together
+	if key in ["doctrine_0","doctrine_1"]:
+		if g.tick-g.command_tick>=40: alternate=key=="doctrine_1"
+	elif key=="sync": together=not together
 	elif key.begins_with("shape"):
 		g.formations=int(key.right(1))
 	elif key.begins_with("chase_"):
