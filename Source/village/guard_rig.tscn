@@ -1,0 +1,381 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://guard_rig.gd" id="1"]
+
+[sub_resource type="Animation" id="watch"]
+resource_name = "watch"
+length = 2.6
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/path = NodePath("Hips:rotation")
+tracks/0/interp = 1
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.65, 1.3, 1.95, 2.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.000000, 0.000000, 0.000000, 0.000000, 0.000000]
+}
+tracks/1/type = "value"
+tracks/1/path = NodePath("Hips:position")
+tracks/1/interp = 1
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.65, 1.3, 1.95, 2.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(0, -24), Vector2(0, -24.7), Vector2(0, -25.2), Vector2(0, -24.6), Vector2(0, -24)]
+}
+tracks/2/type = "value"
+tracks/2/path = NodePath("Hips/Spine:rotation")
+tracks/2/interp = 1
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.65, 1.3, 1.95, 2.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.000000, 0.017453, 0.027925, 0.017453, 0.000000]
+}
+tracks/3/type = "value"
+tracks/3/path = NodePath("Hips/Spine/Arm:rotation")
+tracks/3/interp = 1
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.65, 1.3, 1.95, 2.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.000000, 0.027925, 0.034907, 0.017453, 0.000000]
+}
+tracks/4/type = "value"
+tracks/4/path = NodePath("Hips/Spine/Arm/Blade:rotation")
+tracks/4/interp = 1
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 0.65, 1.3, 1.95, 2.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.000000, -0.052360, 0.000000, 0.034907, 0.000000]
+}
+tracks/5/type = "value"
+tracks/5/path = NodePath("Hips/Spine/Shield:rotation")
+tracks/5/interp = 1
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.65, 1.3, 1.95, 2.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.000000, -0.034907, -0.052360, -0.017453, 0.000000]
+}
+tracks/6/type = "value"
+tracks/6/path = NodePath("Hips/LeftBoot:rotation")
+tracks/6/interp = 1
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 0.65, 1.3, 1.95, 2.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.000000, 0.000000, 0.000000, 0.000000, 0.000000]
+}
+tracks/7/type = "value"
+tracks/7/path = NodePath("Hips/LeftBoot:position")
+tracks/7/interp = 1
+tracks/7/keys = {
+"times": PackedFloat32Array(0, 0.65, 1.3, 1.95, 2.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(-7, 2), Vector2(-7, 2), Vector2(-7, 2), Vector2(-7, 2), Vector2(-7, 2)]
+}
+tracks/8/type = "value"
+tracks/8/path = NodePath("Hips/RightBoot:rotation")
+tracks/8/interp = 1
+tracks/8/keys = {
+"times": PackedFloat32Array(0, 0.65, 1.3, 1.95, 2.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.000000, 0.000000, 0.000000, 0.000000, 0.000000]
+}
+tracks/9/type = "value"
+tracks/9/path = NodePath("Hips/RightBoot:position")
+tracks/9/interp = 1
+tracks/9/keys = {
+"times": PackedFloat32Array(0, 0.65, 1.3, 1.95, 2.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(7, 2), Vector2(7, 2), Vector2(7, 2), Vector2(7, 2), Vector2(7, 2)]
+}
+tracks/10/type = "value"
+tracks/10/path = NodePath("Hips/Spine/Crest:rotation")
+tracks/10/interp = 1
+tracks/10/keys = {
+"times": PackedFloat32Array(0, 0.65, 1.3, 1.95, 2.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.000000, 0.069813, 0.017453, -0.052360, 0.000000]
+}
+
+[sub_resource type="Animation" id="stride"]
+resource_name = "stride"
+length = 0.6
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/path = NodePath("Hips:rotation")
+tracks/0/interp = 1
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.3, 0.45, 0.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.000000, 0.000000, 0.000000, 0.000000, 0.000000]
+}
+tracks/1/type = "value"
+tracks/1/path = NodePath("Hips:position")
+tracks/1/interp = 1
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.3, 0.45, 0.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(0, -24), Vector2(0, -26.4), Vector2(0, -24), Vector2(0, -26.4), Vector2(0, -24)]
+}
+tracks/2/type = "value"
+tracks/2/path = NodePath("Hips/Spine:rotation")
+tracks/2/interp = 1
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.3, 0.45, 0.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [-0.069813, -0.034907, -0.087266, -0.052360, -0.069813]
+}
+tracks/3/type = "value"
+tracks/3/path = NodePath("Hips/Spine/Arm:rotation")
+tracks/3/interp = 1
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.3, 0.45, 0.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [-0.191986, 0.000000, 0.261799, 0.017453, -0.191986]
+}
+tracks/4/type = "value"
+tracks/4/path = NodePath("Hips/Spine/Arm/Blade:rotation")
+tracks/4/interp = 1
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.3, 0.45, 0.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.139626, 0.174533, 0.052360, 0.104720, 0.139626]
+}
+tracks/5/type = "value"
+tracks/5/path = NodePath("Hips/Spine/Shield:rotation")
+tracks/5/interp = 1
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.3, 0.45, 0.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.104720, 0.000000, -0.139626, 0.000000, 0.104720]
+}
+tracks/6/type = "value"
+tracks/6/path = NodePath("Hips/LeftBoot:rotation")
+tracks/6/interp = 1
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.3, 0.45, 0.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.314159, 0.000000, -0.261799, 0.034907, 0.314159]
+}
+tracks/7/type = "value"
+tracks/7/path = NodePath("Hips/LeftBoot:position")
+tracks/7/interp = 1
+tracks/7/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.3, 0.45, 0.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(-8, 2), Vector2(-7, 3), Vector2(-6, 2), Vector2(-7, 0), Vector2(-8, 2)]
+}
+tracks/8/type = "value"
+tracks/8/path = NodePath("Hips/RightBoot:rotation")
+tracks/8/interp = 1
+tracks/8/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.3, 0.45, 0.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [-0.261799, 0.034907, 0.314159, 0.000000, -0.261799]
+}
+tracks/9/type = "value"
+tracks/9/path = NodePath("Hips/RightBoot:position")
+tracks/9/interp = 1
+tracks/9/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.3, 0.45, 0.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(8, 2), Vector2(7, 0), Vector2(6, 2), Vector2(7, 3), Vector2(8, 2)]
+}
+tracks/10/type = "value"
+tracks/10/path = NodePath("Hips/Spine/Crest:rotation")
+tracks/10/interp = 1
+tracks/10/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.3, 0.45, 0.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.069813, -0.104720, 0.104720, -0.069813, 0.069813]
+}
+
+[sub_resource type="Animation" id="swing"]
+resource_name = "swing"
+length = 0.78
+loop_mode = 0
+tracks/0/type = "value"
+tracks/0/path = NodePath("Hips:rotation")
+tracks/0/interp = 1
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.12, 0.22, 0.29, 0.39, 0.55, 0.78),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000]
+}
+tracks/1/type = "value"
+tracks/1/path = NodePath("Hips:position")
+tracks/1/interp = 1
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.12, 0.22, 0.29, 0.39, 0.55, 0.78),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(0, -24), Vector2(1, -25), Vector2(2, -26), Vector2(-4, -23), Vector2(-4, -22), Vector2(-2, -23), Vector2(0, -24)]
+}
+tracks/2/type = "value"
+tracks/2/path = NodePath("Hips/Spine:rotation")
+tracks/2/interp = 1
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.12, 0.22, 0.29, 0.39, 0.55, 0.78),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.000000, 0.087266, 0.157080, -0.191986, -0.174533, -0.104720, 0.000000]
+}
+tracks/3/type = "value"
+tracks/3/path = NodePath("Hips/Spine/Arm:rotation")
+tracks/3/interp = 1
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.12, 0.22, 0.29, 0.39, 0.55, 0.78),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.000000, 1.012291, 1.518436, 0.785398, 0.453786, 0.261799, 0.000000]
+}
+tracks/4/type = "value"
+tracks/4/path = NodePath("Hips/Spine/Arm/Blade:rotation")
+tracks/4/interp = 1
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 0.12, 0.22, 0.29, 0.39, 0.55, 0.78),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.000000, 0.401426, 0.802851, 0.471239, -0.122173, -0.069813, 0.000000]
+}
+tracks/5/type = "value"
+tracks/5/path = NodePath("Hips/Spine/Shield:rotation")
+tracks/5/interp = 1
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.12, 0.22, 0.29, 0.39, 0.55, 0.78),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.000000, -0.139626, -0.279253, 0.209440, 0.157080, 0.052360, 0.000000]
+}
+tracks/6/type = "value"
+tracks/6/path = NodePath("Hips/LeftBoot:rotation")
+tracks/6/interp = 1
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 0.12, 0.22, 0.29, 0.39, 0.55, 0.78),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.000000, 0.069813, 0.157080, 0.226893, 0.261799, 0.139626, 0.000000]
+}
+tracks/7/type = "value"
+tracks/7/path = NodePath("Hips/LeftBoot:position")
+tracks/7/interp = 1
+tracks/7/keys = {
+"times": PackedFloat32Array(0, 0.12, 0.22, 0.29, 0.39, 0.55, 0.78),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(-7, 2), Vector2(-7, 2), Vector2(-7, 2), Vector2(-7, 2), Vector2(-7, 2), Vector2(-7, 2), Vector2(-7, 2)]
+}
+tracks/8/type = "value"
+tracks/8/path = NodePath("Hips/RightBoot:rotation")
+tracks/8/interp = 1
+tracks/8/keys = {
+"times": PackedFloat32Array(0, 0.12, 0.22, 0.29, 0.39, 0.55, 0.78),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.000000, -0.069813, 0.000000, -0.244346, -0.226893, -0.139626, 0.000000]
+}
+tracks/9/type = "value"
+tracks/9/path = NodePath("Hips/RightBoot:position")
+tracks/9/interp = 1
+tracks/9/keys = {
+"times": PackedFloat32Array(0, 0.12, 0.22, 0.29, 0.39, 0.55, 0.78),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(7, 2), Vector2(7, 2), Vector2(7, 2), Vector2(7, 2), Vector2(7, 2), Vector2(7, 2), Vector2(7, 2)]
+}
+tracks/10/type = "value"
+tracks/10/path = NodePath("Hips/Spine/Crest:rotation")
+tracks/10/interp = 1
+tracks/10/keys = {
+"times": PackedFloat32Array(0, 0.12, 0.22, 0.29, 0.39, 0.55, 0.78),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.000000, 0.052360, 0.122173, -0.209440, -0.104720, 0.087266, 0.000000]
+}
+
+[sub_resource type="AnimationLibrary" id="library"]
+_data = {&"watch": SubResource("watch"), &"stride": SubResource("stride"), &"swing": SubResource("swing")}
+
+[node name="GuardRig" type="Skeleton2D"]
+script = ExtResource("1")
+
+[node name="Hips" type="Bone2D" parent="."]
+position = Vector2(0, -24)
+rest = Transform2D(1, 0, 0, 1, 0, -24)
+auto_calculate_length_and_angle = false
+length = 8.0
+bone_angle = -1.5708
+
+[node name="Spine" type="Bone2D" parent="Hips"]
+position = Vector2(0, -6)
+rest = Transform2D(1, 0, 0, 1, 0, -6)
+auto_calculate_length_and_angle = false
+length = 8.0
+bone_angle = -1.5708
+
+[node name="Arm" type="Bone2D" parent="Hips/Spine"]
+position = Vector2(-13, -17)
+rest = Transform2D(1, 0, 0, 1, -13, -17)
+auto_calculate_length_and_angle = false
+length = 8.0
+bone_angle = -1.5708
+
+[node name="Blade" type="Bone2D" parent="Hips/Spine/Arm"]
+position = Vector2(-6, 10)
+rest = Transform2D(1, 0, 0, 1, -6, 10)
+auto_calculate_length_and_angle = false
+length = 8.0
+bone_angle = -1.5708
+
+[node name="Shield" type="Bone2D" parent="Hips/Spine"]
+position = Vector2(11, -15)
+rest = Transform2D(1, 0, 0, 1, 11, -15)
+auto_calculate_length_and_angle = false
+length = 8.0
+bone_angle = -1.5708
+
+[node name="LeftBoot" type="Bone2D" parent="Hips"]
+position = Vector2(-7, 2)
+rest = Transform2D(1, 0, 0, 1, -7, 2)
+auto_calculate_length_and_angle = false
+length = 8.0
+bone_angle = -1.5708
+
+[node name="RightBoot" type="Bone2D" parent="Hips"]
+position = Vector2(7, 2)
+rest = Transform2D(1, 0, 0, 1, 7, 2)
+auto_calculate_length_and_angle = false
+length = 8.0
+bone_angle = -1.5708
+
+[node name="Crest" type="Bone2D" parent="Hips/Spine"]
+position = Vector2(0, -30)
+rest = Transform2D(1, 0, 0, 1, 0, -30)
+auto_calculate_length_and_angle = false
+length = 8.0
+bone_angle = -1.5708
+
+[node name="Motion" type="AnimationPlayer" parent="."]
+callback_mode_process = 2
+libraries = {&"": SubResource("library")}
