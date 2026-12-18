@@ -1,4 +1,5 @@
 extends RefCounted
+const Motion=preload("res://motion.gd")
 ## Hand-positioned boot pivots for the three lateral sheets. Reuse the exact
 ## simulation clock for impacts, work cycles, pause, fast-forward and replay.
 const GUARD=preload("res://art/guard294.png")
@@ -62,7 +63,9 @@ static func chips(v,b:Vector2,dir:int,t:float,metal:bool):
 		v.surface.draw_line(a,a+Vector2(2+i%3,i-2),Color(color,1.-t),2.,true)
 
 static func actor(v,p,at:Vector2,tint:Color)->bool:
-	if not v.action_preview or v.atlas or p.variant: return false
+	if not v.action_preview or v.atlas: return false
+	if Motion.extra(v,p,at,tint): return true
+	if p.variant: return false
 	if not lateral(p) and not (p.kind==v.WORKER and p.work and p.facing.x): return false
 	var enemy:bool=p.red!=v.g.rules.clan
 	var worker:bool=p.kind==v.WORKER
@@ -85,8 +88,10 @@ static func actor(v,p,at:Vector2,tint:Color)->bool:
 	return true
 
 static func falling(v,e,at:Vector2,t:float,tint:Color)->bool:
-	if not v.action_preview or not v.royal_style or v.atlas or e.kind<v.GUARD or e.variant: return false
-	if absi(e.facing.x)<=absi(e.facing.y): return false
+	if not v.action_preview or not v.royal_style or v.atlas: return false
+	if e.kind==v.WORKER or e.variant:
+		Motion.fallen(v,e,at,t,tint)
+		return true
 	var left:bool=e.facing.x<0
 	draw_pose(v.surface,int(e.red!=v.g.rules.clan),12+mini(3,int(t*5.5)),left,at+Vector2(16 if left else -16,0),tint)
 	return true
@@ -97,7 +102,8 @@ static func cottage(v,stage:int,r:Rect2,tint:Color):
 
 static func worksite(v,p,r:Rect2,tint:Color):
 	var index:=int(p.progress>=.29)+int(p.progress>=.66)
-	cottage(v,index,r,tint)
+	if p.kind==v.FARM and p.red==v.g.rules.clan: cottage(v,index,r,tint)
+	else: Motion.site(v,p.kind,p.red!=v.g.rules.clan,index,r,tint)
 	if not v.enhanced or v.atlas: return
 	for i in 4:
 		var phase:=fposmod(p.progress*9.+i*.22,1.)

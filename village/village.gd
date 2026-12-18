@@ -516,7 +516,7 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 		var scale_tree:=.84+patch*.076
 		show_tree(p.variant,Rect2(pt-Vector2(.5,1)*b.size*scale_tree,b.size*scale_tree),tone*hue)
 		if royal_style: Actions.leaves(self,p,pt)
-	elif action_preview and royal_style and p.red==g.rules.clan and p.kind==FARM and p.variant==0 and p.progress<1:
+	elif action_preview and royal_style and p.variant==0 and not natural and p.progress<1:
 		Actions.worksite(self,p,b,tone)
 		if not atlas: caption(Vector2(pt.x-65,pt.y-12),"施工 %d%%"%floori(p.progress*100),14,CREAM,130)
 	elif p.progress<1 and royal_style and p.red==g.rules.clan and not (p.kind==FARM and p.variant):
@@ -538,6 +538,8 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 	else:
 		if action_preview and royal_style and p.red==g.rules.clan and p.kind==FARM and p.variant==0 and p.hp<p.total*.72:
 			Actions.cottage(self,4 if p.hp<p.total*.36 else 3,b,tone)
+		elif action_preview and royal_style and not natural and p.variant==0 and p.hp<p.total*.6 and not (p.kind==HALL and g.tech[0] and not p.red):
+			Actions.Motion.site(self,p.kind,enemy!=g.rules.clan,3,b,tone)
 		elif p.kind==FARM and p.variant and enemy: Sim.Industry.render(self,p.variant,b,tone,true)
 		elif p.kind==FARM and p.variant: Sim.Industry.render(self,p.variant,b,tone)
 		elif p.kind==HALL and not p.red and g.tech[0]: Sim.Industry.render(self,-2 if g.tech[3] else -1,b,tone)
@@ -747,6 +749,8 @@ func draw_world() -> void:
 			var w:float=e.area.size.x*32
 			if action_preview and royal_style and e.kind==FARM and e.red==g.rules.clan and not e.get("variant",0):
 				Actions.cottage(self,5,Rect2(base-Vector2(74,132),Vector2(148,132)),fade)
+			elif action_preview and royal_style and e.kind<=BARRACKS and not e.get("variant",0):
+				Actions.Motion.site(self,e.kind,e.red!=g.rules.clan,4,Rect2(base-Vector2(w*.5,w*.78),Vector2(w,w*.78)),fade)
 			elif royal_style: Ranks.site(self,e.red!=g.rules.clan,15,Rect2(base.x-w*.5,base.y-w*.68,w,w*.68),fade)
 			else: house(5,Rect2(base.x-w*.5,base.y-w*.68,w,w*.68),fade)
 		if e.style=="fall":

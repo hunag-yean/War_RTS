@@ -61,7 +61,7 @@ static func unit(v,p,at:Vector2,tint:Color):
 	if h in [3,4,5]: rect.size.x*=-1
 	if i!=11 or not v.Actions.actor(v,p,v.foot(p),tint):
 		v.surface.draw_texture_rect_region(sheet(SETS[f][i]),rect,src,tint)
-	if i==11 and p.cargo:
+	if i==11 and p.cargo and not (v.action_preview and not v.atlas and f and p.cargo_kind==v.TREE):
 		var load_at:=at+Vector2(15 if dir.x<0 else -15,-26)
 		for j in 3:
 			var c:=load_at+Vector2(4*j-4,-3*abs(j-1))
