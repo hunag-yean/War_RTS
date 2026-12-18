@@ -70,16 +70,16 @@ func draw(v):
 		v.draw_string_outline(v.FACE,Vector2(0,137),"王 國 邊 境",HORIZONTAL_ALIGNMENT_CENTER,1280,69,11,Color("191624"))
 		v.text(Vector2(0,137),"王 國 邊 境",69,Color("fff0c0"),1280)
 		v.caption(Vector2(0,186),"河 谷 守 望",27,v.GOLD,1280)
-		v.panel(Rect2(433,237,414,391),Color("0a1423ed"),Color("d9ac67"),9)
-		var items:=[["開始新局","start"],["自訂遭遇戰","custom"],["地圖選擇","atlas"],["讀取存檔","records"],["遊戲設定","preferences"]]
+		v.panel(Rect2(433,220,414,426),Color("0a1423ed"),Color("d9ac67"),9)
+		var items:=[["開始新局","start"],["新手教學","learn"],["自訂遭遇戰","custom"],["地圖選擇","atlas"],["讀取存檔","records"],["遊戲設定","preferences"]]
 		if v.pending_save:
 			var sim=v.pending_save.simulation
 			items.push_front(["繼續上次　"+v.clock_text(sim.tick),"continue"])
-		var top:=254 if v.pending_save else 276
+		var top:=235 if v.pending_save else 252
 		for i in items.size():
 			var row:Array=items[i]
-			v.button(Rect2(457,top+60*i,366,49),row[0],"title_"+row[1],"",i==0,19)
-		v.caption(Vector2(0,681),"V27.9　·　單人即時戰略",15,v.CREAM,1280)
+			v.button(Rect2(457,top+(57 if v.pending_save else 62)*i,366,47),row[0],"title_"+row[1],"",i==0,19)
+		v.caption(Vector2(0,681),"V28.0　·　單人即時戰略",15,v.CREAM,1280)
 		return
 	v.draw_rect(Rect2(0,0,1280,720),Color("0611278a"))
 	v.panel(Rect2(282,91,716,538),Color("0c192af8"),v.GOLD,12)
@@ -117,7 +117,7 @@ func draw(v):
 			v.text(Vector2(343,y+55),str(i+1),24,v.GOLD)
 			v.text(Vector2(383,y+37),label,16)
 			v.text(Vector2(383,y+66),detail,14,v.MUTED)
-			if v.started and previous=="battle":
+			if v.started and not v.g.rules.practice and previous=="battle":
 				v.button(Rect2(728,y+23,101,46),"確認覆寫" if chosen==i else "儲存","store_"+str(i),"",chosen==i,15)
 			if data: v.button(Rect2(841,y+23,99,46),"讀取","load_"+str(i))
 		v.text(Vector2(282,521),"自動存檔另行保留，讀取後按空白鍵繼續。",15,v.MUTED,716)
@@ -147,6 +147,7 @@ func act(v,key:String):
 		prefs(v,true)
 		return
 	if key.begins_with("store_"):
+		if v.g.rules.practice: return
 		var i:=int(key.right(1))
 		if slots[i] and chosen!=i:
 			chosen=i
@@ -178,6 +179,13 @@ func act(v,key:String):
 			page=""
 			v.resume_game()
 			slots.clear()
+		"title_learn":
+			page=""
+			var options=v.Sim.Rules.new()
+			options.practice=true
+			options.stock=2
+			v.restart(v.Sim.Map.DEMO,null,options,0)
+			v.activate("play")
 		"title_custom","title_start","title_atlas":
 			page=""
 			v.restart(v.Sim.Map.DEMO,null,v.Sim.Rules.new(),1)

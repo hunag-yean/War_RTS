@@ -14,6 +14,7 @@ var miniature:ImageTexture
 
 func open(g:S) -> void:
 	options=g.rules.copy()
+	options.practice=false
 	level=g.ai.level
 	load_map(g.land if g.land.side==S.W else S.Map.new(g.land.number))
 

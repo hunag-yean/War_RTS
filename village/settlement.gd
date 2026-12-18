@@ -189,7 +189,7 @@ func _init(number:=Map.DEMO,level:=1,options:Rules=null,dimension:=Map.SIDE) -> 
 	if rules.teams in [1,3]: Coalition.found(self,1)
 	if rules.teams in [2,3]: Coalition.found(self,2)
 	front.begin(tick)
-	front.dispatch(self)
+	if not rules.practice: front.dispatch(self)
 	red_strategy()
 	update_sight()
 
@@ -318,6 +318,7 @@ func route(rect: Rect2i, inside := false, dry:=false) -> Flow:
 	var board:=dry_graph if dry else graph
 	var key := Rect2i(rect.position,-rect.size) if inside else rect
 	if not cache.has(key):
+		if cache.size()>=128: cache.erase(cache.keys()[0])
 		var f := Flow.new(board.terrain,board.edges)
 		var sources: Array[Vector2i] = []
 		if inside:
@@ -796,7 +797,7 @@ func red_project(k:int, plan:Vector2i) -> Piece:
 
 func red_strategy() -> void:
 	var keep:=find_red(HALL)
-	if not keep or conquered: return
+	if not keep or conquered or rules.practice: return
 	var camp:=find_red(BARRACKS)
 	var farm:=find_red(FARM)
 	var laborers:=count(WORKER,false,true)
@@ -1323,10 +1324,10 @@ func watch_target(p:Piece)->Piece:
 	var best:Piece
 	var score:=Flow.INF_COST
 	for enemy:Piece in forces.values():
-		if not enemy.red or not seen(enemy): continue
+		if not enemy.red: continue
 		if enemy.kind!=RAIDER and (p.priority!=3 or enemy.kind>BARRACKS): continue
 		var d:=enemy.near(p.at)
-		if d>radius or (not hold and d>1 and enemy.near(p.home)>radius-1): continue
+		if d>radius or not seen(enemy) or (not hold and d>1 and enemy.near(p.home)>radius-1): continue
 		var weight:=d
 		if p.priority==1: weight+=floori(100.*enemy.hp/enemy.total)
 		if p.priority==2 and enemy.kind==RAIDER and enemy.variant in [1,4,5,6]: weight-=20
@@ -1488,8 +1489,6 @@ func step() -> void:
 	if result!="": return
 	while not deliveries.is_empty() and tick-deliveries.front().x>=INCOME_WINDOW: deliveries.pop_front()
 	while not incidents.is_empty() and tick-incidents.back().tick>=REPORT_TIME: incidents.pop_back()
-	if fields.size()>maxi(40,forces.size()+18): fields.clear()
-	if dry_fields.size()>maxi(40,forces.size()+18): dry_fields.clear()
 	crossings.clear()
 	while not effects.is_empty() and effects[0].age+effects[0].life<tick:
 		effects.pop_front()
@@ -1498,7 +1497,7 @@ func step() -> void:
 		idle_repairs()
 		if wings: Coalition.plan(self)
 		red_strategy()
-		front.dispatch(self)
+		if not rules.practice: front.dispatch(self)
 	for p: Piece in forces.values():
 		if result!="": break
 		if not things.has(p.id): continue

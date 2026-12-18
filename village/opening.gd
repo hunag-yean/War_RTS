@@ -1,5 +1,5 @@
 extends RefCounted
-## Optional shortcuts issue normal orders. No free resources or mandatory tutorial state.
+## Both regular play and the training scenario use the same paid construction and orders.
 const S=preload("res://settlement.gd")
 const RECOMMENDED:=10
 
@@ -101,3 +101,27 @@ static func next(g:S) -> Dictionary:
 		if not can: detail="等資源送回，現有 %d 名盾衛。"%guards
 		return option(4,"建議集結 %d 名盾衛"%RECOMMENDED,detail,"訓練 1 名   80 金  10 木","quick_train" if can else "")
 	return option(5,"攻下赤牙主堡","盾衛會沿路找敵營並自動攻擊。","派全部盾衛進攻","quick_attack")
+
+static func lesson(v):
+	var g:S=v.g
+	var phase:=next(g)
+	var index:int=clampi(phase.step-1,0,4)
+	var attacking:bool=not v.marching().is_empty()
+	if attacking: index=4
+	var tasks:=["採集金木","建造農舍","建立兵營","訓練士兵","攻下主堡"]
+	var tips:=[
+		"先派人採集。也可選農民，右鍵點金礦或樹。",
+		"每棟農舍增加 6 人口，農民會走到工地。",
+		"兵營完成後，選取它就能訓練新兵。",
+		"集結 10 名盾衛。可連按訓練，等候出兵。",
+		"按進攻跟隨軍隊，戰鬥時可點上方盾陣。"]
+	var box:=Rect2(839,96,422,184)
+	v.panel(box,Color("101b26f5"),v.GOLD,8)
+	v.text(Vector2(859,127),"教學  %d / 5　　%s"%[index+1,tasks[index]],19,v.GOLD)
+	v.text(Vector2(860,158),tips[index],16,v.CREAM)
+	for i in 5:
+		v.draw_rect(Rect2(860+i*76,171,71,4),v.MINT if i<=index else Color("405566"))
+	var key:String="follow" if attacking else phase.key
+	var label:String="跟隨進攻部隊" if attacking else phase.label
+	v.button(Rect2(859,187,382,44),label,key if key else "info","",not key.is_empty(),16)
+	v.text(Vector2(860,259),"練習不覆蓋存檔　 ·　 F10 返回主選單",14,v.MUTED)

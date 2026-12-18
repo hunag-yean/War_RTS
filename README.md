@@ -1,16 +1,32 @@
-# 王國邊境 · 河谷守望 V27.0
+# 王國邊境 · 河谷守望 V28.0
 
-**[下載 Windows x64 遊戲](https://raw.githubusercontent.com/hunag-yean/War_RTS/riverwatch-v27.0-download/Riverwatch-V27.0-Windows.zip)**　·　[完整包與安裝說明](https://github.com/hunag-yean/War_RTS/tree/riverwatch-v27.0-download)　·　[繁中操作手冊](village/README.md)
+**[下載 Windows x64 遊戲](https://raw.githubusercontent.com/hunag-yean/War_RTS/riverwatch-v28.0-download/Riverwatch-V28.0-Windows.zip)**　·　[完整包與安裝說明](https://github.com/hunag-yean/War_RTS/tree/riverwatch-v28.0-download)　·　[繁中操作手冊](village/README.md)
 
-解壓縮後雙擊 `Riverwatch.exe`，選「開始新局」後依照畫面下方指引進行採集、建造和出兵。想試試兩軍對兩軍，可選「自訂遭遇戰」→「雙方聯軍」→「套用並預覽」→「開始遊戲」。其餘三軍由電腦控制。
+解壓縮後雙擊 `Riverwatch.exe`，建議先選「新手教學」，按畫面提示採集、建造和出兵。教學不會寫入正式存檔。想試試兩軍對兩軍，可選「自訂遭遇戰」→「雙方聯軍」→「套用並預覽」→「開始遊戲」。其餘三軍由電腦控制。
 
-使用 Git 的玩家請切換到 `codex/riverwatch-v27.0` 分支。用 Godot 4.7.2 Standard 匯入 `village/project.godot` 並按 F5。
+使用 Git 的玩家請切換到 `codex/riverwatch-v28.0` 分支。用 Godot 4.7.2 Standard 匯入 `village/project.godot` 並按 F5。
 
 [![河谷守望主選單](docs/riverwatch-title.png)](docs/riverwatch-title.png)
 
 ## 選擇版本
 
-### [河谷守望 V27.0 · 單人即時戰略](village/README.md)
+### [河谷守望 V28.0 · 單人即時戰略](village/README.md)
+
+**V28.0**　主選單新增新手教學，自訂遭遇戰可選星鐵王國或赤牙氏族、六種敵軍個性、四個出生方位與聯軍。按「經濟」分配農民，選農民按 O 進工坊，選兵營按 K 挑兵種。戰場頂部有各族專屬技能。
+
+[![新手教學](docs/riverwatch-lesson.png)](docs/riverwatch-lesson.png)
+
+| 版本 | 更新重點 |
+| --- | --- |
+| [V27.1](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v27.1/village) | 通過狹窄地形、閒置單位避讓及移動路線 |
+| [V27.2](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v27.2/village) | 自訂快捷鍵、名冊翻頁、集結旗 |
+| [V27.3](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v27.3/village) | 經濟面板、就近維修、轉派礦工 |
+| [V27.4](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v27.4/village) | 三級主城、城牆與可通行城門 |
+| [V27.5](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v27.5/village) | 攻防姿態、目標優先順序、護甲與最短射程 |
+| [V27.6](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v27.6/village) | 八方向動畫及狼騎兵、施工和環境動態 |
+| [V27.7](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v27.7/village) | 交戰配樂、單位回應、音量分項設定 |
+| [V27.8](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v27.8/village) | 敵軍個性、偵察反制、盟軍支援 |
+| [V27.9](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v27.9/village) | 兩族皆可操作，各有不同科技與技能 |
 
 **V27.0**　主選單可直接開始主堡戰、接續自動存檔、挑選地圖或自訂遭遇戰。戰場選單可存取三個獨立的手動存檔，F10 返回主選單。音效、音樂、語音、光影和介面偏好可跨局保留。
 

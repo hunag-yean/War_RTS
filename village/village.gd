@@ -145,7 +145,7 @@ func open_skirmish(query:String) -> void:
 	restart(seed_text.to_int() if Sim.Map.valid_seed(seed_text) else Sim.Map.DEMO,null,options,1 if level<0 else level)
 
 func save_game() -> void:
-	if not started or not saves.enabled: return
+	if not started or not saves.enabled or g.rules.practice: return
 	save_delay=-1.
 	if saves.write(self): saved_tick=g.tick
 	else: save_delay=10.
@@ -259,7 +259,7 @@ func _process(dt: float) -> void:
 			var dest:=FIELD.get_center()-(center/team.size()-Vector2(0,35))*zoom
 			offset=offset.lerp(dest,1.-exp(-dt*6.))
 			clamp_pan()
-	if started and saves.enabled:
+	if started and saves.enabled and not g.rules.practice:
 		if save_delay>=0: save_delay=maxf(0.,save_delay-dt)
 		if save_delay==0 or (not saves.problem and (saved_tick<0 or g.tick-saved_tick>=50 or (g.result!="" and saved_tick!=g.tick))):
 			save_game()
@@ -1251,6 +1251,7 @@ func _draw() -> void:
 	draw_overlay()
 	if atlas: chart()
 	else: hud()
+	if g.rules.practice and not atlas and not help and confirm=="" and g.result=="": Opening.lesson(self)
 	if audio.response_time>1 and not atlas and not muted and not help and confirm=="":
 		panel(Rect2(547,55,260,33),Color("13231cee"),MINT)
 		text(Vector2(547,78),audio.reply,16,CREAM,260)
@@ -1587,6 +1588,9 @@ func activate(key:String) -> void:
 			paused=not paused
 			if paused: save_game()
 		"save":
+			if g.rules.practice:
+				g.alert("練習不寫入正式存檔，按 F10 返回主選單")
+				return
 			save_game()
 			g.alert("儲存失敗，請允許本機儲存" if saves.problem else "已儲存目前戰局")
 		"speed": speed=2 if speed==1 else 1
@@ -1632,7 +1636,7 @@ func activate(key:String) -> void:
 			g.alert("原地防禦" if key=="hold" else "已停止")
 		"train","refund","batch": g.recruit(primary,key=="refund",5 if key=="batch" else 1)
 		"repeat":
-			if primary and not primary.red and primary.kind in [HALL,BARRACKS] and primary.progress>=1:
+			if primary and not primary.red and not primary.banner and primary.kind in [HALL,BARRACKS] and primary.progress>=1:
 				primary.repeating=not primary.repeating
 				g.alert("連續訓練已開啟，資源足夠時自動補一名" if primary.repeating else "連續訓練已關閉")
 		"demolish":

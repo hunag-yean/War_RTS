@@ -79,7 +79,7 @@ func menu(v) -> void:
 	var actions:=[
 		["玩法　H","help"],["戰報　Tab","report"],["開啟音效" if v.muted else "關閉音效","sound"],
 		["速度　×2" if v.speed==1 else "速度　×1","speed"],["關閉特效　P" if v.enhanced else "開啟特效　P","effects"],["切回舊介面　F2","layout"],
-		["立即存檔","save"],["返回主城　Home","home"],["重新開局　R","restart"],["更換地圖　N","new_map"]]
+		["教學不存檔" if v.g.rules.practice else "立即存檔","save"],["返回主城　Home","home"],["重新開局　R","restart"],["更換地圖　N","new_map"]]
 	for i in actions.size():
 		keycap(v,Rect2(438+i%2*208,208+floori(i/2.)*56,196,44),actions[i][0],actions[i][1],"",false,16)
 	for i in 3:
@@ -373,6 +373,9 @@ func resources(v) -> void:
 func guide(v) -> void:
 	var g:S=v.g
 	if g.conquered: return
+	if g.rules.practice:
+		keycap(v,Rect2(278,667,305,39),"新手教學　·　離開練習 F10","main_menu","回到主選單，保留原有進度")
+		return
 	if not v.guide_open:
 		Front.hud(v)
 		return
@@ -422,7 +425,7 @@ func draw(v) -> void:
 		keycap(v,Rect2(x,49,99,33),str(i+1)+"  "+S.NAMES[job.kind],"locate_"+str(i),v.g.plan_status())
 		keycap(v,Rect2(x+103,49,33,33),"×","drop_"+str(i),"取消預排",false,17)
 	Command.alarms(v)
-	if not v.g.conquered: keycap(v,Rect2(1164,674,102,33),"野外爭奪" if v.guide_open else "開局指引","toggle_guide","切換烽火臺情報與開局指引")
+	if not v.g.conquered and not v.g.rules.practice: keycap(v,Rect2(1164,674,102,33),"野外爭奪" if v.guide_open else "開局指引","toggle_guide","切換烽火臺情報與開局指引")
 	if v.g.rules.beacons and not v.g.conquered:
 		var held:int=v.g.front.control
 		var label:="控制雙臺 60 秒"
