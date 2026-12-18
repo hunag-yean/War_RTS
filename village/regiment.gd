@@ -59,7 +59,8 @@ static func unit(v,p,at:Vector2,tint:Color):
 	var dim:=src.size*float(HEIGHT[i])/src.size.y
 	var rect:=Rect2(at-Vector2(dim.x*.5,dim.y),dim)
 	if h in [3,4,5]: rect.size.x*=-1
-	v.surface.draw_texture_rect_region(sheet(SETS[f][i]),rect,src,tint)
+	if i!=11 or not v.Actions.actor(v,p,v.foot(p),tint):
+		v.surface.draw_texture_rect_region(sheet(SETS[f][i]),rect,src,tint)
 	if i==11 and p.cargo:
 		var load_at:=at+Vector2(15 if dir.x<0 else -15,-26)
 		for j in 3:

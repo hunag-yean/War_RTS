@@ -977,6 +977,7 @@ func destroy(p: Piece, demolish:=false) -> void:
 		effects.back().variant=p.variant
 	else:
 		effect(p,"",Color.WHITE,"ruin",14)
+		effects.back().variant=p.variant
 		if p.red:
 			if p.kind==HALL:
 				victory()

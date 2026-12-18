@@ -164,6 +164,7 @@ func info(v,p:S.Piece) -> void:
 		if p.progress<1: status="施工 %d%%"%int(p.progress*100.)
 	if k in [S.MINE,S.TREE]: status="剩餘資源"
 	if p.red: status=S.Opponent.LABEL.get(p.task,"赤牙氏族")
+	elif p.kind==S.GUARD and p.task=="idle" and p.wait>v.g.tick and v.g.tick-p.last_strike<6: status="交戰中"
 	v.caption(Vector2(103,331),status,15,v.RED if p.red else BRASS,146)
 	if p.red:
 		v.caption(Vector2(0,415),"視野內戰士　%d 名"%v.visible_count(S.RAIDER),15,IVORY,264)

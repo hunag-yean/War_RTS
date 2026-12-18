@@ -27,6 +27,8 @@ var classic:=true
 const Ranks=preload("res://regiment.gd")
 const Royal=preload("res://royal_art.gd")
 var royal_style:=true
+var action_preview:=true
+const Actions=preload("res://action_art.gd")
 var deck:=preload("res://classic_hud.gd").new()
 const ATLAS:=Rect2(208,64,864,648)
 const GroundLayer=preload("res://landscape.gd")
@@ -313,7 +315,7 @@ func world(p: Vector2) -> Vector2: return (p-offset)/zoom
 func tile(p: Vector2) -> Vector2i: return Vector2i((p/CELL).floor())
 func loc(p: Vector2i) -> Vector2: return (Vector2(p)+Vector2(.5,.5))*CELL
 func foot(p:Sim.Piece) -> Vector2:
-	if p.kind>=WORKER: return loc(p.prev).lerp(loc(p.at),elapsed/Sim.STEP)
+	if p.kind>=WORKER: return loc(p.prev).lerp(loc(p.at),elapsed/Sim.STEP)+Vector2(Actions.contact(self,p),0)
 	return Vector2(p.at.x+p.area.size.x*.5,p.area.end.y)*CELL
 func avatar_bounds(p:Sim.Piece) -> Rect2:
 	var size:=Vector2(62,65)
@@ -421,6 +423,7 @@ func shadow(pt:Vector2,scale:Vector2) -> void:
 
 func draw_man(p:Sim.Piece,b:Rect2,tint:Color) -> void:
 	var pt:=foot(p)
+	if royal_style and p.kind>=GUARD and Actions.actor(self,p,pt,tint): return
 	if royal_style and (p.kind==WORKER or p.variant or p.red!=g.rules.clan):
 		Ranks.unit(self,p,pt,tint)
 		return
@@ -490,6 +493,7 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 	var b:=avatar_bounds(p)
 	var chosen:=not atlas and selected.has(p.id)
 	var flash:=Color(1.22,.78,.7) if enhanced else Color(1.65,.64,.52)
+	if action_preview and royal_style and p.kind>=GUARD and not p.variant and Actions.lateral(p): flash=Color(1.07,.91,.86)
 	var tone:=flash if p.flash>g.tick else (Color(1.18,1.15,1.06) if hot else Color.WHITE)
 	var enemy:=p.red
 	var natural:=p.kind in [TREE,MINE]
@@ -511,6 +515,10 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 		if g.rules.biome==3: hue*=Color(.84,1.,1.35)
 		var scale_tree:=.84+patch*.076
 		show_tree(p.variant,Rect2(pt-Vector2(.5,1)*b.size*scale_tree,b.size*scale_tree),tone*hue)
+		if royal_style: Actions.leaves(self,p,pt)
+	elif action_preview and royal_style and p.red==g.rules.clan and p.kind==FARM and p.variant==0 and p.progress<1:
+		Actions.worksite(self,p,b,tone)
+		if not atlas: caption(Vector2(pt.x-65,pt.y-12),"施工 %d%%"%floori(p.progress*100),14,CREAM,130)
 	elif p.progress<1 and royal_style and p.red==g.rules.clan and not (p.kind==FARM and p.variant):
 		Royal.construction(self,p,b,tone)
 		if not atlas: caption(Vector2(pt.x-65,pt.y-12),"施工 %d%%"%floori(p.progress*100),14,CREAM,130)
@@ -528,7 +536,9 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 			else: show_house(p.kind,b,enemy,stage)
 		if not atlas: caption(Vector2(pt.x-65,pt.y-12),"施工 %d%%"%floori(p.progress*100),14,CREAM,130)
 	else:
-		if p.kind==FARM and p.variant and enemy: Sim.Industry.render(self,p.variant,b,tone,true)
+		if action_preview and royal_style and p.red==g.rules.clan and p.kind==FARM and p.variant==0 and p.hp<p.total*.72:
+			Actions.cottage(self,4 if p.hp<p.total*.36 else 3,b,tone)
+		elif p.kind==FARM and p.variant and enemy: Sim.Industry.render(self,p.variant,b,tone,true)
 		elif p.kind==FARM and p.variant: Sim.Industry.render(self,p.variant,b,tone)
 		elif p.kind==HALL and not p.red and g.tech[0]: Sim.Industry.render(self,-2 if g.tech[3] else -1,b,tone)
 		else: show_house(p.kind,b,enemy,tone*(Color(.95,.96,1.) if not enemy else Color.WHITE))
@@ -666,7 +676,7 @@ func scenery() -> void:
 		surface.draw_texture_rect_region(GROVE,Rect2(at-Vector2(18,85),Vector2(43,86)),emblem)
 
 func refresh_actors() -> void:
-	var stamp:=Vector4i(g.tick,g.uid,g.things.size(),g.sight.revision*2+int(preview))
+	var stamp:=Vector4i(g.tick,g.uid,g.things.size(),g.sight.revision*4+int(preview)*2+int(action_preview and royal_style))
 	if stamp==sorted_at: return
 	sorted_at=stamp
 	actors=[]
@@ -676,6 +686,18 @@ func refresh_actors() -> void:
 		for memory:Sim.Piece in g.known.values():
 			if not g.sight.sees(memory.area): actors.append(memory)
 	actors.sort_custom(func(a,b):return (a.at.y+.5 if a.kind>=WORKER else a.area.end.y)<(b.at.y+.5 if b.kind>=WORKER else b.area.end.y))
+
+	# A logger working at the side of a tree should not disappear behind its crown.
+	if action_preview and royal_style:
+		for worker:Sim.Piece in g.forces.values():
+			if worker.kind!=WORKER or worker.task!="gather" or worker.work==0 or worker.red!=g.rules.clan: continue
+			var tree:Sim.Piece=g.things.get(worker.resource)
+			if not tree or tree.kind!=TREE or worker.facing.x==0: continue
+			var order:=actors.find(worker)
+			var canopy:=actors.find(tree)
+			if order>=0 and canopy>order:
+				actors.remove_at(order)
+				actors.insert(canopy,worker)
 
 func missiles() -> void:
 	for shot:Array in g.shots:
@@ -723,10 +745,13 @@ func draw_world() -> void:
 					var debris:=base+Vector2((i-5)*14,-42*sin(PI*t)*(1+.6*sin(i)))
 					surface.draw_circle(debris,4*(1-t)+1,Color(.48,.37,.27,1-t))
 			var w:float=e.area.size.x*32
-			if royal_style: Ranks.site(self,e.red!=g.rules.clan,15,Rect2(base.x-w*.5,base.y-w*.68,w,w*.68),fade)
+			if action_preview and royal_style and e.kind==FARM and e.red==g.rules.clan and not e.get("variant",0):
+				Actions.cottage(self,5,Rect2(base-Vector2(74,132),Vector2(148,132)),fade)
+			elif royal_style: Ranks.site(self,e.red!=g.rules.clan,15,Rect2(base.x-w*.5,base.y-w*.68,w,w*.68),fade)
 			else: house(5,Rect2(base.x-w*.5,base.y-w*.68,w,w*.68),fade)
 		if e.style=="fall":
 			ellipse(base,Vector2(22,7),Color(.17,.1,.08,.5*(1-t)))
+			if Actions.falling(self,e,loc(e.pos),t,fade): continue
 			var body:=Rect2(base-Vector2(30,28),Vector2(60,32))
 			if e.kind>=GUARD and e.get("variant",0):
 				Sim.Corps.draw(self,e,base,fade,true)
@@ -767,6 +792,9 @@ func draw_world() -> void:
 				if progress>.54 or atlas: continue
 				var lane:int=posmod(e.pos.x+e.pos.y,2)
 				at.y=origin.y-89-lane*14-progress*34
+				if action_preview and royal_style and e.kind>=GUARD and absi(e.facing.x)>absi(e.facing.y):
+					at.x-=signi(e.facing.x)*(64+progress*22)
+					at.y=origin.y-58-progress*34
 				var tint:=Color("ffe897") if e.red else Color("ffbaa0")
 				tint.a=clampf((.54-progress)*5,0,1)
 				caption(at,e.label,13,tint,100)
@@ -2067,6 +2095,11 @@ func _input(e:InputEvent) -> void:
 			return
 		if confirm=="setup":
 			setup.key(self,e)
+			return
+		if not locked and not atlas and e.keycode==KEY_F9 and e.shift_pressed:
+			action_preview=not action_preview
+			royal_style=true
+			refresh_display(0.,[])
 			return
 		if not locked and not atlas and e.keycode==KEY_F9:
 			royal_style=not royal_style
