@@ -734,7 +734,7 @@ func layout(troops:Array[Piece],cell:Vector2i,preview:=false) -> Array:
 
 func arrange(troops:Array[Piece],cell:Vector2i,mode:String,append:=false) -> int:
 	var sent:=0
-	var center:=destination(cell,{},avoid_bridge) if troops.size()>=4 and mode=="move" else INVALID
+	var center:=destination(cell,{},avoid_bridge) if troops.size()>=4 and mode in ["move","advance"] else INVALID
 	var positions:=layout(troops,cell)
 	var pace:int=field_orders.pace(troops)
 	for i in troops.size():
@@ -744,8 +744,8 @@ func arrange(troops:Array[Piece],cell:Vector2i,mode:String,append:=false) -> int
 		if append and p.waypoints.size()>=12: continue
 		if mode!="move":
 			if mode=="patrol" and p.at.distance_squared_to(d)<=2: continue
-			var path:=route(Rect2i(d,Vector2i.ONE),true,detour(p))
-			if path.distance_at(p.at)==Flow.INF_COST: continue
+			var path:=route(Rect2i(center if center!=INVALID else d,Vector2i.ONE),true,detour(p))
+			if path.distance_at(p.at)==Flow.INF_COST or path.distance_at(d)==Flow.INF_COST: continue
 		sent+=1
 		if append and p.task in ["move","advance","attack","aid"]:
 			p.waypoints.append([d,center,mode])
@@ -1008,6 +1008,14 @@ func advance(p: Piece, f: Flow) -> void:
 func stride(p: Piece, f: Flow) -> void:
 	var before:=p.at
 	var dest:=f.downhill(before,occupied,crossings)
+	# Let the queue clear a tight exit rather than pathing around moving allies.
+	if p.column!=INVALID and f.goal==p.column and p.blocked<3 and dest==before:
+		for ahead:Vector2i in f.edges.get(before,[]):
+			if not occupied.has(ahead) or f.distance_at(ahead)>=f.distance_at(before): continue
+			var leader:Piece=forces[occupied[ahead]]
+			if leader.red==p.red and leader.column==p.column:
+				p.blocked+=1
+				return
 	if before==dest and f.distance_at(before)>0 and f.distance_at(before)<Flow.INF_COST:
 		# Seek the first lower contour around a blocker. The target itself may
 		# be occupied by the garrison, so searching for an empty target can never finish.
@@ -1333,6 +1341,7 @@ func tactical_step(p:Piece) -> Piece:
 			advance(p,back)
 			return null
 		p.intercept=INVALID
+	if p.task=="advance" and follow_column(p): return null
 	var arrived:=p.at==p.goal or (occupied.has(p.goal) and p.at.distance_squared_to(p.goal)<=2)
 	if arrived:
 		if p.task!="patrol":
@@ -1655,6 +1664,47 @@ func landmarks():
 		bridge_job=0
 		alert("橋已拆除，部隊改走陸路" if broken else "橋梁已修復","done")
 
+# Process the head of each marching column first. Only swap turn slots
+# within one order. Other squads, buildings and combat keep their initiative.
+func march_sequence() -> Array:
+	var turns:=forces.values()
+	var groups:={}
+	var distances:={}
+	for i in turns.size():
+		var p:Piece=turns[i]
+		if p.column==INVALID or p.task not in ["move","advance"] or p.target or p.intercept!=INVALID: continue
+		var key:=p.column
+		if not groups.has(key): groups[key]=[]
+		groups[key].append(i)
+		var path:=route(Rect2i(key,Vector2i.ONE),true,detour(p))
+		distances[p.id]=path.distance_at(p.at)
+	for indexes:Array in groups.values():
+		if indexes.size()<2: continue
+		var group:=[]
+		for i in indexes: group.append(turns[i])
+		group.sort_custom(func(a:Piece,b:Piece):
+			if distances[a.id]!=distances[b.id]: return distances[a.id]<distances[b.id]
+			var ra:=field_orders.rank_of(a.variant,formations)
+			var rb:=field_orders.rank_of(b.variant,formations)
+			return a.id<b.id if ra==rb else ra<rb)
+		for j in indexes.size(): turns[indexes[j]]=group[j]
+	return turns
+
+func follow_column(p:Piece)->bool:
+	if p.column==INVALID: return false
+	if p.blocked<5 and graph.open(p.column):
+		var trunk:=route(Rect2i(p.column,Vector2i.ONE),true,detour(p))
+		var distance:=trunk.distance_at(p.at)
+		var narrow:bool=land.bridge.has_point(p.at) or graph.edges.get(p.at,[]).size()<=3
+		var radius:=2 if narrow else clampi(3+ceili(p.goal.distance_to(p.column)),6,16)
+		if distance<Flow.INF_COST and distance>radius:
+			advance(p,trunk)
+			return true
+	p.column=INVALID
+	p.closest_step=Flow.INF_COST
+	p.retry=0
+	return false
+
 var crossings:={}
 func step() -> void:
 	if result!="": return
@@ -1675,7 +1725,7 @@ func step() -> void:
 		red_strategy()
 		if not rules.practice and rules.mission not in [1,2,3]: front.dispatch(self)
 	index_forces()
-	for p: Piece in forces.values():
+	for p: Piece in march_sequence():
 		if result!="": break
 		if not things.has(p.id): continue
 		p.prev=p.at
@@ -1689,14 +1739,7 @@ func step() -> void:
 			works.evacuate(self,p)
 			continue
 		if p.task=="move":
-			# March down a shared flow through narrow entrances, fan out on approach.
-			if p.column!=INVALID and p.blocked<5:
-				if p.at.distance_squared_to(p.column)>36 and graph.open(p.column):
-					var trunk:=route(Rect2i(p.column,Vector2i.ONE),true,detour(p))
-					if trunk.distance_at(p.at)<Flow.INF_COST:
-						advance(p,trunk)
-						continue
-				p.column=INVALID
+			if follow_column(p): continue
 			if (p.blocked>=5 and p.at.distance_squared_to(p.goal)<25) or not graph.open(p.goal):
 				p.column=INVALID
 				var next:=destination(p.goal,{p.goal:true},detour(p))
