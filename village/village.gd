@@ -126,6 +126,8 @@ var surface:Node2D
 var enhanced:=true
 var display_origin:=Vector2.ZERO
 
+var duel=preload("res://duel.gd").new()
+
 func _ready() -> void:
 	light_mask=0
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -145,7 +147,8 @@ func _ready() -> void:
 		query=JavaScriptBridge.eval("window.location.search")
 	open_skirmish(query if query is String else "")
 	pending_save=saves.latest(self)
-	if show_title and query=="": lobby.enter(self)
+	if show_title and query=="?trial=1": lobby.page="duel"
+	elif show_title and query=="": lobby.enter(self)
 	elif not pending_save.is_empty(): confirm="resume"
 
 func open_skirmish(query:String) -> void:
@@ -160,7 +163,7 @@ func open_skirmish(query:String) -> void:
 	restart(seed_text.to_int() if Sim.Map.valid_seed(seed_text) else Sim.Map.DEMO,null,options,1 if level<0 else level)
 
 func save_game() -> void:
-	if not started or not saves.enabled or g.rules.practice: return
+	if not started or not saves.enabled or g.rules.practice or duel.active: return
 	save_delay=-1.
 	var store=story.archive if g.rules.mission else saves
 	if store.write(self): saved_tick=g.tick
@@ -191,6 +194,7 @@ func resume_game() -> void:
 	refresh_display(0,[])
 
 func restart(number:=Sim.Map.DEMO,restored:Sim=null,options:Sim.Rules=null,level:=-1) -> void:
+	duel.active=false
 	audio.stop_all()
 	if level<0: level=g.ai.level if g else 1
 	if not options and g: options=g.rules
@@ -261,6 +265,7 @@ func _process(dt: float) -> void:
 		while elapsed>=Sim.STEP:
 			elapsed-=Sim.STEP
 			g.step()
+			if duel.active: duel.think(g)
 			story.record(self)
 			if enhanced:
 				for e in g.effects:
@@ -279,7 +284,7 @@ func _process(dt: float) -> void:
 			var dest:=FIELD.get_center()-(center/team.size()-Vector2(0,35))*zoom
 			offset=offset.lerp(dest,1.-exp(-dt*6.))
 			clamp_pan()
-	if started and saves.enabled and not g.rules.practice:
+	if started and saves.enabled and not g.rules.practice and not duel.active:
 		if save_delay>=0: save_delay=maxf(0.,save_delay-dt)
 		if save_delay==0 or (not saves.problem and (saved_tick<0 or g.tick-saved_tick>=50 or (g.result!="" and saved_tick!=g.tick))):
 			save_game()
@@ -1428,6 +1433,8 @@ func _draw() -> void:
 	else: hud()
 	if g.rules.mission and not classic and not atlas and not help and confirm=="" and g.result=="":
 		button(Rect2(365,55,545,38),g.chapter.goal(g)+"　◎ 定位","mission_focus")
+	if duel.active and not atlas and not help and confirm=="" and g.result=="":
+		button(Rect2(285,55,235,38),"AI "+duel.tactic+"　·　接手指揮" if duel.autoplay else "親自指揮　·　交給 AI","autoplay","本局不存檔",duel.autoplay,16)
 	if g.rules.practice and not atlas and not help and confirm=="" and g.result=="": Opening.lesson(self)
 	if audio.response_time>1 and not atlas and not muted and not help and confirm=="":
 		panel(Rect2(547,55,260,33),Color("13231cee"),MINT)
@@ -1554,6 +1561,19 @@ func filter_role(role:int):
 	by_role=false
 
 func activate(key:String) -> void:
+	if duel.active:
+		if key=="autoplay":
+			duel.autoplay=not duel.autoplay
+			duel.next_order=g.tick
+			if not duel.autoplay: speed=1
+			g.alert("AI 已接管" if duel.autoplay else "已接手，部隊維持原命令")
+			return
+		if key=="rematch" or (key=="yes" and confirm=="restart"):
+			duel.start(self,duel.autoplay)
+			return
+		if key in ["records","save"]:
+			g.alert("AI 挑戰不存檔，按 F10 返回主選單")
+			return
 	if key=="trend" and (confirm=="report" or g.result!=""):
 		show_income=not show_income
 		return
