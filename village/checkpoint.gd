@@ -2,8 +2,8 @@ extends RefCounted
 ## Two alternating local records. Verify the payload before decoding any values.
 ## The map is deterministic. Only data is stored, never scripts, resources or nodes.
 const S=preload("res://settlement.gd")
-const FORMAT:=10
-const CURRENT:="riverwatch_280_"
+const FORMAT:=11
+const CURRENT:="riverwatch_282_"
 const GAME:=["uid","gold","wood","tick","slain","losses","result","formations","recruited",
 	"built","delivered","red_gold","red_wood","red_delivered","red_trained","conquered",
 	"rebuild_after","garrison_index","keep_found","avoid_bridge","deliveries","incidents","warning_tick"]
@@ -51,7 +51,7 @@ static func capture(v) -> Dictionary:
 	var tactics:={}
 	for p:S.Piece in g.forces.values():
 		if p.stance or p.priority or p.deployed: tactics[p.id]=Vector3i(p.stance,p.priority,p.deployed)
-	return {"clan":g.rules.clan,"command_tick":g.command_tick,"profile":g.rules.style,"counter":g.ai.counter,"tactics":tactics,"maintenance":g.maintenance,"exhausted":g.exhausted.duplicate(),"blocked":blocked,"flags":flags,"wings":g.wings.duplicate(true),"teams":g.rules.teams,"spawn":g.rules.spawn,"shots":g.shots.duplicate(true),"stumps":g.stumps.duplicate(),"tech":g.tech.duplicate(),"orders":extra,"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
+	return {"works":g.works.capture(g),"clan":g.rules.clan,"command_tick":g.command_tick,"profile":g.rules.style,"counter":g.ai.counter,"tactics":tactics,"maintenance":g.maintenance,"exhausted":g.exhausted.duplicate(),"blocked":blocked,"flags":flags,"wings":g.wings.duplicate(true),"teams":g.rules.teams,"spawn":g.rules.spawn,"shots":g.shots.duplicate(true),"stumps":g.stumps.duplicate(),"tech":g.tech.duplicate(),"orders":extra,"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
 		"rules":fields(g.rules,S.Rules.SAVED),"control":g.front.control,
 		"delivered_gold":g.delivered_gold,"guards":g.guard_history.duplicate(),
 		"plans":g.plans.duplicate(true),"memory":memory,"explored":g.sight.explored,"front":fields(g.front,FRONT),
@@ -190,6 +190,7 @@ static func restore(data:Dictionary) -> S:
 		g.delivered_gold=-1 if g.delivered else 0
 		g.guard_history.clear()
 		g.record_strength()
+	if not g.works.restore(g,data.get("works",{})): return null
 	if not data.get("tactics",{}) is Dictionary: return null
 	for id in data.get("tactics",{}):
 		var t=data.tactics[id]
@@ -264,10 +265,13 @@ func latest(v) -> Dictionary:
 	# Import the newest compatible older game without ever writing into its slots.
 	if current.is_empty() and prefix.begins_with(CURRENT):
 		var active:=prefix
-		prefix=active.replace(CURRENT,"riverwatch_270_")
-		current=load_pair(v)
-		prefix=active
-		if current: current["legacy"]="V27"
+		for legacy in ["280","270"]:
+			prefix=active.replace(CURRENT,"riverwatch_"+legacy+"_")
+			current=load_pair(v)
+			prefix=active
+			if current:
+				current["legacy"]="V"+legacy.left(2)
+				break
 	if current.is_empty() and prefix==CURRENT:
 		for version in range(9,0,-1):
 			prefix="riverwatch_25%d_"%version

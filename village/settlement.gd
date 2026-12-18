@@ -34,6 +34,7 @@ const HEALTH := [1150,360,670,2200,100,74,160,116]
 const RED_ARMY_LIMIT := 9
 const GAME_LIMIT := 100
 var stumps:Dictionary={}
+var works=preload("res://works.gd").new()
 
 class Piece:
 	var id: int
@@ -62,6 +63,10 @@ class Piece:
 	var shield_until:=0
 	var flash := 0
 	var queue := 0
+	var recruits:Array=[]
+	var refuge_until:=0
+	func first_role()->int:
+		return recruits[0] if recruits else variant
 	var trained := 0
 	var repeating:=false
 	var rally := INVALID
@@ -501,8 +506,8 @@ func build(k: int, corner: Vector2i, ids: Array, special:=0) -> bool:
 func train_cost(b:Piece)->Array:
 	return COST[WORKER] if b.kind==HALL else Corps.PRICE[b.variant]
 
-func train_payment(b:Piece,m:int)->void:
-	var price:=train_cost(b)
+func train_payment(b:Piece,m:int,role:=-1)->void:
+	var price:Array=Corps.PRICE[role] if b.kind==BARRACKS and role>=0 else train_cost(b)
 	gold-=m*price[0]
 	wood-=m*price[1]
 
@@ -513,7 +518,7 @@ func recruit(b: Piece, cancel:=false, requested:=1, quiet:=false) -> void:
 		b.repeating=false
 		if b.queue>0:
 			b.queue-=1
-			train_payment(b,-1)
+			train_payment(b,-1,b.recruits.pop_back() if b.recruits else b.variant)
 			if b.queue==0: b.trained=0
 			alert("已退回一名訓練的費用，連續訓練已關")
 		return
@@ -523,6 +528,7 @@ func recruit(b: Piece, cancel:=false, requested:=1, quiet:=false) -> void:
 	var added:=0
 	while added<requested and b.queue<5 and pop()<cap() and gold>=train_cost(b)[0] and wood>=train_cost(b)[1]:
 		train_payment(b,1)
+		b.recruits.append(b.variant)
 		b.queue+=1
 		added+=1
 	if quiet: return
@@ -931,7 +937,7 @@ func destroy(p: Piece, demolish:=false) -> void:
 				var price:Array=Industry.PRICE[p.variant] if p.kind==FARM else COST[p.kind]
 				gold+=floori(price[0]*fraction)
 				wood+=floori(price[1]*fraction)
-				for i in p.queue: train_payment(p,-1)
+				for i in p.queue: train_payment(p,-1,p.recruits[i] if i<p.recruits.size() else p.variant)
 			alert(NAMES[p.kind]+("已拆除" if demolish else "遭到摧毀！"),"crash")
 	update_footprint(p.area,false)
 
@@ -951,6 +957,7 @@ func hit(p: Piece, amount: int) -> void:
 	p.flash=tick+1
 	effect(p,"−"+str(amount),Color("ffce9b"))
 	if p.hp<=0: destroy(p)
+	elif p.kind==WORKER and not p.red and not p.banner: works.shelter(self,p)
 
 func advance(p: Piece, f: Flow) -> void:
 	if p.deployed:
@@ -1166,7 +1173,8 @@ func train(b: Piece) -> void:
 	if b.queue==0 or b.progress<1 or pop()>cap(): return
 	var kind:=WORKER if b.kind==HALL else GUARD
 	b.trained+=1
-	if b.trained < (TIMES[kind] if kind==WORKER else Corps.TIME[b.variant])*5: return
+	var role:=b.first_role()
+	if b.trained < (TIMES[kind] if kind==WORKER else Corps.TIME[role])*5: return
 	var exits:=spaces(b.area,true)
 	if exits.is_empty(): return
 	var pos: Vector2i=exits.back()
@@ -1174,13 +1182,14 @@ func train(b: Piece) -> void:
 		if c.distance_squared_to(b.at+Vector2i(2,7))<pos.distance_squared_to(b.at+Vector2i(2,7)):
 			pos=c
 	var p:=add(kind,pos)
-	if kind==GUARD: equip(p,b.variant)
+	if kind==GUARD: equip(p,role)
+	if b.recruits: b.recruits.pop_front()
 	b.trained=0
 	b.queue-=1
 	recruited+=1
 	if b.rally!=INVALID and graph.open(b.rally):
 		move(p,b.rally)
-	alert((Corps.BLUE[b.variant] if kind==GUARD else NAMES[kind])+"已就緒","ready")
+	alert(((Corps.RED if rules.clan else Corps.BLUE)[role] if kind==GUARD else NAMES[kind])+"已就緒","ready")
 
 func enemy_target(p: Piece) -> Piece:
 	var best: Piece
@@ -1494,6 +1503,7 @@ func step() -> void:
 		effects.pop_front()
 	if tick%5==0:
 		step_plans()
+		works.update(self)
 		idle_repairs()
 		if wings: Coalition.plan(self)
 		red_strategy()
@@ -1507,6 +1517,9 @@ func step() -> void:
 			if p.kind==FARM: Industry.tower(self,p)
 			elif p.red: red_train(p)
 			else: train(p)
+			continue
+		if p.task=="shelter":
+			works.evacuate(self,p)
 			continue
 		if p.task=="move":
 			# March down a shared flow through narrow entrances, fan out on approach.

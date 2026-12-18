@@ -78,7 +78,7 @@ static func act(v,key:String):
 	var p=g.things.get(v.selected[0]) if v.selected else null
 	v.cancel()
 	var id:=int(key.get_slice("_",1))
-	if key.begins_with("place_") and id in BUILD:
+	if key.begins_with("place_") and (id in BUILD or id==14):
 		if id in [6,11,12] and not g.tech[3]:
 			g.alert("需要升級城堡")
 			return
@@ -128,7 +128,8 @@ static func panel(v):
 		v.button(Rect2(779,y,340,64),"","research_"+str(i),"",g.tech[i])
 		v.text(Vector2(779,y+26),(CLAN_TECH if g.rules.clan else RESEARCH)[i],17,v.CREAM,340)
 		v.text(Vector2(779,y+49),"已完成" if g.tech[i] else ("%d 金　%d 木"%FEES[i])+"　"+req,14,v.MINT if g.tech[i] else v.GOLD,340)
-	v.button(Rect2(155,592,964,48),"返回戰場　Esc","close")
+	v.button(Rect2(155,592,462,48),"鋪設道路　拖曳 · 每格 2 木","place_14")
+	v.button(Rect2(628,592,491,48),"返回戰場　Esc","close")
 
 static func tower(g,p):
 	if p.variant not in [7,8] or p.wait>g.tick or p.progress<1: return

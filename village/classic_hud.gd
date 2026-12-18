@@ -136,12 +136,13 @@ func info(v,p:S.Piece) -> void:
 	bar(v,Rect2(19,358,78,6),float(hp)/total,Color("ce5131") if p.red else Color("69ae28"))
 	v.caption(Vector2(10,382),"%d / %d"%[hp,total],12,IVORY,96)
 	v.caption(Vector2(103,301),title,18,IVORY,146)
-	var status:String={"idle":"待命","move":"移動中","gather":"採集中","return":"搬運中","build":"施工中","attack":"攻擊中","hold":"原地防禦","secure":"駐守據點","scout":"偵察中","assault":"進攻主堡","advance":"沿路迎敵","aid":"前往支援","patrol":"來回巡邏"}.get(p.task,"駐防中")
+	var status:String={"shelter":"避難中","idle":"待命","move":"移動中","gather":"採集中","return":"搬運中","build":"施工中","attack":"攻擊中","hold":"原地防禦","secure":"駐守據點","scout":"偵察中","assault":"進攻主堡","advance":"沿路迎敵","aid":"前往支援","patrol":"來回巡邏"}.get(p.task,"駐防中")
 	if k<=S.BARRACKS:
 		status=["訓練農民","人口 +6","訓練盾衛"][k]
 		if k==S.FARM and p.variant: status="王國設施"
 		if k==S.BARRACKS: status="訓練"+(S.Corps.RED if g.rules.clan else S.Corps.BLUE)[p.variant]
-		if p.queue: status="訓練中 × %d"%p.queue
+		if p.queue:
+			status=((S.Corps.RED if g.rules.clan else S.Corps.BLUE)[p.first_role()] if k==S.BARRACKS else "農民")+"　× %d"%p.queue
 		if p.progress<1: status="施工 %d%%"%int(p.progress*100.)
 	if k in [S.MINE,S.TREE]: status="剩餘資源"
 	if p.red: status=S.Opponent.LABEL.get(p.task,"赤牙氏族")
@@ -200,8 +201,8 @@ func info(v,p:S.Piece) -> void:
 			var recruit:=S.WORKER if k==S.HALL else S.GUARD
 			v.caption(Vector2(103,363),"%d 金　%d 木"%g.train_cost(p),14,IVORY,146)
 			v.caption(Vector2(0,408),"訓練佇列　%d / 5"%p.queue if g.pop()<=g.cap() else "人口不足，訓練暫停",15,IVORY,264)
-			bar(v,Rect2(21,419,219,7),p.trained*S.STEP/(S.TIMES[recruit] if k==S.HALL else S.Corps.TIME[p.variant]),GREEN)
-			var duration:float=S.TIMES[recruit] if k==S.HALL else S.Corps.TIME[p.variant]
+			bar(v,Rect2(21,419,219,7),p.trained*S.STEP/(S.TIMES[recruit] if k==S.HALL else S.Corps.TIME[p.first_role()]),GREEN)
+			var duration:float=S.TIMES[recruit] if k==S.HALL else S.Corps.TIME[p.first_role()]
 			var label:="右鍵指定集結點" if p.rally==S.INVALID else "已設集結旗"
 			if p.queue: label+="　%d 秒"%ceili(maxf(0,duration-p.trained*S.STEP))
 			v.caption(Vector2(0,453),label,14,BRASS,264)
@@ -305,7 +306,7 @@ func commands(v,p:S.Piece) -> void:
 				keys[0]="train"
 				keys[1]="batch"
 				keys[2]="repeat"
-				if p.queue: keys[3]="refund"
+				if v.filtered(p.kind).any(func(id):return v.g.forces[id].queue>0): keys[3]="refund"
 				if p.kind==S.BARRACKS: keys[5]="corps"
 			keys[6]="industry"
 			if p.kind==S.FARM and p.variant in [12,13] and p.progress>=1: keys[0]="gate"
@@ -373,8 +374,9 @@ func resources(v) -> void:
 	for wing in v.g.wings:
 		if wing.side==1:
 			keycap(v,Rect2(277,6,126,29),"盟軍 "+["自動","支援","進攻"][wing.get("directive",0)],"allies","切換盟軍命令，自動回應警報、保衛主城或進攻敵營")
-	keycap(v,Rect2(411,6,105,29),"經濟","ledger","查看收支、分派人手、維修與切換分城")
+	keycap(v,Rect2(411,6,51,29),"經濟","ledger","查看收支、分派人手、維修與切換分城")
 	var g:S=v.g
+	keycap(v,Rect2(466,6,54,29),"生產","production","F3　查看佇列、切換避難、定位建築")
 	var paid:=g.income()
 	for i in 3:
 		var pos:=Vector2(551+123*i,19)
@@ -466,9 +468,10 @@ func draw(v) -> void:
 	var tip:String=v.g.note if v.g.tick<v.g.note_time else ""
 	if v.paused: tip="已暫停　·　按空白鍵繼續"
 	if v.action!="": tip={"move":"點地面移動","attack":"點空地迎敵，點敵人集火","work":"點金礦、樹或待修建築","patrol":"點地面或小地圖設定巡邏終點"}[v.action]+"　·　右鍵取消"
-	if v.place>=0:
+	if v.place>=0 and v.special not in [11,14]:
 		var why:String=v.g.site_problem(v.place,v.site(),false,-1,v.special) if v.FIELD.has_point(v.point) else ""
 		tip=(why if why!="" else ("預排" if v.plan_mode else "建造")+(S.Industry.NAMES[v.special] if v.special else S.NAMES[v.place]))+"　·　點綠點放置　·　右鍵取消"
+	if v.place>=0 and v.special in [11,14]: tip=v.g.works.plan_hint(v)
 	if v.hover!="": tip=v.hover
 	if tip!="": v.caption(Vector2(280,649),tip,16,Color("ffe293"))
 	if v.help or v.confirm!="" or v.g.result!="": v.modal()

@@ -78,6 +78,8 @@ var selected: Array=[]
 var drag_speed:=100
 var wheel_speed:=100
 var by_role:=true
+var production_page:=0
+var down_line:=false
 var groups:={}
 var elapsed:=0.0
 var speed:=1.0
@@ -504,7 +506,7 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 		surface.draw_rect(bar.grow(1.5),INK)
 		var f:=float(p.hp)/p.total
 		if p.queue:
-			var delay:int=Sim.RED_TIME if p.red and p.kind==BARRACKS else (Sim.TIMES[WORKER] if p.kind==HALL else Sim.Corps.TIME[p.variant])
+			var delay:int=Sim.RED_TIME if p.red and p.kind==BARRACKS else (Sim.TIMES[WORKER] if p.kind==HALL else Sim.Corps.TIME[p.first_role()])
 			f=float(p.trained)/(5*delay)
 		elif p.progress<1: f=p.progress
 		bar.size.x*=clampf(f,0,1)
@@ -634,6 +636,7 @@ func draw_world() -> void:
 	surface=field
 	surface.draw_set_transform(display_origin,0,Vector2.ONE*zoom)
 	scenery()
+	g.works.draw_roads(self)
 	for cell:Vector2i in g.stumps:
 		if g.sight.visible(cell): sprite(15,Rect2(loc(cell)-Vector2(10,16),Vector2(38,28)))
 	FrontView.terrain(self)
@@ -720,7 +723,9 @@ func draw_overlay() -> void:
 		var pos:=area.get_center()+Vector2(-area.size.x*.5,6)
 		draw_string_outline(FACE,pos,str(i+1)+"  "+Sim.NAMES[job.kind],HORIZONTAL_ALIGNMENT_CENTER,area.size.x,17,5,INK)
 		text(pos,str(i+1)+"  "+Sim.NAMES[job.kind],17,CREAM,area.size.x)
-	if not atlas and place>=0:
+	if not atlas and special in [11,14] and place>=0:
+		g.works.preview(self)
+	elif not atlas and place>=0:
 		draw_sites()
 		var corner:=site()
 		var enough:bool=g.gold>=Sim.Industry.PRICE[special][0] and g.wood>=Sim.Industry.PRICE[special][1] if special else (plan_mode or g.afford(place))
@@ -734,7 +739,7 @@ func draw_overlay() -> void:
 		else: show_house(place,avatar_bounds(Sim.Piece.new(0,place,corner,Sim.SIZE[place])),false,Color(tint,.74))
 	draw_set_transform(Vector2.ZERO)
 	FrontView.overlay(self)
-	if not atlas and down and point.distance_to(start)>6:
+	if not atlas and down and place<0 and point.distance_to(start)>6:
 		var box:=Rect2(start,point-start).abs()
 		draw_rect(box,Color("92ffae39"))
 		draw_rect(box,MINT,false,1.5)
@@ -1059,7 +1064,9 @@ func hud() -> void:
 	if not g.incidents.is_empty() and g.tick>=g.note_time: tip="L 查看受襲處　·　選盾衛後點「支援」派兵"
 	if paused: tip="已暫停　·　按空白鍵繼續"
 	if action!="": tip={"move":"點地面移動","attack":"點空地沿路迎敵，點敵人集火","patrol":"點地面或小地圖，設定巡邏終點","work":"點金礦、樹木或待修建築"}.get(action,"")+"　·　右鍵取消"
-	if place>=0:
+	if place>=0 and special in [11,14]:
+		tip=g.works.plan_hint(self)
+	elif place>=0:
 		var reason:=g.site_problem(place,site(),false,-1,special)
 		tip=("預排" if plan_mode else "建造")+Sim.NAMES[place]+"　·　點綠點放置　·　右鍵取消"
 		if reason!="": tip=reason+"　·　點綠點放置"
@@ -1080,6 +1087,9 @@ func hud() -> void:
 func modal() -> void:
 	zones.clear()
 	draw_rect(Rect2(Vector2.ZERO,VIEW),Color("071323a1"))
+	if confirm=="production":
+		g.works.dashboard(self)
+		return
 	if confirm=="ledger":
 		deck.ledger(self)
 		return
@@ -1382,6 +1392,13 @@ func activate(key:String) -> void:
 		by_role=not by_role
 		roster=0
 		return
+	if key=="production" and confirm in ["","ledger"]:
+		production_page=0
+		confirm="production"
+		return
+	if confirm=="production":
+		g.works.control(self,key)
+		return
 	if key=="power":
 		g.command_power()
 		return
@@ -1484,13 +1501,12 @@ func activate(key:String) -> void:
 		confirm="industry"
 		return
 	if confirm=="corps" and key.begins_with("role_"):
-		primary.variant=int(key.right(1))
-		g.alert(Sim.Corps.BLUE[primary.variant]+"　按 T 訓練")
+		for id in filtered(BARRACKS): g.forces[id].variant=int(key.right(1))
+		g.alert((Sim.Corps.RED if g.rules.clan else Sim.Corps.BLUE)[primary.variant]+"　按 "+controls.label("T")+" 訓練")
 		cancel()
 		return
 	if key=="corps" and confirm=="" and primary and primary.kind==BARRACKS and primary.progress>=1 and not primary.red:
-		if primary.queue: g.alert("請先完成或取消訓練")
-		else: confirm="corps"
+		confirm="corps"
 		return
 	if key=="yes":
 		if confirm=="demolish" and primary and g.result=="":
@@ -1680,11 +1696,8 @@ func activate(key:String) -> void:
 					p.stop()
 					if key=="hold": p.task="hold"
 			g.alert("原地防禦" if key=="hold" else "已停止")
-		"train","refund","batch": g.recruit(primary,key=="refund",5 if key=="batch" else 1)
-		"repeat":
-			if primary and not primary.red and not primary.banner and primary.kind in [HALL,BARRACKS] and primary.progress>=1:
-				primary.repeating=not primary.repeating
-				g.alert("連續訓練已開啟，資源足夠時自動補一名" if primary.repeating else "連續訓練已關閉")
+		"train","refund","batch","repeat":
+			if primary and primary.kind in [HALL,BARRACKS]: g.works.schedule(g,filtered(primary.kind),key)
 		"demolish":
 			if primary and not primary.red and not primary.banner and primary.kind<=BARRACKS: confirm="demolish"
 		"defend":
@@ -1807,7 +1820,9 @@ func matching(a:Sim.Piece)->Array:
 func click(additive:bool,twice:bool) -> void:
 	var p:=world(point)
 	if place>=0:
-		if special:
+		if special in [11,14]:
+			if g.works.plan(self): cancel()
+		elif special:
 			if g.build(FARM,site(),selected,special): cancel()
 		elif plan_mode or additive:
 			if g.enqueue(place,site(),selected): cancel()
@@ -1852,6 +1867,9 @@ func _input(e:InputEvent) -> void:
 			return
 		if confirm=="setup":
 			setup.key(self,e)
+			return
+		if not locked and not atlas and e.keycode==KEY_F3:
+			activate("production")
 			return
 		if e.keycode==KEY_TAB:
 			if confirm=="report": activate("close")
@@ -1908,7 +1926,9 @@ func _input(e:InputEvent) -> void:
 		if locked: return
 		if not FIELD.has_point(point) and (action!="" or place>=0): return
 		if start.distance_to(point)<7 or action!="" or place>=0:
+			down_line=true
 			click(e.shift_pressed,double_press or e.ctrl_pressed)
+			down_line=false
 		else:
 			var area:=Rect2(world(start),world(point)-world(start)).abs()
 			box_select(area,e.shift_pressed,e.alt_pressed)

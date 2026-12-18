@@ -148,11 +148,11 @@ static func pulses(v,overview:bool) -> void:
 
 static func production(v,b:S.Piece) -> void:
 	var kind:=S.WORKER if b.kind==S.HALL else S.GUARD
-	var duration:int=S.TIMES[kind]
+	var duration:int=S.TIMES[kind] if b.kind==S.HALL else S.Corps.TIME[b.first_role()]
 	v.button(Rect2(697,622,186,80),"","train","訓練 1 名，按 T 也可下令")
 	v.sprite(8 if kind==S.WORKER else 1,Rect2(704,636,50,52))
-	v.text(Vector2(758,654),"訓練"+("農民" if kind==S.WORKER else "盾衛")+"  T",15,v.CREAM)
-	v.text(Vector2(758,680),v.costs(kind),13,GOLD)
+	v.text(Vector2(758,654),"訓練"+("農民" if kind==S.WORKER else (S.Corps.RED if v.g.rules.clan else S.Corps.BLUE)[b.variant])+"  "+v.controls.label("T"),15,v.CREAM)
+	v.text(Vector2(758,680),"%d 金 %d 木"%v.g.train_cost(b),13,GOLD)
 	v.button(Rect2(892,622,109,38),"批量 ×5","batch","依資源和人口，最多補到 5 名",false,15)
 	v.button(Rect2(892,665,109,37),"連訓開啟" if b.repeating else "連訓關閉","repeat","佇列空時自動支付一名，點擊切換",b.repeating,14)
 	v.panel(Rect2(1010,622,151,80),CARD)
