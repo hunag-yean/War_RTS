@@ -53,6 +53,14 @@ const MINT:=Color("7ef1a5")
 const RED:=Color("ff8868")
 const FACE=preload("res://art/Village.otf")
 const Opening=preload("res://opening.gd")
+const CommandHud=preload("res://command_hud.gd")
+const Checkpoint=preload("res://checkpoint.gd")
+var saves:=Checkpoint.new()
+var pending_save:Dictionary={}
+var saved_tick:=-1
+var save_delay:=-1.
+var workers_open:=true
+var alarm_player:=AudioStreamPlayer.new()
 var guide_open:=true
 var following:=false
 var g: Sim
@@ -108,9 +116,42 @@ func _ready() -> void:
 	add_child(rig)
 	setup_sound()
 	restart()
+	pending_save=saves.latest(self)
+	if not pending_save.is_empty(): confirm="resume"
 
-func restart(number:=Sim.Map.DEMO) -> void:
-	g=Sim.new(number)
+func save_game() -> void:
+	if not started or not saves.enabled: return
+	save_delay=-1.
+	if saves.write(self): saved_tick=g.tick
+	else: save_delay=10.
+
+func _notification(what:int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_CLOSE_REQUEST,NOTIFICATION_APPLICATION_PAUSED]:
+		save_game()
+
+func resume_game() -> void:
+	if pending_save.is_empty(): return
+	var data:=pending_save
+	pending_save={}
+	restart(data.seed,data.simulation)
+	Checkpoint.apply_fields(self,Checkpoint.UI,data.ui)
+	fx.shake_enabled=data.shake
+	atlas=false
+	preview=false
+	started=true
+	paused=g.result==""
+	zoom=clampf(data.zoom,FULL,2.3)
+	offset=data.camera
+	clamp_pan()
+	selected=selected.filter(func(id):return g.things.has(id) and g.seen(g.things[id]))
+	saved_tick=g.tick
+	refresh_display(0,[])
+
+func restart(number:=Sim.Map.DEMO,restored:Sim=null) -> void:
+	g=restored if restored else Sim.new(number)
+	saved_tick=-1
+	save_delay=-1.
+	workers_open=true
 	guide_open=true
 	following=false
 	mist=Mist.new()
@@ -165,9 +206,14 @@ func setup_sound() -> void:
 		wav.format=AudioStreamWAV.FORMAT_16_BITS
 		wav.data=bytes
 		sounds[k]=wav
+	# Warnings must not displace battle audio, even when several ticks share a frame.
+	alarm_player.stream=sounds.warning
+	alarm_player.volume_db=-15
+	add_child(alarm_player)
 
 func _process(dt: float) -> void:
 	var impacts:=[]
+	var previous_warning:=g.warning_tick
 	var delta:=0.0
 	if not atlas and not help and confirm=="" and g.result=="" and not pan and not minimap_drag:
 		var direction:=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
@@ -197,9 +243,14 @@ func _process(dt: float) -> void:
 			var dest:=FIELD.get_center()-(center/team.size()-Vector2(0,35))*zoom
 			offset=offset.lerp(dest,1.-exp(-dt*6.))
 			clamp_pan()
+	if started and saves.enabled:
+		if save_delay>=0: save_delay=maxf(0.,save_delay-dt)
+		if save_delay==0 or (not saves.problem and (saved_tick<0 or g.tick-saved_tick>=50 or (g.result!="" and saved_tick!=g.tick))):
+			save_game()
 	if g.event!="":
 		if not muted: play_event(impacts)
 		g.event=""
+	if not muted and g.result=="" and g.warning_tick>previous_warning: alarm_player.play()
 	tag_time=maxf(0,tag_time-dt)
 	refresh_display(delta,impacts)
 
@@ -488,6 +539,7 @@ func draw_world() -> void:
 	surface.draw_set_transform(display_origin,0,Vector2.ONE*zoom)
 	scenery()
 	FrontView.terrain(self)
+	if not atlas: CommandHud.route(self)
 	for e in g.effects:
 		if e.style=="impact" or not g.sight.sees(e.area): continue
 		var t:float=(g.tick+elapsed/Sim.STEP-e.age)/e.life
@@ -533,6 +585,7 @@ func draw_world() -> void:
 func draw_overlay() -> void:
 	draw_set_transform(display_origin,0,Vector2.ONE*zoom)
 	if not preview: draw_texture_rect(mist.paint(g.sight),Rect2(Vector2.ZERO,WORLD),false)
+	CommandHud.pulses(self,false)
 	if not atlas and tag_time>0: ellipse(tag_pos,Vector2(24,13)*(1.2-tag_time),MINT,2)
 	if not atlas and place>=0:
 		draw_sites()
@@ -618,9 +671,10 @@ func building_btn(x:int,k:int,key:String) -> void:
 	var r:=Rect2(x,624,147,78)
 	button(r,"","site%d"%k,"選擇空地建造，右鍵取消",place==k)
 	house(k,Rect2(x+7,638,51,49))
-	text(Vector2(x+63,652),Sim.NAMES[k],16)
-	text(Vector2(x+62,678),costs(k),12,GOLD if g.afford(k) else RED)
-	text(Vector2(x+127,641),key,11,MUTED)
+	text(Vector2(x+61,645),Sim.NAMES[k],15)
+	text(Vector2(x+61,667),["繳交資源","人口 +6","訓練盾衛"][k],13,MUTED)
+	text(Vector2(x+61,690),costs(k),12,GOLD if g.afford(k) else RED)
+	text(Vector2(x+130,640),key,11,MUTED)
 
 func map_to_overview(p:Vector2) -> Vector2: return MAP.position+MAP.size*p/WORLD
 
@@ -642,6 +696,7 @@ func hud_map() -> void:
 	draw_texture_rect(mist.paint(g.sight),MAP,false)
 	FrontView.minimap(self)
 	draw_rect(Rect2(map_to_overview(world(FIELD.position)),MAP.size*FIELD.size/WORLD/zoom),CREAM,false,1.5)
+	CommandHud.pulses(self,true)
 	zones.append([MAP.grow(6),"map"])
 
 func hud_selection() -> void:
@@ -709,8 +764,13 @@ func hud_selection() -> void:
 			sprite(8 if a.kind==WORKER else 1,r.grow(-3))
 			draw_rect(Rect2(r.position.x+2,r.end.y-4,38.*a.hp/a.total,3),MINT)
 	elif k<=BARRACKS:
-		text(Vector2(479,655),"右鍵設定集結點" if k!=FARM and p.progress>=1 else "選農民右鍵施工或維修",15,MUTED)
-		if p.queue: button(Rect2(479,665,174,32),"取消訓練並退款","refund")
+		if p.progress<1:
+			text(Vector2(479,648),"施工進度",15,MUTED)
+			draw_rect(Rect2(479,660,170,12),SLATE)
+			draw_rect(Rect2(479,660,170*p.progress,12),GOLD)
+		else:
+			text(Vector2(479,650),"右鍵設定集結點" if k!=FARM else "增加 6 人上限",15,MUTED)
+		if p.queue: button(Rect2(479,665,174,32),"退回一名並停連訓" if p.repeating else "取消一名並退款","refund","",false,14)
 	if work:
 		building_btn(696,FARM,"1")
 		building_btn(851,BARRACKS,"2")
@@ -734,10 +794,8 @@ func hud_selection() -> void:
 		else: button(Rect2(1078,632,179,62),"建造兵營  B","barracks")
 	elif k<=BARRACKS:
 		if k!=FARM and p.progress>=1:
-			var who:=WORKER if k==HALL else GUARD
-			button(Rect2(697,632,226,62),"訓練%s  T"%Sim.NAMES[who],"train",costs(who)+"  ·  %d 秒"%Sim.TIMES[who])
-			panel(Rect2(932,632,152,62),Color("0c1b2be0"))
-			text(Vector2(932,668),costs(who),16,GOLD,152)
+			CommandHud.production(self,p)
+			return
 		elif p.progress<1 or p.hp<p.total:
 			button(Rect2(697,632,198,62),"派農民施工維修","assign")
 		button(Rect2(1094,632,159,62),"拆除建築","demolish","拆除後回收部分資源")
@@ -753,11 +811,18 @@ func visible_count(kind:int) -> int:
 func marching() -> Array:
 	return g.things.values().filter(func(p):return p.kind==GUARD and p.task in ["scout","assault"])
 
+func clock_text(ticks:int) -> String:
+	var secs:=floori(ticks*Sim.STEP)
+	return "%02d:%02d"%[floori(secs/60.),secs%60]
+
 func opening_card() -> void:
 	var step:=Opening.next(g)
 	var marching_count:=marching().size()
 	if marching_count:
-		step=Opening.option(5,"部隊進攻中","%d 名盾衛正沿路迎敵。"%marching_count,
+		var keep:=g.find_red(HALL)
+		var title:="部隊進攻中"
+		if keep and g.seen(keep): title="主堡耐久  %d / %d"%[keep.hp,keep.total]
+		step=Opening.option(5,title,"進軍 %d   ·   擊敗 %d   ·   陣亡 %d"%[marching_count,g.slain,g.losses],
 			"返回主城" if following else "跟隨部隊","home" if following else "follow")
 	var r:=Rect2(995,65,270,184)
 	panel(r,Color("091827f5"))
@@ -793,12 +858,7 @@ func hud() -> void:
 	button(Rect2(1107,565,154,35),"隨機換圖  N","new_map","目前地圖 %05d　·　換圖會結束本局"%g.land.number)
 	icon("star",Vector2(29,24))
 	text(Vector2(54,33),"王國邊境",23,GOLD)
-	for i in 3:
-		var x:=205+i*111
-		icon(["gold","wood","pop"][i],Vector2(x,25))
-		text(Vector2(x+21,32),[str(g.gold),str(g.wood),"%d/%d"%[g.pop(),g.cap()]][i],19)
-		zones.append([Rect2(x-16,0,105,47),"info"])
-		if zones.back()[0].has_point(point): hover=["黃金","木材","人口含訓練佇列 / 上限"][i]
+	CommandHud.resources(self)
 	if g.conquered:
 		text(Vector2(506,32),"赤牙主堡已陷落",18,MINT,271)
 	else:
@@ -821,6 +881,8 @@ func hud() -> void:
 	if not g.conquered:
 		if guide_open: opening_card()
 		else: FrontView.hud(self)
+	CommandHud.workers(self)
+	CommandHud.alarms(self)
 	var tip:="跟著右上指引發展村莊，或自行選兵下令" if guide_open else "點路名選駐軍　·　Q 主路　W 側路　Y 搶補給"
 	if not selected.is_empty() and g.things[selected[0]].red:
 		tip="摧毀兵營可中斷補兵，並解除赤牙駐軍的加成"
@@ -829,7 +891,7 @@ func hud() -> void:
 	if filtered(WORKER).size()>0: tip="右鍵採集或維修　·　下方選擇建築，左鍵放置"
 	if g.count(HALL)==0: tip="城鎮中心被毀，按 3 派農民重建"
 	if g.tick<g.note_time: tip=g.note
-	if g.tick<g.threat_until: tip="村莊遭到攻擊！點「我方」回主城"
+	if not g.incidents.is_empty(): tip="點左上警報查看現場　·　L 定位最近受襲處"
 	if paused: tip="已暫停　·　按空白鍵繼續"
 	if action!="": tip={"move":"點地面移動","attack":"點敵人集火","work":"點金礦、樹木或待修建築"}.get(action,"")+"　·　右鍵取消"
 	if place>=0:
@@ -855,15 +917,24 @@ func modal() -> void:
 	draw_rect(Rect2(Vector2.ZERO,VIEW),Color("071323a1"))
 	var panel_rect:=Rect2(342,153,596,385) if help else Rect2(369,222,542,248)
 	panel(panel_rect,INK,GOLD,11)
+	if confirm=="resume":
+		var saved:Sim=pending_save.simulation
+		text(Vector2(369,279),"繼續上次的戰局？",27,GOLD,542)
+		var summary:="地圖 %05d    ·    %s    ·    盾衛 %d 名"%[saved.land.number,clock_text(saved.tick),saved.count(GUARD)]
+		text(Vector2(369,318),summary,17,CREAM,542)
+		text(Vector2(369,350),"已找回備份存檔" if saves.recovered else "開始新局並進村後，會取代上次的本機存檔。",15,MUTED,542)
+		button(Rect2(419,377,190,52),"開始新局","fresh")
+		button(Rect2(662,377,199,52),"繼續上次  ▶","resume","",true)
+		return
 	if help:
 		text(Vector2(342,201),"河谷守望　·　攻下赤牙主堡",24,GOLD,596)
 		var lines:=["1    摧毀赤牙主堡就能獲勝。右上角的按鈕會帶你完成開局。",
 			"2    點「派農民採集」，也可以選農民後右鍵點金礦或樹木。",
 			"3    蓋農舍增加人口，再蓋兵營。選兵營按 T 訓練盾衛。",
 			"4    按 G 選全部盾衛，X 尋找並攻擊敵營，C 返回主城前線。",
-			"5    點上方「野外爭奪」可選擇分兵，搶點並非獲勝條件。",
-			"6    赤牙會採集、訓練和出擊。摧毀敵方兵營可以中斷補兵。",
-			"空白鍵暫停　·　V 查看全圖　·　J 繞橋　·　P 特效　·　K 震動"]
+			"5    按 I 找閒置農民，右側 + 或 − 可調派採集人手。",
+			"6    點警報或按 L 看受襲處。每 10 秒自動存檔，可於本機續玩。",
+			"空白鍵暫停　·　V 全圖　·　J 繞橋　·　Z 分兵　·　Y 搶補給"]
 		for i in lines.size(): text(Vector2(368,239+32*i),lines[i],16,MUTED if i==6 else CREAM)
 		button(Rect2(535,468,210,45),"回到村莊","close","",true)
 	else:
@@ -939,7 +1010,7 @@ func chart() -> void:
 	draw_rect(ATLAS.grow(1),GOLD,false,2)
 	icon("star",Vector2(30,31))
 	text(Vector2(56,40),"王國邊境",23,GOLD)
-	text(Vector2(207,40),"主堡爭奪戰",21,CREAM)
+	text(Vector2(207,40),"V25.1",20,CREAM)
 	text(Vector2(358,39),"64 × 64",18,GOLD)
 	text(Vector2(484,39),"地圖編號  %05d"%g.land.number,16,MUTED)
 	if not started:
@@ -1027,6 +1098,13 @@ func visit_front(key:String) -> void:
 	focus_at(loc(cell)-Vector2(0,44))
 
 func activate(key:String) -> void:
+	if confirm=="resume":
+		if key=="fresh":
+			pending_save={}
+			cancel()
+		elif key in ["resume","close"]: resume_game()
+		return
+	if started and key!="info": save_delay=.4
 	var primary:Sim.Piece=g.things.get(selected[0]) if not selected.is_empty() else null
 	if key=="yes":
 		if confirm=="demolish" and primary and g.result=="":
@@ -1076,6 +1154,13 @@ func activate(key:String) -> void:
 		return
 	if atlas: leave_chart()
 	if key in ["play","info"]: return
+	if key.begins_with("alert_"):
+		var i:=int(key.right(1))
+		if i<g.incidents.size():
+			tag_pos=loc(g.incidents[i].pos)
+			tag_time=.9
+			focus_at(tag_pos)
+		return
 	if key in ["map","enemy_base","home"]:
 		following=false
 		if key=="map":
@@ -1101,15 +1186,39 @@ func activate(key:String) -> void:
 			g.assault(selected)
 			following=true
 		"follow": following=true
-		"pause": paused=not paused
+		"pause":
+			paused=not paused
+			if paused: save_game()
+		"save":
+			save_game()
+			g.alert("儲存失敗，請允許本機儲存" if saves.problem else "已儲存目前戰局")
 		"speed": speed=2 if speed==1 else 1
 		"sound":
 			muted=not muted
 			if muted:
 				for ch in channels: ch.stop()
+			alarm_player.stop()
 		"split": split_force()
 		"main","flank","supply","look_main","look_flank","look_supply": visit_front(key)
 		"guards": selected=ids(GUARD)
+		"fold": workers_open=not workers_open
+		"idle":
+			var idle:Array=g.jobs().idle
+			if idle.is_empty(): g.alert("目前沒有閒置農民")
+			else:
+				var current:=idle.find(primary.id) if primary and selected.size()==1 else -1
+				var id:int=idle[(current+1)%idle.size()]
+				selected=[id]
+				focus_at(loc(g.things[id].at))
+				g.alert("已選閒置農民，右鍵點金礦或樹木")
+		"more_gold","more_wood","less_gold","less_wood":
+			g.change_job(MINE if key.ends_with("gold") else TREE,key.begins_with("more"))
+		"select_gold","select_wood":
+			var crew:Array=g.jobs()[MINE if key.ends_with("gold") else TREE]
+			if crew.is_empty(): g.alert("點 + 調派一名農民")
+			else:
+				selected=crew
+				focus_at(loc(g.things[crew[0]].at))
 		"workers","build": selected=ids(WORKER)
 		"move","attack","work":
 			if key=="work" and filtered(WORKER).is_empty(): selected=ids(WORKER)
@@ -1122,7 +1231,11 @@ func activate(key:String) -> void:
 					p.stop()
 					if key=="hold": p.task="hold"
 			g.alert("原地防禦" if key=="hold" else "已停止")
-		"train","refund": g.recruit(primary,key=="refund")
+		"train","refund","batch": g.recruit(primary,key=="refund",5 if key=="batch" else 1)
+		"repeat":
+			if primary and not primary.red and primary.kind in [HALL,BARRACKS] and primary.progress>=1:
+				primary.repeating=not primary.repeating
+				g.alert("連續訓練已開啟，資源足夠時自動補一名" if primary.repeating else "連續訓練已關閉")
 		"demolish":
 			if primary and not primary.red and primary.kind<=BARRACKS: confirm="demolish"
 		"defend":
@@ -1226,7 +1339,9 @@ func _input(e:InputEvent) -> void:
 			elif place>=0 or action!="": cancel()
 			else: selected=[]
 			return
-		if locked: return
+		if locked:
+			if confirm=="resume" and e.keycode==KEY_ENTER: resume_game()
+			return
 		if e.keycode>=KEY_4 and e.keycode<=KEY_9:
 			if e.ctrl_pressed:
 				groups[e.keycode]=selected.duplicate()
@@ -1234,7 +1349,7 @@ func _input(e:InputEvent) -> void:
 			elif groups.has(e.keycode):
 				cancel()
 				selected=groups[e.keycode].filter(func(id):return g.things.has(id) and g.seen(g.things[id]))
-		var keys:={KEY_Q:"main",KEY_W:"flank",KEY_Y:"supply",KEY_Z:"split",KEY_P:"effects",KEY_K:"shake",KEY_J:"detour",KEY_N:"new_map",KEY_ENTER:"play",KEY_V:"overview",KEY_HOME:"home",KEY_END:"enemy_base",KEY_X:"assault",KEY_SPACE:"pause",KEY_F:"workers",KEY_G:"guards",KEY_C:"defend",KEY_S:"stop",KEY_D:"hold",
+		var keys:={KEY_I:"idle",KEY_L:"alert_0",KEY_Q:"main",KEY_W:"flank",KEY_Y:"supply",KEY_Z:"split",KEY_P:"effects",KEY_K:"shake",KEY_J:"detour",KEY_N:"new_map",KEY_ENTER:"play",KEY_V:"overview",KEY_HOME:"home",KEY_END:"enemy_base",KEY_X:"assault",KEY_SPACE:"pause",KEY_F:"workers",KEY_G:"guards",KEY_C:"defend",KEY_S:"stop",KEY_D:"hold",
 			KEY_A:"attack",KEY_E:"work",KEY_M:"move",KEY_1:"site1",KEY_2:"site2",KEY_3:"site0",
 			KEY_T:"train",KEY_B:"barracks",KEY_H:"help",KEY_R:"restart",KEY_DELETE:"demolish"}
 		if keys.has(e.keycode): activate(keys[e.keycode])
@@ -1245,6 +1360,7 @@ func _input(e:InputEvent) -> void:
 			clamp_pan()
 		if minimap_drag: look_map()
 	if not e is InputEventMouseButton: return
+	if started and e.pressed: save_delay=.4
 	point=e.position
 	if atlas:
 		if not e.pressed: return

@@ -1,0 +1,159 @@
+extends RefCounted
+## The right rail manages labour and the save slot. Reports always use friendly positions.
+const S=preload("res://settlement.gd")
+const CARD:=Color("0b1c2df5")
+const GOLD:=Color("f4cd82")
+const SOFT:=Color("b8cad9")
+const MINT:=Color("8fe8bf")
+const HOT:=Color("ff9b7b")
+
+static func resources(v) -> void:
+	var g:S=v.g
+	var paid:=g.income()
+	for i in 3:
+		var x:=193+i*112
+		v.icon(["gold","wood","pop"][i],Vector2(x,24))
+		var value:String=[str(g.gold),str(g.wood),"%d/%d"%[g.pop(),g.cap()]][i]
+		v.text(Vector2(x+19,22),value,18,v.CREAM)
+		var sub:="人口" if i==2 else "+%d / 分"%paid[i]
+		v.text(Vector2(x+19,40),sub,12,SOFT if i==2 else MINT)
+		var r:=Rect2(x-15,0,106,48)
+		v.zones.append([r,"info"])
+		if r.has_point(v.point):
+			v.hover=["黃金　·　最近 60 秒實際送回的金額","木材　·　最近 60 秒實際送回的木材","人口包含排隊中的新兵"][i]
+
+static func workers(v) -> void:
+	var g:S=v.g
+	var jobs:=g.jobs()
+	var y:=260 if v.guide_open else 239
+	if g.conquered: y=65
+	var card:=Rect2(995,y,270,185 if v.workers_open else 52)
+	v.panel(card,CARD)
+	v.sprite(8,Rect2(1004,y+6,37,39))
+	v.text(Vector2(1047,y+32),"農民 %d"%g.count(S.WORKER),16,GOLD)
+	v.button(Rect2(1112,y+9,101,33),"閒置 %d  I"%jobs.idle.size(),"idle","輪流選取並定位閒置農民",not jobs.idle.is_empty(),14)
+	v.button(Rect2(1219,y+9,36,33),"−" if v.workers_open else "+","fold","收合或展開農民調度",false,20)
+	if v.workers_open:
+		for i in 2:
+			var row:=y+51+44*i
+			var name:="採金" if i==0 else "伐木"
+			var key:="gold" if i==0 else "wood"
+			var count:int=jobs[S.MINE if i==0 else S.TREE].size()
+			var r:=Rect2(1006,row,139,38)
+			v.draw_rect(r,Color("2b4d62") if r.has_point(v.point) else Color("172f42"))
+			v.icon(key,r.position+Vector2(21,19))
+			v.text(Vector2(1047,row+25),name,15,v.CREAM)
+			v.text(Vector2(1091,row+25),"%d 人"%count,15,MINT if count else SOFT,51)
+			v.zones.append([r,"select_"+key])
+			if r.has_point(v.point): v.hover="選取所有"+name+"農民"
+			v.button(Rect2(1153,row,46,38),"−","less_"+key,"讓一名"+name+"農民待命，保留貨物",false,20)
+			v.button(Rect2(1207,row,46,38),"+","more_"+key,"優先派閒置農民，否則從另一項採集調一人",false,20)
+		v.draw_line(Vector2(1010,y+143),Vector2(1250,y+143),Color("3c5261"),1)
+		v.text(Vector2(1012,y+170),"施工維修 %d    ·    其他 %d"%[jobs.build.size(),jobs.other.size()],14,SOFT)
+		v.button(Rect2(1192,y+150,61,28),"全選 F","workers","選取所有農民",false,13)
+	v.zones.append([card,"info"])
+	var save_rect:=Rect2(995,card.end.y+10,270,40)
+	v.panel(save_rect,Color("091b2cdd"),Color("475d6b"))
+	v.text(save_rect.position+Vector2(14,26),v.clock_text(g.tick),15,GOLD)
+	var label:String="已存 "+v.clock_text(v.saved_tick) if v.saved_tick>=0 else "自動存檔"
+	if v.saves.problem: label="未能儲存"
+	v.text(save_rect.position+Vector2(73,26),label,14,HOT if v.saves.problem else MINT)
+	v.button(Rect2(save_rect.position+Vector2(186,5),Vector2(76,30)),"存檔","save","立即存到此裝置，重新開啟時可繼續",false,14)
+	v.zones.append([save_rect,"info"])
+
+# Refer to friendly territory or an already discovered landmark, never a hidden base.
+static func location(v,cell:Vector2i) -> String:
+	var g:S=v.g
+	if cell.distance_squared_to(g.land.blue.center)<=121: return "我方"
+	if g.keep_found and cell.distance_squared_to(g.land.red.center)<=121: return "敵營"
+	for i in 2:
+		if cell.distance_squared_to(g.land.posts[i])<=36: return S.Front.ROUTES[i]
+	return v.compass(cell).left(2)
+
+static func alarms(v) -> void:
+	var g:S=v.g
+	for i in g.incidents.size():
+		var report:Dictionary=g.incidents[i]
+		var r:=Rect2(81,66+47*i,236,41)
+		var hot:=r.has_point(v.point)
+		v.panel(r,Color("713628f8") if hot else Color("361e21ee"),HOT)
+		v.draw_circle(r.position+Vector2(20,20),11,Color("c8442a"))
+		v.text(r.position+Vector2(9,26),"!",16,Color.WHITE,22)
+		var msg:String=S.NAMES[report.kind]+("受襲" if not report.lost else ("被毀" if report.kind<S.WORKER else "陣亡"))
+		v.text(r.position+Vector2(36,26),location(v,report.pos),14,GOLD,31)
+		v.text(r.position+Vector2(72,26),msg,15,Color("fff3e1"))
+		v.text(r.position+Vector2(165,26),"定位 L" if not i else "定位",14,HOT)
+		v.zones.append([r,"alert_"+str(i)])
+		if hot: v.hover="前往受襲地點 (%d, %d)，保留選取的部隊"%[report.pos.x,report.pos.y]
+
+static func pulses(v,overview:bool) -> void:
+	var g:S=v.g
+	var t:=fposmod((g.tick+v.elapsed/S.STEP)*.19,1.)
+	for report in g.incidents:
+		var at:Vector2=v.loc(report.pos)
+		if overview:
+			at=v.map_to_overview(at)
+			v.draw_circle(at,4,Color("ed3c23"))
+			v.draw_arc(at,6+6*t,0,TAU,32,Color(1,.43,.25,1.-.6*t),2.5,true)
+		elif g.tick-report.tick<15:
+			v.ellipse(at,Vector2(44,28)*(1.+t),Color(1,.36,.18,.9-.75*t),3.)
+
+static func production(v,b:S.Piece) -> void:
+	var kind:=S.WORKER if b.kind==S.HALL else S.GUARD
+	var duration:int=S.TIMES[kind]
+	v.button(Rect2(697,622,186,80),"","train","訓練 1 名，按 T 也可下令")
+	v.sprite(8 if kind==S.WORKER else 1,Rect2(704,636,50,52))
+	v.text(Vector2(758,654),"訓練"+("農民" if kind==S.WORKER else "盾衛")+"  T",15,v.CREAM)
+	v.text(Vector2(758,680),v.costs(kind),13,GOLD)
+	v.button(Rect2(892,622,109,38),"批量 ×5","batch","依資源和人口，最多補到 5 名",false,15)
+	v.button(Rect2(892,665,109,37),"連訓開啟" if b.repeating else "連訓關閉","repeat","佇列空時自動支付一名，點擊切換",b.repeating,14)
+	v.panel(Rect2(1010,622,151,80),CARD)
+	var line:="每名 %d 秒"%duration
+	if b.queue:
+		line="剩 %d 秒"%maxi(0,ceili(duration-b.trained*S.STEP))
+		if v.g.pop()>v.g.cap(): line="等待人口"
+		elif b.trained>=duration*5: line="出口受阻"
+	elif b.repeating: line="等待人口" if v.g.pop()>=v.g.cap() else "等待資源或排程"
+	v.text(Vector2(1011,646),"佇列  %d / 5"%b.queue,15,v.CREAM,149)
+	v.draw_rect(Rect2(1025,657,120,6),Color("304556"))
+	v.draw_rect(Rect2(1025,657,120*minf(1.,b.trained*S.STEP/duration),6),MINT)
+	v.text(Vector2(1011,688),line,14,SOFT,149)
+	v.button(Rect2(1170,622,98,80),"拆除","demolish","確認後拆除此建築",false,15)
+
+# Draw only the lead unit's route through explored cells. Occupants may force detours.
+static func route(v) -> void:
+	var g:S=v.g
+	var p:S.Piece
+	for id in v.selected:
+		var unit:S.Piece=g.things.get(id)
+		if unit and not unit.red and unit.task in ["move","secure","scout","assault","attack"]:
+			p=unit
+			break
+	if not p: return
+	var target:S.Piece=g.things.get(p.target)
+	var dry:=g.detour(p)
+	var dest:=p.home if p.task=="secure" else p.goal
+	var f:S.Flow
+	if target and g.seen(target):
+		f=g.route(target.area,false,dry)
+	elif p.task=="scout":
+		var next:=g.scout_waypoint(p)
+		if next!=S.INVALID: f=g.route(Rect2i(next,Vector2i.ONE),true,dry)
+	elif p.task=="assault":
+		if not g.keep_found: return
+		f=g.route(Rect2i(g.land.red.hall,S.SIZE[S.HALL]),false,dry)
+	elif g.graph.open(dest): f=g.route(Rect2i(dest,Vector2i.ONE),true,dry)
+	if not f: return
+	var cell:=p.at
+	var path:=PackedVector2Array([v.foot(p)])
+	for j in 100:
+		var next:=f.downhill(cell,{},{})
+		if next==cell or not g.sight.explored[next.y*S.W+next.x]: break
+		cell=next
+		path.append(v.loc(cell))
+	if path.size()<2: return
+	var tint:=MINT if p.task in ["move","secure"] else GOLD
+	v.surface.draw_polyline(path,Color("0b1e25a0"),4,true)
+	v.surface.draw_polyline(path,tint,1.6,true)
+	for i in range(1,path.size(),2): v.surface.draw_circle(path[i],3,tint)
+	if f.distance_at(cell)==0: v.ellipse(path[-1],Vector2(12,8),tint,2)

@@ -37,6 +37,7 @@ func verify() -> void:
 	check(foe.hp<foe.total and guard.last_strike==1,"guard strike")
 	check(game.fx.emitted>=1 and not game.fx.heat.is_empty(),"visible particle contact")
 	check(game.channels[0].stream is AudioStreamOggVorbis,"impact sample")
+	check(game.alarm_player.playing and game.alarm_player.stream==game.sounds.warning,"alarm alongside impact")
 	game._process(.038)
 	check(game.fx.wobble.length()>0 and game.fx.lights.any(func(l):return l.enabled),"camera and lights")
 	# Let the audio mixer process the impact before the next synchronous simulation.

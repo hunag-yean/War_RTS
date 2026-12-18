@@ -1,0 +1,154 @@
+extends RefCounted
+## Two alternating local records. Verify the payload before decoding any values.
+## The map is deterministic. Only data is stored, never scripts, resources or nodes.
+const S=preload("res://settlement.gd")
+const FORMAT:=1
+const GAME:=["uid","gold","wood","tick","slain","losses","result","formations","recruited",
+	"built","delivered","red_gold","red_wood","red_delivered","red_trained","conquered",
+	"rebuild_after","garrison_index","keep_found","avoid_bridge","deliveries","incidents","warning_tick"]
+const PIECE:=["id","kind","at","red","prev","hp","progress","variant","task","target","resource",
+	"resume_gather","cargo","cargo_kind","goal","facing","wait","work","animation","last_strike",
+	"shield_until","flash","queue","trained","repeating","rally","home"]
+const FRONT:=["phase","lane","until","collecting","collector","blocked","last","supplies"]
+const POST:=["side","claimant","progress","contested"]
+const UI:=["speed","guide_open","selected","groups","muted","enhanced","following","elapsed","workers_open"]
+const LIMIT:=2097152
+var sequence:=0
+var problem:=false
+var recovered:=false
+var prefix:="riverwatch_251_"
+var enabled:=DisplayServer.get_name()!="headless"
+
+static func fields(obj:Object,names:Array) -> Array:
+	var out:=[]
+	for name in names: out.append(obj.get(name))
+	return out
+
+static func apply_fields(obj:Object,names:Array,values:Variant) -> bool:
+	if not values is Array or values.size()!=names.size(): return false
+	for i in names.size():
+		if typeof(obj.get(names[i]))!=typeof(values[i]): return false
+	for i in names.size(): obj.set(names[i],values[i])
+	return true
+
+static func capture(v) -> Dictionary:
+	var g:S=v.g
+	var units:=[]
+	var memory:=[]
+	for p in g.things.values(): units.append(fields(p,PIECE))
+	for p in g.known.values(): memory.append(fields(p,PIECE))
+	return {"version":FORMAT,"seed":g.land.number,"game":fields(g,GAME),"units":units,
+		"memory":memory,"explored":g.sight.explored,"front":fields(g.front,FRONT),
+		"posts":[fields(g.front.posts[0],POST),fields(g.front.posts[1],POST)],
+		"ui":fields(v,UI),"shake":v.fx.shake_enabled,"camera":v.previous_offset if v.atlas else v.offset,
+		"zoom":v.previous_zoom if v.atlas else v.zoom}
+
+static func unpack_piece(row:Variant) -> S.Piece:
+	if not row is Array or row.size()!=PIECE.size(): return null
+	if not row[0] is int or not row[1] is int or not row[2] is Vector2i: return null
+	var kind:int=row[1]
+	if kind<0 or kind>S.RAIDER: return null
+	var unit:=S.Piece.new(row[0],kind,row[2],S.SIZE[kind] if kind<S.WORKER else Vector2i.ONE)
+	if not Rect2i(0,0,S.W,S.H).encloses(unit.area): return null
+	if not apply_fields(unit,PIECE,row) or unit.hp<=0 or unit.hp>unit.total: return null
+	return unit
+
+static func restore(data:Dictionary) -> S:
+	if not data.has_all(["version","seed","game","units","memory","explored","front","posts","ui","camera","zoom","shake"]): return null
+	if data.version!=FORMAT or not data.seed is int or data.seed<10000 or data.seed>99999: return null
+	if not data.explored is PackedByteArray or data.explored.size()!=S.W*S.H: return null
+	if not data.units is Array or data.units.is_empty() or data.units.size()>4096: return null
+	if not data.memory is Array or not data.posts is Array or data.posts.size()!=2: return null
+	if not data.camera is Vector2 or not data.zoom is float or not data.shake is bool: return null
+	var g:=S.new(data.seed)
+	if not apply_fields(g,GAME,data.game) or not apply_fields(g.front,FRONT,data.front): return null
+	if g.tick<0 or g.front.lane not in [0,1] or g.front.supplies.size()!=2: return null
+	for i in 2:
+		if not apply_fields(g.front.posts[i],POST,data.posts[i]): return null
+	g.things.clear()
+	g.occupied.clear()
+	g.known.clear()
+	for row in data.units:
+		var p:=unpack_piece(row)
+		if not p or g.things.has(p.id) or p.id>g.uid: return null
+		g.things[p.id]=p
+		if p.kind>=S.WORKER:
+			if g.occupied.has(p.at): return null
+			g.occupied[p.at]=p.id
+	for row in data.memory:
+		var p:=unpack_piece(row)
+		if not p or p.kind>=S.WORKER: return null
+		g.known[p.id]=p
+	g.sight=S.Vision.new(g.land)
+	g.sight.explored=data.explored.duplicate()
+	g.sight.discovered=g.sight.explored.count(1)
+	g.refresh_graph()
+	g.update_sight()
+	return g
+
+func read_slot(slot:int) -> String:
+	var key:=prefix+str(slot)
+	if OS.has_feature("web"):
+		var value=JavaScriptBridge.eval("(function(){try{return localStorage.getItem("+JSON.stringify(key)+") || ''}catch(e){return null}})()")
+		if not value is String:
+			problem=true
+			return ""
+		return value
+	var path:="user://"+key+".sav"
+	if not FileAccess.file_exists(path): return ""
+	var f:=FileAccess.open(path,FileAccess.READ)
+	if not f or f.get_length()>LIMIT: return "!"
+	return f.get_as_text()
+
+func store_slot(slot:int,record:String) -> bool:
+	var key:=prefix+str(slot)
+	if OS.has_feature("web"):
+		var result=JavaScriptBridge.eval("(function(){try{const k="+JSON.stringify(key)+", v="+JSON.stringify(record)+";localStorage.setItem(k,v);return localStorage.getItem(k)===v?'saved':''}catch(e){return ''}})()")
+		return result=="saved"
+	var f:=FileAccess.open("user://"+key+".sav",FileAccess.WRITE)
+	if not f: return false
+	f.store_string(record)
+	f.flush()
+	var ok:=f.get_error()==OK
+	f.close()
+	return ok
+
+func write(v) -> bool:
+	if not enabled or not v.started: return false
+	var data:=capture(v)
+	data.serial=sequence+1
+	var payload:=Marshalls.variant_to_base64(data,false)
+	var record:=payload.sha256_text()+payload
+	problem=record.length()>LIMIT or not store_slot(data.serial%2,record)
+	if problem: return false
+	sequence=data.serial
+	recovered=false
+	return true
+
+func latest(v) -> Dictionary:
+	if not enabled: return {}
+	var candidates:=[]
+	for i in 2:
+		var raw:=read_slot(i)
+		if raw=="": continue
+		if raw.length()<=64 or raw.length()>LIMIT or raw.substr(64).sha256_text()!=raw.left(64):
+			recovered=true
+			continue
+		var data=Marshalls.base64_to_variant(raw.substr(64),false)
+		if not data is Dictionary or not data.get("serial") is int or not data.get("ui") is Array or data.ui.size()!=UI.size():
+			recovered=true
+			continue
+		candidates.append(data)
+	candidates.sort_custom(func(a,b):return a.serial>b.serial)
+	for data in candidates:
+		var compatible:=true
+		for i in UI.size():
+			if typeof(v.get(UI[i]))!=typeof(data.ui[i]): compatible=false
+		if compatible:
+			var sim:=restore(data)
+			if sim:
+				sequence=data.serial
+				data.simulation=sim
+				return data
+		recovered=true
+	return {}

@@ -53,6 +53,7 @@ class Piece:
 	var flash := 0
 	var queue := 0
 	var trained := 0
+	var repeating:=false
 	var rally := INVALID
 	var home := INVALID
 
@@ -94,7 +95,12 @@ var slain := 0
 var result := ""
 var note := ""
 var note_time := 0
-var threat_until:=0
+var incidents:Array=[]
+var warning_tick:=-100
+var deliveries:Array=[]
+var losses:=0
+const REPORT_TIME:=50
+const INCOME_WINDOW:=300
 var formations := 0
 var recruited := 0
 var built := 0
@@ -317,24 +323,85 @@ func build(k: int, corner: Vector2i, ids: Array) -> bool:
 	alert("開始建造"+NAMES[k],"build")
 	return true
 
-func recruit(b: Piece, cancel:=false) -> void:
-	if not b or b.red or not b.kind in [HALL,BARRACKS] or b.progress<1: return
+func recruit(b: Piece, cancel:=false, requested:=1, quiet:=false) -> void:
+	if not b or not things.has(b.id) or b.red or not b.kind in [HALL,BARRACKS] or b.progress<1: return
 	var k:=WORKER if b.kind==HALL else GUARD
 	if cancel:
+		b.repeating=false
 		if b.queue>0:
 			b.queue-=1
 			pay(k,-1)
 			if b.queue==0: b.trained=0
-			alert("已取消一名訓練並退還資源")
+			alert("已退回一名訓練的費用，連續訓練已關")
 		return
-	if pop()>=cap():
-		alert("人口已滿，請建造農舍" if cap()<GAME_LIMIT else "本關人口上限為 36")
-	elif not afford(k): alert("訓練資源不足")
-	elif b.queue>=5: alert("訓練佇列已滿")
-	else:
+	var added:=0
+	while added<requested and b.queue<5 and pop()<cap() and afford(k):
 		pay(k)
 		b.queue+=1
-		alert("訓練"+NAMES[k]+"中","build")
+		added+=1
+	if quiet: return
+	if added: alert("已排入 %d 名%s"%[added,NAMES[k]],"build")
+	elif pop()>=cap(): alert("人口已滿，請建造農舍" if cap()<GAME_LIMIT else "人口已達上限")
+	elif b.queue>=5: alert("訓練佇列已滿")
+	else: alert("訓練資源不足")
+
+func jobs() -> Dictionary:
+	var roster:={MINE:[],TREE:[],"idle":[],"build":[],"other":[]}
+	for p:Piece in things.values():
+		if p.red or p.kind!=WORKER: continue
+		if p.task in ["idle","build"]: roster[p.task].append(p.id)
+		elif p.task in ["return","gather"]:
+			var node:Piece=things.get(p.resource)
+			var kind:=node.kind if node else p.cargo_kind
+			roster[kind if kind in [MINE,TREE] else "other"].append(p.id)
+		else: roster.other.append(p.id)
+	return roster
+
+# The +/- controls change one job at a time. Never divert a builder or a moving unit.
+func change_job(kind:int,more:bool) -> void:
+	if kind not in [MINE,TREE]: return
+	var roster:=jobs()
+	if not more:
+		if roster[kind].is_empty():
+			alert("這項工作還沒有人手")
+			return
+		var p:Piece=things[roster[kind].back()]
+		p.stop()
+		alert("農民已待命，調派後會先繳回貨物" if p.cargo else "農民已待命")
+		return
+	var other:=MINE if kind==TREE else TREE
+	var choices:Array=roster.idle if not roster.idle.is_empty() else roster[other]
+	if choices.is_empty():
+		alert("沒有可調派的農民")
+		return
+	for id in choices:
+		var p:Piece=things[id]
+		var node:=closest(p,kind)
+		if node:
+			order([id],node.at,node.id)
+			alert("派出一人"+("採金" if kind==MINE else "伐木"))
+			return
+	alert("未發現可抵達的"+NAMES[kind]+"，請先探路")
+
+func income() -> Vector2i:
+	var total:=Vector2i.ZERO
+	for record:Vector3i in deliveries:
+		total+=Vector2i(record.y,record.z)
+	return total
+
+func report_attack(target:Piece) -> void:
+	# Store only a friendly position. Nearby hits update one report per class.
+	var pos:=target.area.get_center()
+	var fresh:=true
+	for i in incidents.size():
+		var report:Dictionary=incidents[i]
+		if report.kind==target.kind and report.pos.distance_squared_to(pos)<=25:
+			incidents.remove_at(i)
+			fresh=false
+			break
+	incidents.push_front({"pos":pos,"kind":target.kind,"tick":tick,"lost":target.hp<=0})
+	if incidents.size()>3: incidents.pop_back()
+	if fresh and tick-warning_tick>=15: warning_tick=tick
 
 func closest(p: Piece, kind: int, radius:=100) -> Piece:
 	var best: Piece
@@ -392,7 +459,9 @@ func order(ids: Array, cell: Vector2i, target_id:=0) -> void:
 			if not p.cargo: p.cargo_kind=target.kind
 			p.task="gather" if not p.cargo else "return"
 		elif target and p.kind==WORKER and target.kind<=BARRACKS and (target.hp<target.total or p.cargo and target.kind==HALL):
+			var previous:=p.resource
 			p.stop()
+			p.resume_gather=previous
 			p.target=target.id
 			p.task="return" if p.cargo and target.kind==HALL and target.progress>=1 and target.hp==target.total else "build"
 		elif graph.open(cell) or target:
@@ -453,7 +522,7 @@ func assault(ids:Array) -> void:
 			if keep_found: p.target=keep.id
 	alert("盾衛向赤牙主堡進軍，沿路迎敵" if keep_found else "盾衛沿路偵察，發現主堡後進攻","order")
 
-func scout(p:Piece) -> void:
+func scout_waypoint(p:Piece) -> Vector2i:
 	# Follow the road in short stages without tracking unseen enemies.
 	var path:=land.main_path if detour(p) else land.scout_path
 	var i:=0
@@ -461,6 +530,10 @@ func scout(p:Piece) -> void:
 		if p.at.distance_squared_to(path[j])<=p.at.distance_squared_to(path[i]): i=j
 	var c:=path[mini(i+7,path.size()-1)]
 	if not graph.open(c): c=destination(c,{},avoid_bridge)
+	return c
+
+func scout(p:Piece) -> void:
+	var c:=scout_waypoint(p)
 	if c!=INVALID: advance(p,route(Rect2i(c,Vector2i.ONE),true,detour(p)))
 
 func red_project(k:int, plan:Vector2i) -> Piece:
@@ -576,6 +649,7 @@ func destroy(p: Piece, demolish:=false) -> void:
 		occupied.erase(p.at)
 		effect(p,"",Color.WHITE,"fall",5)
 		if p.red: slain+=1
+		elif not demolish: losses+=1
 		return
 	if p.kind==TREE:
 		effect(p,"",Color.WHITE,"stump",26)
@@ -648,6 +722,7 @@ func carry(p: Piece) -> void:
 		if p.cargo_kind==TREE: wood+=p.cargo
 		else: gold+=p.cargo
 		delivered+=p.cargo
+		deliveries.append(Vector3i(tick,p.cargo if p.cargo_kind==MINE else 0,p.cargo if p.cargo_kind==TREE else 0))
 	effect(p,"+%d %s"%[p.cargo,"木" if p.cargo_kind==TREE else "金"],Color("ffe68e"))
 	p.cargo=0
 	p.task="gather" if p.resource else "idle"
@@ -680,7 +755,7 @@ func labor(p: Piece) -> void:
 		return
 	var site: Piece=things.get(p.target)
 	if not site or site.red!=p.red or (site.hp==site.total and site.progress>=1):
-		p.stop()
+		resume_work(p)
 		return
 	if not approach(p,site): return
 	p.work+=1
@@ -702,11 +777,15 @@ func labor(p: Piece) -> void:
 		else: wood-=1
 		site.hp=mini(site.total,site.hp+24)
 	if site.hp>=site.total and site.progress>=1:
-		var resume:Piece=things.get(p.resume_gather)
-		p.stop()
-		if resume: order([p.id],resume.at,resume.id)
+		resume_work(p)
+
+func resume_work(p:Piece) -> void:
+	var resume:Piece=things.get(p.resume_gather)
+	p.stop()
+	if resume and not p.red: order([p.id],resume.at,resume.id)
 
 func train(b: Piece) -> void:
+	if b.repeating and b.queue==0 and tick%5==0: recruit(b,false,1,true)
 	if b.queue==0 or b.progress<1 or pop()>cap(): return
 	var kind:=WORKER if b.kind==HALL else GUARD
 	b.trained+=1
@@ -825,14 +904,14 @@ func fight(p: Piece) -> void:
 	hit(target,damage)
 	if result!="": return
 	event="strike"
-	if p.red and target.kind<=BARRACKS:
-		if tick>=threat_until: event="warning"
-		threat_until=tick+20
+	if p.red: report_attack(target)
 
 var crossings:={}
 func step() -> void:
 	if result!="": return
 	tick+=1
+	while not deliveries.is_empty() and tick-deliveries.front().x>=INCOME_WINDOW: deliveries.pop_front()
+	while not incidents.is_empty() and tick-incidents.back().tick>=REPORT_TIME: incidents.pop_back()
 	if fields.size()>40: fields.clear()
 	if dry_fields.size()>40: dry_fields.clear()
 	crossings.clear()
