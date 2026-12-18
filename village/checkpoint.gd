@@ -136,7 +136,7 @@ static func restore(data:Dictionary) -> S:
 		g.plans=data.plans.duplicate(true)
 	if data.version>=3:
 		if not apply_fields(g.ai,S.Opponent.SAVED,data.get("ai")): return null
-		if g.ai.level not in [0,1,2] or g.ai.lane not in [0,1]: return null
+		if g.ai.level not in range(S.Opponent.LEVELS.size()) or g.ai.lane not in [0,1]: return null
 	else: g.ai.next_scout=g.tick+S.Opponent.FIRST[1]
 	if g.command_tick>g.tick or g.tick<0 or g.front.lane not in [0,1] or g.front.supplies.size()!=2: return null
 	for i in 2:

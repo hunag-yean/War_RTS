@@ -1287,10 +1287,10 @@ func chart() -> void:
 	text(Vector2(1093,439),"敵軍難度",18,GOLD)
 	draw_line(Vector2(1094,452),Vector2(1256,452),Color("60533e"),1)
 	if not started:
-		for i in 3:
-			var label:String=Sim.Opponent.LEVELS[i]+"    "+["單兵襲擾","雙路突襲","加強包抄"][i]
-			button(Rect2(1088,464+i*46,175,39),label,"difficulty_"+str(i),"",i==g.ai.level,15)
-		text(Vector2(1094,627),["較晚偵察，適合練習","留兵守住村莊兩側","偵察早，三人分攻"][g.ai.level],15,MINT)
+		for i in Sim.Opponent.LEVELS.size():
+			var label:String=Sim.Opponent.LEVELS[i]+"    "+["單兵襲擾","雙路突襲","加強包抄","偵察反制","協同攻城"][i]
+			button(Rect2(1088,459+i*32,175,30),label,"difficulty_"+str(i),"",i==g.ai.level,15)
+		text(Vector2(1094,627),["較晚偵察，適合練習","留兵守住村莊兩側","偵察早，三人分攻","攻城與追擊後排","合圍與盟軍回防"][g.ai.level],15,MINT)
 		text(Vector2(1094,661),"雙臺 60 秒或攻下主堡" if g.rules.beacons else "摧毀赤牙主堡獲勝",15,GOLD)
 		text(Vector2(1094,688),"%s資源   ·   盾衛 %d 名"%[Sim.Rules.STOCKS[g.rules.stock],g.count(GUARD)],14,MUTED)
 	else:

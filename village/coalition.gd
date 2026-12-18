@@ -69,6 +69,8 @@ static func plan(g):
 			spawn(g,w,b,not miner)
 		for p in ranks:
 			if p.hp*3<p.total: p.goal=b.area.get_center()
+			elif b.red and g.ai.level>=3 and g.ai.pressure(g,g.land.red.gate)>0: p.goal=g.land.red.gate
+			elif b.red and g.ai.level>=3 and g.ai.report_at>=0 and ranks.size()>=3: p.goal=g.ai.economic
 			elif not b.red and w.get("directive",0)==1: p.goal=g.land.blue.gate
 			elif not b.red and w.get("directive",0)==2: p.goal=g.land.red.gate
 			elif not b.red and g.incidents: p.goal=g.land.blue.gate
@@ -82,6 +84,9 @@ static func act(g,p):
 	var score:=12
 	for q in g.forces.values():
 		if q.red==p.red or (not p.red and not g.seen(q)): continue
+		if p.red and g.ai.level>=3:
+			g.ai.eyes.update({Vector3i(p.at.x,p.at.y,10):true})
+			if not g.ai.eyes.sees(q.area): continue
 		var cost:int=q.near(p.at)+(3 if q.kind<g.WORKER else 0)
 		if cost<score:
 			score=cost

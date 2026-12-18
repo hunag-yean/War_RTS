@@ -1,10 +1,10 @@
 extends RefCounted
 ## Opponent planning. Store sighting coordinates, never a live reference to an unseen target.
 const Vision=preload("res://vision.gd")
-const LEVELS:=["簡單","普通","困難"]
-const FIRST:=[225,120,60]
-const REST:=[420,235,155]
-const DETACHMENT:=[1,2,3]
+const LEVELS:=["簡單","普通","困難","專家","大師"]
+const FIRST:=[225,120,60,48,36]
+const REST:=[420,235,155,138,116]
+const DETACHMENT:=[1,2,3,4,5]
 const FIELD:=["recon","raid","flank","withdraw"]
 const LABEL:={"recon":"偵察","raid":"突襲","flank":"包抄","withdraw":"撤回"}
 const SAVED:=["level","next_scout","report_at","objective","economic","lane","departed","sightings","attacks"]
@@ -29,7 +29,7 @@ func _init(land,mode:int) -> void:
 	configure(mode)
 
 func configure(mode:int) -> void:
-	level=clampi(mode,0,2)
+	level=clampi(mode,0,LEVELS.size()-1)
 	next_scout=maxi(20,FIRST[level]+[0,75,-50,95,40,-35][profile])
 
 # Each outpost is paid for and built by a real worker. Store the assigned
@@ -60,6 +60,15 @@ func expansion(g):
 	return null
 
 func recruit_role(g)->int:
+	if level>=3 and g.tick>=300:
+		# Pay from the same treasury. Keep enough wood to rebuild the barracks.
+		if counter==4 and not has_role(g,4) and g.red_wood>=95: return 4
+		if not has_role(g,5) and g.red_trained>=3 and g.red_wood>=80: return 5
+		if g.tick>=650 and g.red_gold>=300 and g.red_wood>=180:
+			var role:=7 if g.rules.clan else 9
+			if counter==4 or counter==2: role+=1
+			if not has_role(g,role): return role
+		if counter and g.red_trained%3!=1: return counter
 	if counter and g.tick>=245 and g.red_trained%2==0: return counter
 	if profile==4: return [1,5,6,4,3][g.red_trained%5]
 	if profile==5: return 3 if g.red_trained%2==0 else 1
@@ -68,7 +77,7 @@ func recruit_role(g)->int:
 	return [0,1,2,3,1,4,5,6][(g.red_trained+1)%8] if g.tick>=450 else 0
 
 func fortify(g):
-	if profile!=3 or g.tick<70: return null
+	if (profile!=3 and not (level>=3 and g.tick>250 and sightings)) or g.tick<70: return null
 	var tower:=false
 	var wall:=false
 	for p in g.forces.values():
@@ -89,7 +98,38 @@ func fortify(g):
 		return site
 	return null
 
+func has_role(g,role:int)->bool:
+	for unit in g.forces.values():
+		if unit.kind==g.RAIDER and not unit.banner and unit.variant==role: return true
+	return false
+
+func pressure(g,at:Vector2i)->int:
+	eyes.update({Vector3i(at.x,at.y,9):true})
+	var danger:=0
+	for unit in g.forces.values():
+		if unit.kind<g.GUARD or unit.at.distance_squared_to(at)>64: continue
+		if unit.red: danger-=1
+		elif eyes.sees(unit.area): danger+=1
+	return danger
+
+func defend(g)->bool:
+	# Recall the closest column only when a home observer sees attackers.
+	var keep=g.find_red(g.HALL)
+	if not keep: return false
+	var home:Vector2i=keep.area.get_center()
+	eyes.update({Vector3i(home.x,home.y,15):true})
+	var threats:=0
+	var reserve:=[]
+	for unit in g.forces.values():
+		if unit.kind==g.GUARD and eyes.sees(unit.area): threats+=1
+		elif unit.kind==g.RAIDER and not unit.banner and unit.task in ["raid","flank"]: reserve.append(unit)
+	if threats==0: return false
+	reserve.sort_custom(func(a,b):return a.at.distance_squared_to(home)<b.at.distance_squared_to(home))
+	for i in mini(threats,reserve.size()): withdraw(g,reserve[i])
+	return true
+
 func plan(g,camp) -> void:
+	if level>=3 and defend(g): return
 	if not camp or camp.progress<1 or not g.count(g.WORKER,false,true): return
 	var ready:=[]
 	for p in g.forces.values():
@@ -101,6 +141,9 @@ func plan(g,camp) -> void:
 	if report_at<0:
 		if g.tick<next_scout or ready.size()<3: return
 		var scout=ready.back()
+		if level>=3:
+			for runner in ready:
+				if runner.variant in [3,7]: scout=runner
 		scout.stop()
 		scout.task="recon"
 		scout.goal=g.land.posts[lane]
@@ -112,20 +155,28 @@ func plan(g,camp) -> void:
 	# Stockpiles, field control and a home defence are all required to leave.
 	var size:int=DETACHMENT[level]
 	if profile==3: size=1
-	if profile==2: size=mini(3,size+1)
+	if profile==2: size=mini(5,size+1) if level>=3 else mini(3,size+1)
 	if level>0 and g.tick>=1300 and ready.size()>=size+3:
 		size+=2
 		# Send one mobile and one ranged detachment alongside the front line.
 		ready.sort_custom(func(a,b):return a.variant<b.variant)
 	if g.tick-report_at<15 or ready.size()<size+1 or g.red_gold<(85 if profile==2 else 180) or g.red_wood<40: return
+	if level>=3:
+		# Wait briefly for a siege crew when the scout found masonry.
+		if counter==4 and g.tick-report_at<60 and not ready.any(func(u):return u.variant in [4,10]): return
+		size=mini(size,ready.size()-2)
 	if profile==5 or counter==4:
 		var role:=4 if counter==4 else 3
 		ready.sort_custom(func(a,b):return a.variant!=role and b.variant==role)
-	if not g.front.posts.any(func(post):return post.side==g.Front.RED): return
+	if level<3 and not g.front.posts.any(func(post):return post.side==g.Front.RED): return
 	for i in size:
 		var soldier=ready.pop_back()
 		soldier.stop()
 		var side:bool=profile==5 or i==1 or (i>2 and soldier.variant==3)
+		if level>=3:
+			if soldier.variant in [4,5,10]: side=false
+			elif soldier.variant in [3,9] and economic!=objective: side=true
+			elif level==4 and economic!=objective and i==2: side=true
 		soldier.task="flank" if side else "raid"
 		soldier.goal=g.land.posts[1 if side else 0]
 		soldier.home=economic if side else objective
@@ -145,17 +196,21 @@ func survey(g,p) -> bool:
 	var response:=0
 	var sighting=null
 	var vulnerable=null
+	var defended=null
 	for q in g.forces.values():
 		if q.red or q.kind in [g.MINE,g.TREE] or not eyes.sees(q.area): continue
-		if q.kind==g.FARM and q.variant in [7,8,11,12]: response=4
+		if q.kind==g.FARM and q.variant in [7,8,11,12,15]:
+			response=4
+			defended=q
 		if q.kind==g.GUARD and response!=4:
-			if q.variant==3: response=2
-			elif q.variant in [1,5,6] and not response: response=3
+			if q.variant in [3,7,10]: response=2
+			elif q.variant in [1,5,6,8] and not response: response=3
 		if q.kind==g.HALL or not sighting: sighting=q
 		if q.kind==g.WORKER or (not vulnerable and q.kind in [g.FARM,g.BARRACKS]): vulnerable=q
 	if not sighting: return false
 	if not vulnerable and sighting.kind==g.GUARD and p.at.distance_squared_to(p.home)>100: return false
 	counter=response
+	if level>=3 and defended: sighting=defended
 	objective=sighting.area.get_center()
 	economic=vulnerable.area.get_center() if vulnerable else objective
 	report_at=g.tick
@@ -166,6 +221,8 @@ func local_target(g,p):
 	var best=null
 	var score:=100
 	var radius:=6 if p.goal==p.home else 1
+	if level>=3 and p.task!="withdraw":
+		radius=8 if p.variant in [4,8] else (5 if p.task=="raid" else 2)
 	for q in g.forces.values():
 		if q.red or q.kind in [g.MINE,g.TREE]: continue
 		var d:int=q.near(p.at)
@@ -174,7 +231,12 @@ func local_target(g,p):
 			eyes.update({Vector3i(p.at.x,p.at.y,radius):true})
 			if not eyes.sees(q.area) or g.route(q.area).distance_at(p.at)>radius+2: continue
 		var cost:=d
-		if p.variant==4 and q.kind<g.WORKER: cost-=8
+		if p.variant in [4,10] and q.kind<g.WORKER: cost-=8
+		if level>=3:
+			if q.kind==g.GUARD and q.variant in [4,5,6,8]: cost-=3
+			if q.hp*3<=q.total: cost-=2
+			if p.variant in [4,10] and q.kind==g.FARM and q.variant in [7,8,11,12,15]: cost-=12
+			if p.variant==2 and q.kind==g.GUARD and q.variant in [3,7,10]: cost-=5
 		if p.task=="flank":
 			cost+=0 if q.kind==g.WORKER else (3 if q.kind in [g.FARM,g.BARRACKS] else 7)
 		elif q.kind<g.WORKER: cost+=5
@@ -184,6 +246,10 @@ func local_target(g,p):
 	return best
 
 func act(g,p):
+	if level>=3 and p.task in ["flank","raid"] and (g.tick+p.id)%6==0:
+		if pressure(g,p.at)>=3 or p.hp*3<p.total:
+			withdraw(g,p)
+			return null
 	if p.task in ["flank","raid"] and p.hp*4<p.total:
 		withdraw(g,p)
 		return null
