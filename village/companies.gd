@@ -1,5 +1,10 @@
 extends RefCounted
 ## Measured pivots and directional crops from dist/companyFrames.js
+const WOLF=preload("res://art/wolfrider.png")
+const WOLF_COL=[12,211,462,776,1053,1250]
+const WOLF_ROW=[0,248,495,717,1006,1254]
+static func wolf_region(row:int,col:int)->Rect2:
+	return Rect2(WOLF_COL[col],WOLF_ROW[row],WOLF_COL[col+1]-WOLF_COL[col],WOLF_ROW[row+1]-WOLF_ROW[row])
 const SHEETS=[null,
 	preload("res://art/unit_ranger.webp"),
 	preload("res://art/unit_spear.webp"),
@@ -21,7 +26,7 @@ const REGIONS=[[],
 	[[[9, 11, 216, 209, 104], [235, 11, 215, 212, 102], [480, 12, 185, 213, 83], [711, 12, 184, 211, 83], [945, 11, 192, 210, 89]], [[11, 236, 210, 222, 102], [237, 235, 212, 223, 110], [479, 236, 184, 221, 87], [706, 236, 190, 222, 88], [940, 236, 191, 222, 93]], [[11, 468, 211, 212, 105], [237, 467, 214, 213, 103], [479, 471, 182, 199, 83], [708, 470, 188, 212, 87], [954, 467, 180, 214, 86]], [[24, 683, 177, 240, 87], [249, 682, 172, 242, 85], [481, 682, 148, 242, 73], [694, 682, 177, 242, 90], [937, 682, 168, 242, 83]], [[9, 931, 185, 214, 96], [214, 936, 233, 197, 107], [455, 941, 227, 182, 94], [685, 943, 228, 192, 96], [925, 944, 212, 192, 97]], [[10, 1189, 205, 158, 108], [231, 1196, 210, 151, 118], [445, 1200, 233, 147, 137], [681, 1200, 233, 149, 120], [917, 1197, 221, 153, 116]]],
 ]
 const BLUE=["盾衛","弓箭手","長槍兵","騎士","投石車","牧師","法師"]
-const RED=["赤牙戰士","投矛手","赤牙長槍","突擊巨人","攻城車","薩滿","咒術師"]
+const RED=["赤牙戰士","投矛手","赤牙長槍","狼騎兵","攻城車","薩滿","咒術師"]
 const TIP=["前排重甲","遠距離掩護","對騎兵雙倍傷害","快速突擊後排","遠攻建築三倍傷害","自動治療友軍","範圍傷害"]
 const PRICE=[[80,10],[85,30],[70,25],[130,40],[160,95],[110,55],[145,70]]
 const LIFE=[160,85,135,220,185,90,95]
@@ -47,6 +52,9 @@ static func sheet(role:int,red:bool)->int:
 	if not red: return role
 	return [0,2,8,7,4,6,6][role]
 static func icon(v,role:int,red:bool,r:Rect2):
+	if red and role==3:
+		v.draw_texture_rect_region(WOLF,r,wolf_region(0,1))
+		return
 	var k:=sheet(role,red)
 	var c:Array=REGIONS[k][3 if red and k==4 else 0][1]
 	v.draw_texture_rect_region(SHEETS[k],r,Rect2(c[0],c[1],c[2],c[3]))
@@ -59,6 +67,16 @@ static func draw(v,p,pt:Vector2,tint:Color,fallen:=false):
 	if fallen: pose=5
 	elif phase<2: pose=3 if phase<.7 else 4
 	elif moving: pose=[1,0,2,0][v.g.tick%4]
+	if p.red and p.variant==3:
+		var part:=wolf_region(2 if fallen else pose,[2,1,0,1,2,3,4,3][h])
+		var dim:=part.size*.32
+		var dst:=Rect2(pt-Vector2(dim.x*.5,dim.y),dim)
+		if h in [3,4,5]: dst.size.x*=-1
+		if fallen:
+			dst.position.y+=dim.y*.54
+			dst.size.y*=.46
+		v.surface.draw_texture_rect_region(WOLF,dst,part,tint)
+		return
 	var base:=3 if k==4 and p.red else 0
 	if k==4: pose=base+(2 if fallen else int(pose==4))
 	var c:Array=REGIONS[k][pose][[2,1,0,1,2,3,4,3][h]]

@@ -7,6 +7,7 @@ const SkirmishMenu=preload("res://skirmish_menu.gd")
 var setup:=SkirmishMenu.new()
 const BattleReport=preload("res://battle_report.gd")
 const FrontView=preload("res://front_view.gd")
+const Painted=preload("res://painted.gd")
 const Sim = preload("res://settlement.gd")
 const HALL=Sim.HALL
 const FARM=Sim.FARM
@@ -367,8 +368,8 @@ func draw_man(p:Sim.Piece,b:Rect2,tint:Color) -> void:
 	if p.kind>=GUARD and p.variant:
 		Sim.Corps.draw(self,p,pt,tint)
 		return
-	if enhanced and p.kind==GUARD:
-		rig.render(surface,p,pt,tint,g.tick*Sim.STEP+elapsed)
+	if enhanced and not p.red:
+		Painted.troop(self,p,pt,tint)
 		return
 	var phase:=g.tick+elapsed/Sim.STEP
 	var moving:=p.at!=p.prev
@@ -442,7 +443,7 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 	elif p.kind==TREE:
 		var patch:=posmod(17*p.at.x+7*p.at.y+g.land.number,5)
 		var hue:Color=[Color("e2efe9"),Color("fff3cc"),Color("d3ede8"),Color.WHITE,Color("ebe8ca")][patch]
-		var scale_tree:=.91+patch*.046
+		var scale_tree:=.84+patch*.076
 		show_tree(p.variant,Rect2(pt-Vector2(.5,1)*b.size*scale_tree,b.size*scale_tree),tone*hue)
 	elif p.progress<1:
 		var h:=b.size.x*.7
@@ -459,6 +460,8 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 		elif p.kind==FARM and p.variant: Sim.Industry.render(self,p.variant,b,tone)
 		elif p.kind==HALL and not p.red and g.tech[0]: Sim.Industry.render(self,-2 if g.tech[3] else -1,b,tone)
 		else: show_house(p.kind,b,enemy,tone*(Color(.95,.96,1.) if not enemy else Color.WHITE))
+		if enhanced and not atlas and not natural and p.hp>=p.total*.62 and (p.kind in [HALL,BARRACKS] or p.kind==FARM and p.variant in [1,4,9,10]):
+			Painted.life(self,Vector2(b.get_center().x,b.position.y+b.size.y*.25),g.tick*Sim.STEP+elapsed,enemy,p.kind)
 		if not natural and p.hp < p.total*.62: fire(b,12 if p.hp<p.total*.3 else 6)
 		if chosen and p.rally!=Sim.INVALID:
 			surface.draw_dashed_line(pt,loc(p.rally),MINT,2,7)
@@ -515,6 +518,19 @@ func highlands() -> void:
 			var point_base:=Vector2(rect.position.x+rect.size.x*.5,rect.end.y)*CELL
 			shadow(point_base-Vector2(0,13),Vector2(width*.47,19 if low else 28))
 			surface.draw_texture_rect_region(HIGHLANDS,Rect2(point_base-Vector2(width*.5,h-6),Vector2(width,h)),regions[i%2])
+	if enhanced and not atlas:
+		for rect:Rect2i in g.land.cliffs:
+			var ledge:=rect.end.y
+			for x in range(rect.position.x,rect.end.x):
+				if not g.land.water.has(Vector2i(x,ledge)): continue
+				var falls:=loc(Vector2i(x,ledge))
+				for lane in 15:
+					var phase:=fposmod((g.tick*Sim.STEP+elapsed)*1.6+lane*.37,1.)
+					var spray:=falls+Vector2(lane*2-14,0)
+					surface.draw_line(spray-Vector2(0,39),spray,Color(.25,.68,.8,.68),2.4,true)
+					surface.draw_line(spray-Vector2(0,39-32*phase),spray-Vector2(0,32-32*phase),Color(.85,.96,1.,.84),2,true)
+					surface.draw_circle(spray-Vector2(0,phase*4),phase*4,Color(.86,.97,1.,1.-phase))
+				break
 	if g.land.bridge.has_area():
 		var center:=loc(g.land.bridge.get_center())
 		shadow(center+Vector2(0,25),Vector2(88,27))
@@ -529,6 +545,7 @@ func scenery() -> void:
 		if pos.y%3: surface.draw_texture_rect_region(DETAILS,bounds,Rect2(945,647,303,269))
 		else: surface.draw_texture_rect_region(GROVE,bounds,Rect2(17,792,333,244))
 		if not atlas and posmod(pos.x*13+pos.y*7,4)==0:
+			if enhanced: Painted.wild(self,loc(pos),g.tick*Sim.STEP+elapsed,pos.x*11+pos.y)
 			for i in 6:
 				var bud:=loc(pos)+Vector2(sin(i*3.54+pos.y)*16,cos(i*2.7)*9)
 				surface.draw_line(bud+Vector2(-2,4),bud,Color("597826"),1.6)
@@ -540,7 +557,13 @@ func scenery() -> void:
 		if pos.y%4==0: surface.draw_texture_rect_region(GROVE,Rect2(r.position-Vector2(0,34),Vector2(78,84)),Rect2(20,371,323,341))
 		elif pos.x%2: surface.draw_texture_rect_region(GROVE,r,Rect2(740,440,326,232))
 		else: surface.draw_texture_rect_region(DETAILS,r,Rect2(634,640,292,270))
+	var flow_time:=g.tick*Sim.STEP+elapsed
 	for v:Vector2i in g.land.water:
+		if enhanced and not atlas and view.has_point(loc(v)) and (v.x*29+v.y*7)%19==0 and not g.land.bridge.has_point(v):
+			for j in 3:
+				var s:=fposmod(flow_time*.74+j*.33,1.)
+				var center:=loc(v)+Vector2(6*sin(v.x*4+j),s*19-10)
+				surface.draw_arc(center,s*9+2,.36,2.7,10,Color(.69,.92,1.,.43*(1-s)),1.5,true)
 		if not atlas and (v.x+3*v.y)%4==0 and view.has_point(loc(v)) and not g.land.water.has(v+Vector2i.DOWN) and not g.land.bridge.grow(1).has_point(v):
 			for i in 7:
 				var root_pos:=loc(v)+Vector2(i*3-9,10+sin(i*2.8)*2)
@@ -599,8 +622,17 @@ func draw_world() -> void:
 		if t>=1: continue
 		var base:Vector2=Vector2(e.area.position.x+e.area.size.x*.5,e.area.end.y)*CELL
 		var fade:=Color(1,1,1,minf(1,3*(1-t)))
+		if e.style=="timber" and not atlas:
+			var lean:=pow(t,2.)*1.52*(-1 if e.pos.x%2 else 1)
+			surface.draw_set_transform(display_origin+base*zoom,lean,Vector2.ONE*zoom)
+			show_tree(e.variant,Rect2(-53,-118,106,118),fade)
+			surface.draw_set_transform(display_origin,0,Vector2.ONE*zoom)
 		if e.style=="stump": sprite(15,Rect2(base-Vector2(24,32),Vector2(48,34)),false,fade)
 		if e.style=="ruin":
+			if not atlas:
+				for i in 10:
+					var debris:=base+Vector2((i-5)*14,-42*sin(PI*t)*(1+.6*sin(i)))
+					surface.draw_circle(debris,4*(1-t)+1,Color(.48,.37,.27,1-t))
 			var w:float=e.area.size.x*32
 			house(5,Rect2(base.x-w*.5,base.y-w*.68,w,w*.68),fade)
 		if e.style=="fall":
@@ -612,7 +644,7 @@ func draw_world() -> void:
 				var frames:SpriteFrames=PEON if e.kind==WORKER else ENEMY
 				var tex:=frames.get_frame_texture("fall_se",mini(3,int(t*9))) as AtlasTexture
 				surface.draw_texture_rect_region(tex.atlas,body,tex.region,fade)
-			else: sprite(1 if e.kind==GUARD else 8,body,false,fade)
+			else: Painted.troop(self,e,base,fade,true)
 	var hot:=pick(world(point)) if not atlas and place<0 and FIELD.has_point(point) else null
 	var visible_world:=Rect2(Vector2.ZERO,WORLD) if atlas else Rect2(world(FIELD.position),FIELD.size/zoom)
 	for p in actors:

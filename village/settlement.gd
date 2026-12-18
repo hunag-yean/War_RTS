@@ -908,6 +908,8 @@ func destroy(p: Piece, demolish:=false) -> void:
 		return
 	if p.kind==TREE:
 		stumps[p.at]=tick
+		effect(p,"",Color.WHITE,"timber",5)
+		effects.back().variant=p.variant
 	else:
 		effect(p,"",Color.WHITE,"ruin",14)
 		if p.red:

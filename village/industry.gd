@@ -12,17 +12,33 @@ const BUILD=[9,10,1,2,3,4,5,6,11,12]
 
 static func render(v,id:int,r:Rect2,tint:=Color.WHITE):
 	if id>=11:
-		var cell:=Vector2(r.size.x/8,r.size.y*.088)
-		for y in 6:
-			for x in 8:
-				if id==13 and x in [3,4]: continue
-				if y==5 and x%2: continue
-				var stone:=Rect2(r.position.x+cell.x*x,r.end.y-(y+1)*cell.y,cell.x,cell.y)
-				var shade:=Color("7d7773").lightened(.05*((x+y*3)%4))
-				if id==12 and x in [3,4]: shade=Color("904f28")
+		var cell:=Vector2(r.size.x/12,r.size.y*.077)
+		var base:=r.end.y-cell.y*.4
+		for y in 7:
+			for x in 12:
+				var center:=x in [5,6]
+				if id==13 and center and y<5: continue
+				if y==6 and x%3==2: continue
+				var stone:=Rect2(r.position.x+cell.x*x,base-(y+1)*cell.y,cell.x,cell.y)
+				var shade:=Color("77746d").lightened(.06*((x+y*3)%4))
+				if id==12 and center and y<5: shade=Color("713b25")
+				if y==5: shade=Color("ada287")
+				if y==0: shade=shade.darkened(.27)
 				v.surface.draw_rect(stone,shade*tint)
-				v.surface.draw_rect(stone,Color("322934")*tint,false,1)
+				v.surface.draw_rect(stone,Color("3f3732")*tint,false,.8)
 				v.surface.draw_line(stone.position,stone.position+Vector2(cell.x,0),Color("ded5ad")*tint,1)
+				if y==6 or (y==5 and x%3==2):
+					var p:=stone.position
+					var rise:=Vector2(0,-cell.y*.75)
+					var dx:=Vector2(cell.x,0)
+					v.surface.draw_colored_polygon(PackedVector2Array([p,p+dx,p+dx+rise,p+rise]),Color("dcc9a5")*tint)
+		if id==12:
+			for i in 6:
+				var point:=Vector2(r.get_center().x+(i-2.5)*cell.x/3.,base)
+				v.surface.draw_line(point,point-Vector2(0,cell.y*5),Color("352722")*tint,1)
+			for i in [1,4]:
+				var point:=Vector2(r.get_center().x,base-cell.y*i)
+				v.surface.draw_line(point-Vector2(cell.x,0),point+Vector2(cell.x,0),Color("c59653")*tint,1.6)
 		if id!=11:
 			for x in [0,5]:
 				v.surface.draw_texture_rect_region(ART,Rect2(r.position+Vector2(cell.x*x,r.size.y*.09),Vector2(cell.x*3,r.size.y*.88)),CUTS[5],tint)
@@ -95,7 +111,7 @@ static func panel(v):
 		var id:int=BUILD[i]
 		var x:=155+i%2*308
 		var y:=135+floori(i/2.)*87
-		var req:="需城堡" if id in [6,11,12] and not g.tech[3] else ("需要塞" if id in [3,4,5] and not g.tech[0] else "")
+		var req:="需城堡" if id in [6,11,12] and not g.tech[3] else ("需先升要塞" if id in [3,4,5] and not g.tech[0] else "")
 		v.button(Rect2(x,y,297,78),"","place_"+str(id))
 		render(v,id,Rect2(x+8,y+5,74,66))
 		v.text(Vector2(x+91,y+32),NAMES[id]+"　"+req,17,v.MUTED if req else v.GOLD)
@@ -103,7 +119,7 @@ static func panel(v):
 	for i in RESEARCH.size():
 		var y:=135+i*72
 		var req:="需鐵匠鋪" if i and not has_site(g,1) else ""
-		if i>=3 and not g.tech[0 if i==3 else 3]: req="需要塞" if i==3 else "需城堡"
+		if i>=3 and not g.tech[0 if i==3 else 3]: req="需先升要塞" if i==3 else "需城堡"
 		v.button(Rect2(779,y,340,64),"","research_"+str(i),"",g.tech[i])
 		v.text(Vector2(779,y+26),RESEARCH[i],17,v.CREAM,340)
 		v.text(Vector2(779,y+49),"已完成" if g.tech[i] else ("%d 金　%d 木"%FEES[i])+"　"+req,14,v.MINT if g.tech[i] else v.GOLD,340)
