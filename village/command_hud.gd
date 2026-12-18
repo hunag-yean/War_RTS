@@ -22,6 +22,29 @@ static func resources(v) -> void:
 		if r.has_point(v.point):
 			v.hover=["黃金　·　最近 60 秒實際送回的金額","木材　·　最近 60 秒實際送回的木材","人口包含排隊中的新兵"][i]
 
+static func projects(v) -> void:
+	var g:S=v.g
+	if g.plans.is_empty() and v.filtered(S.WORKER).is_empty(): return
+	var box:=Rect2(390,63,586,67)
+	v.panel(box,CARD)
+	v.button(Rect2(400,75,112,42),"預排模式" if v.plan_mode else "立即建造","plan_mode","點此切換立即建造或預排工地",v.plan_mode,16)
+	if g.plans.is_empty():
+		var quick:=g.count(S.FARM)+g.count(S.BARRACKS)==0
+		var hint:="選下方建築，再點綠點預排" if v.plan_mode else "點左側切換預排，或按住 Shift 放置"
+		v.text(Vector2(528,91),hint,14,v.CREAM)
+		v.text(Vector2(528,114),"最多預排 3 座，動工時才扣資源",14,SOFT)
+		if quick: v.button(Rect2(808,75,157,42),"預排農舍＋兵營","pair","自動尋找兩塊空地，依序建造",false,16)
+	else:
+		var hint:=g.plan_status()
+		if hint=="": hint="依序動工，點名稱定位"
+		v.text(Vector2(526,85),"建造佇列  %d / 3    ·    %s"%[g.plans.size(),hint],14,GOLD)
+		for i in g.plans.size():
+			var job:Dictionary=g.plans[i]
+			var x:=525+148*i
+			v.button(Rect2(x,91,107,32),str(i+1)+"  "+S.NAMES[job.kind],"locate_"+str(i),"查看預排工地",false,14)
+			v.button(Rect2(x+109,91,33,32),"×","drop_"+str(i),"取消此項預排",false,18)
+	v.zones.append([box,"info"])
+
 static func workers(v) -> void:
 	var g:S=v.g
 	var jobs:=g.jobs()

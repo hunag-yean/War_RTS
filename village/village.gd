@@ -74,6 +74,7 @@ var muted:=false
 var zoom:=1.0
 var offset:=Vector2.ZERO
 var place:=-1
+var plan_mode:=false
 var guide_stamp:=Vector3i(-1,-1,-1)
 var guides: Array[Vector2] = []
 var action:=""
@@ -149,6 +150,7 @@ func resume_game() -> void:
 
 func restart(number:=Sim.Map.DEMO,restored:Sim=null) -> void:
 	g=restored if restored else Sim.new(number,g.ai.level if g else 1)
+	plan_mode=false
 	saved_tick=-1
 	save_delay=-1.
 	workers_open=true
@@ -589,10 +591,18 @@ func draw_overlay() -> void:
 	if not preview: draw_texture_rect(mist.paint(g.sight),Rect2(Vector2.ZERO,WORLD),false)
 	CommandHud.pulses(self,false)
 	if not atlas and tag_time>0: ellipse(tag_pos,Vector2(24,13)*(1.2-tag_time),MINT,2)
+	for i in g.plans.size():
+		var job:Dictionary=g.plans[i]
+		var area:=Rect2(Vector2(job.at)*CELL,Vector2(Sim.SIZE[job.kind])*CELL)
+		draw_rect(area,Color("3485bc66"))
+		draw_rect(area,Color("a9defd"),false,2)
+		var pos:=area.get_center()+Vector2(-area.size.x*.5,6)
+		draw_string_outline(FACE,pos,str(i+1)+"  "+Sim.NAMES[job.kind],HORIZONTAL_ALIGNMENT_CENTER,area.size.x,17,5,INK)
+		text(pos,str(i+1)+"  "+Sim.NAMES[job.kind],17,CREAM,area.size.x)
 	if not atlas and place>=0:
 		draw_sites()
 		var corner:=site()
-		var tint:=MINT if g.valid_site(place,corner) and g.afford(place) else RED
+		var tint:=MINT if g.valid_site(place,corner) and (plan_mode or g.afford(place)) else RED
 		var area:=Rect2(Vector2(corner)*CELL,Vector2(Sim.SIZE[place])*CELL)
 		draw_rect(area,Color(tint,.48))
 		draw_rect(area,tint,false,2)
@@ -890,6 +900,7 @@ func hud() -> void:
 	if not g.conquered:
 		if guide_open: opening_card()
 		else: FrontView.hud(self)
+	CommandHud.projects(self)
 	CommandHud.workers(self)
 	CommandHud.groups(self)
 	CommandHud.alarms(self)
@@ -914,7 +925,7 @@ func hud() -> void:
 	if action!="": tip={"move":"點地面移動","attack":"點空地沿路迎敵，點敵人集火","patrol":"點地面或小地圖，設定巡邏終點","work":"點金礦、樹木或待修建築"}.get(action,"")+"　·　右鍵取消"
 	if place>=0:
 		var reason:=g.site_problem(place,site())
-		tip="建造"+Sim.NAMES[place]+"　·　點綠點放置　·　右鍵取消"
+		tip=("預排" if plan_mode else "建造")+Sim.NAMES[place]+"　·　點綠點放置　·　右鍵取消"
 		if reason!="": tip=reason+"　·　點綠點放置"
 		if guides.is_empty(): tip="空地不足，請先移開部隊或伐木　·　右鍵取消"
 	if FIELD.has_point(point) and place<0 and action=="" and not paused and g.tick>=g.note_time:
@@ -951,7 +962,7 @@ func modal() -> void:
 		text(Vector2(342,151),"河谷守望　·　攻下赤牙主堡",24,GOLD,596)
 		var lines:=["1    摧毀赤牙主堡就能獲勝。右上角的按鈕會帶你完成開局。",
 			"2    點「派農民採集」，也可以選農民後右鍵點金礦或樹木。",
-			"3    蓋農舍增加人口，再蓋兵營。選兵營按 T 訓練盾衛。",
+			"3    按 F 可預排農舍＋兵營，完工後選兵營按 T 訓練盾衛。",
 			"4    按 G 選全部盾衛，X 尋找並攻擊敵營，C 返回主城前線。",
 			"5    按 I 找閒置農民，右側 + 或 − 可調派採集人手。",
 			"6    點警報或按 L 看受襲處。每 10 秒自動存檔，可於本機續玩。",
@@ -1034,7 +1045,7 @@ func chart() -> void:
 	draw_rect(ATLAS.grow(1),GOLD,false,2)
 	icon("star",Vector2(30,31))
 	text(Vector2(56,40),"王國邊境",23,GOLD)
-	text(Vector2(207,40),"V25.3",20,CREAM)
+	text(Vector2(207,40),"V25.4",20,CREAM)
 	text(Vector2(358,39),"64 × 64",18,GOLD)
 	text(Vector2(484,39),"地圖編號  %05d"%g.land.number,16,MUTED)
 	if not started:
@@ -1226,6 +1237,20 @@ func activate(key:String) -> void:
 		return
 	if atlas: leave_chart()
 	if key in ["play","info"]: return
+	if key=="plan_mode":
+		plan_mode=not plan_mode
+		if not plan_mode and place>=0 and not g.afford(place): cancel()
+		return
+	if key.begins_with("drop_"):
+		g.cancel_plan(int(key.right(1)))
+		return
+	if key.begins_with("locate_"):
+		var i:=int(key.right(1))
+		if i<g.plans.size():
+			var job:Dictionary=g.plans[i]
+			following=false
+			focus_at((Vector2(job.at)+Vector2(Sim.SIZE[job.kind])*.5)*CELL)
+		return
 	if key.begins_with("contact_"):
 		var foe:Sim.Piece=g.things.get(int(key.trim_prefix("contact_")))
 		if foe and g.seen(foe):
@@ -1260,6 +1285,7 @@ func activate(key:String) -> void:
 		return
 	cancel()
 	match key:
+		"pair": Opening.schedule_village(g,selected)
 		"restart": confirm="restart"
 		"toggle_guide": guide_open=not guide_open
 		"quick_gather": Opening.gather(g)
@@ -1354,7 +1380,7 @@ func activate(key:String) -> void:
 					var a:=worker_for(g.land.blue.gate)
 					if a: selected=[a.id]
 				if filtered(WORKER).is_empty(): g.alert("請先訓練農民")
-				elif not g.afford(k): g.alert("資源不足，需要 "+costs(k))
+				elif not plan_mode and not g.afford(k): g.alert("資源不足，需要 "+costs(k))
 				else: place=k
 			if key.begins_with("unit"): selected=[int(key.substr(4))]
 
@@ -1406,7 +1432,9 @@ func command() -> void:
 func click(additive:bool,twice:bool) -> void:
 	var p:=world(point)
 	if place>=0:
-		if g.build(place,site(),selected): cancel()
+		if plan_mode or additive:
+			if g.enqueue(place,site(),selected): cancel()
+		elif g.build(place,site(),selected): cancel()
 		return
 	if action!="":
 		command()

@@ -82,6 +82,8 @@ class Piece:
 		return maxi(0,maxi(maxi(area.position.x-c.x,c.x-area.end.x+1),
 			maxi(area.position.y-c.y,c.y-area.end.y+1)))
 
+const PLAN_LIMIT:=3
+var plans:Array=[]
 var things: Dictionary = {}
 var terrain: Array = []
 var revision:=0
@@ -272,7 +274,7 @@ func pay(k: int, sign_value:=1) -> void:
 	gold-=COST[k][0]*sign_value
 	wood-=COST[k][1]*sign_value
 
-func site_problem(k: int, corner: Vector2i, red:=false) -> String:
+func site_problem(k: int, corner: Vector2i, red:=false,skip:=-1) -> String:
 	var site := Rect2i(corner,SIZE[k])
 	if not Map.BOUNDS.encloses(site): return "無法在地圖邊緣建造"
 	for y in range(site.position.y,site.end.y):
@@ -281,6 +283,10 @@ func site_problem(k: int, corner: Vector2i, red:=false) -> String:
 			if terrain[y][x]: return "山崖與水域無法建造"
 	for spot:Vector2i in land.posts+land.stops:
 		if site.has_point(spot): return "烽火臺和補給車停靠處需保持暢通"
+	if not red:
+		for i in plans.size():
+			var job:Dictionary=plans[i]
+			if i!=skip and Rect2i(job.at,SIZE[job.kind]).grow(1).intersects(site): return "與預排工地之間需留一格"
 	if land.bridge.has_area() and land.bridge.grow(1).intersects(site): return "橋面與橋頭需保持暢通"
 	if not red and not conquered and site.intersects(Rect2i(land.red.hall,SIZE[HALL]).grow(4)):
 		return "離赤牙主堡太近"
@@ -290,6 +296,71 @@ func site_problem(k: int, corner: Vector2i, red:=false) -> String:
 		elif site.has_point(p.at) or site.has_point(p.prev):
 			return "有單位佔用，請先移開或選擇別處"
 	return ""
+
+# Reservations are only for friendly placement. Never block paths or reveal unseen enemies.
+func enqueue(k:int,corner:Vector2i,ids:Array) -> bool:
+	if k not in [HALL,FARM,BARRACKS]: return false
+	if plans.size()>=PLAN_LIMIT:
+		alert("最多預排三座建築")
+		return false
+	var why:=site_problem(k,corner)
+	if why!="":
+		alert(why)
+		return false
+	var crew:=[]
+	for id in ids:
+		var p:Piece=things.get(id)
+		if p and not p.red and p.kind==WORKER and not crew.has(id): crew.append(id)
+	if crew.is_empty():
+		alert("請先選取農民")
+		return false
+	plans.append({"kind":k,"at":corner,"crew":crew})
+	revision+=1
+	alert("已預排"+NAMES[k]+"，動工時才扣資源")
+	return true
+
+func cancel_plan(index:int) -> void:
+	if index<0 or index>=plans.size(): return
+	alert("已取消預排"+NAMES[plans[index].kind])
+	plans.remove_at(index)
+	revision+=1
+
+func plan_status() -> String:
+	if plans.is_empty(): return ""
+	for p:Piece in things.values():
+		if not p.red and p.kind<=BARRACKS and p.progress<1:
+			return "等待%s完工  %d%%"%[NAMES[p.kind],floori(p.progress*100)]
+	var job:Dictionary=plans.front()
+	var k:int=job.kind
+	if not afford(k):
+		return "尚缺 %d 金  %d 木"%[maxi(0,COST[k][0]-gold),maxi(0,COST[k][1]-wood)]
+	var why:=site_problem(k,job.at,false,0)
+	if why!="": return why
+	if not plan_worker(job): return "等待可抵達的農民"
+	return ""
+
+func plan_worker(job:Dictionary) -> int:
+	var access:=route(Rect2i(job.at,SIZE[job.kind]),false,avoid_bridge)
+	var best:=0
+	var cost:=Flow.INF_COST
+	for p:Piece in things.values():
+		if p.red or p.kind!=WORKER or p.task not in ["idle","gather","return"]: continue
+		if p.id not in job.crew and p.task!="idle": continue
+		var d:=access.distance_at(p.at)
+		if d==Flow.INF_COST: continue
+		# Prefer the requested crew, then an idle substitute. Keep deliveries intact.
+		if p.id not in job.crew: d+=W*H*10
+		if p.task=="return": d+=W*H
+		if d<cost:
+			best=p.id
+			cost=d
+	return best
+
+func step_plans() -> void:
+	if plans.is_empty() or plan_status()!="": return
+	var id:=plan_worker(plans.front())
+	var job:Dictionary=plans.pop_front()
+	if not build(job.kind,job.at,[id]): plans.push_front(job)
 
 func valid_site(k: int, corner: Vector2i) -> bool:
 	return site_problem(k,corner)==""
@@ -764,6 +835,7 @@ func labor(p: Piece) -> void:
 		if not node:
 			node=closest(p,p.cargo_kind)
 			if not node:
+				if not p.red: alert("附近已無"+NAMES[p.cargo_kind]+"，按 I 重新派工")
 				p.stop()
 				return
 			p.resource=node.id
@@ -1005,6 +1077,7 @@ func step() -> void:
 	while not effects.is_empty() and effects[0].age+effects[0].life<tick:
 		effects.pop_front()
 	if tick%5==0:
+		step_plans()
 		red_strategy()
 		front.dispatch(self)
 	for p: Piece in things.values():

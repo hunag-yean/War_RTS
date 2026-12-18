@@ -2,8 +2,8 @@ extends RefCounted
 ## Two alternating local records. Verify the payload before decoding any values.
 ## The map is deterministic. Only data is stored, never scripts, resources or nodes.
 const S=preload("res://settlement.gd")
-const FORMAT:=3
-const CURRENT:="riverwatch_253_"
+const FORMAT:=4
+const CURRENT:="riverwatch_254_"
 const GAME:=["uid","gold","wood","tick","slain","losses","result","formations","recruited",
 	"built","delivered","red_gold","red_wood","red_delivered","red_trained","conquered",
 	"rebuild_after","garrison_index","keep_found","avoid_bridge","deliveries","incidents","warning_tick"]
@@ -39,7 +39,7 @@ static func capture(v) -> Dictionary:
 	for p in g.things.values(): units.append(fields(p,PIECE))
 	for p in g.known.values(): memory.append(fields(p,PIECE))
 	return {"version":FORMAT,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
-		"memory":memory,"explored":g.sight.explored,"front":fields(g.front,FRONT),
+		"plans":g.plans.duplicate(true),"memory":memory,"explored":g.sight.explored,"front":fields(g.front,FRONT),
 		"posts":[fields(g.front.posts[0],POST),fields(g.front.posts[1],POST)],
 		"ui":fields(v,UI),"shake":v.fx.shake_enabled,"camera":v.previous_offset if v.atlas else v.offset,
 		"zoom":v.previous_zoom if v.atlas else v.zoom}
@@ -65,6 +65,16 @@ static func restore(data:Dictionary) -> S:
 	if not data.camera is Vector2 or not data.zoom is float or not data.shake is bool: return null
 	var g:=S.new(data.seed)
 	if not apply_fields(g,GAME,data.game) or not apply_fields(g.front,FRONT,data.front): return null
+	if data.version>=4:
+		if not data.get("plans") is Array or data.plans.size()>S.PLAN_LIMIT: return null
+		for job in data.plans:
+			if not job is Dictionary or job.get("kind") not in [S.HALL,S.FARM,S.BARRACKS]: return null
+			if not job.kind is int or not job.get("at") is Vector2i or not job.get("crew") is Array: return null
+			if not S.Map.BOUNDS.encloses(Rect2i(job.at,S.SIZE[job.kind])): return null
+			if job.crew.is_empty() or job.crew.size()>S.GAME_LIMIT: return null
+			for id in job.crew:
+				if not id is int or id<1 or id>g.uid: return null
+		g.plans=data.plans.duplicate(true)
 	if data.version>=3:
 		if not apply_fields(g.ai,S.Opponent.SAVED,data.get("ai")): return null
 		if g.ai.level not in [0,1,2] or g.ai.lane not in [0,1]: return null

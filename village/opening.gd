@@ -28,6 +28,17 @@ static func gather(g:S) -> void:
 			sent+=1
 	g.alert("已派 %d 名農民採集，資源會自動送回主城"%sent if sent else "附近沒有可採集的資源，請先探路")
 
+# Use the same known clearings as the guide, with a nearby visible fallback.
+static func schedule_village(g:S,ids:Array) -> void:
+	for k:int in [S.FARM,S.BARRACKS]:
+		if g.count(k)>0 or g.plans.any(func(job):return job.kind==k): continue
+		var at:Vector2i=g.land.blue.farm if k==S.FARM else g.land.blue.camp
+		if not g.valid_site(k,at): at=g.destination_for_building(k,at)
+		if at==S.INVALID:
+			g.alert("沒有合適的"+S.NAMES[k]+"空地，請移開部隊或伐木")
+			break
+		if not g.enqueue(k,at,ids): break
+
 static func construct(g:S,k:int) -> void:
 	var crew:=workers(g).filter(func(p):return p.task!="build")
 	if crew.is_empty():
@@ -58,7 +69,7 @@ static func next(g:S) -> Dictionary:
 	var crew:=workers(g)
 	var collecting:=crew.any(func(p):return p.task in ["gather","return"])
 	var guards:=g.count(S.GUARD)
-	if g.count(S.HALL)==0:
+	if g.count(S.HALL)==0 and not g.plans.any(func(job):return job.kind==S.HALL):
 		return option(1,"重建城鎮中心","需要 200 金、160 木","派農民重建","quick_hall")
 	if crew.is_empty() and g.pop()<g.cap():
 		return option(1,"補充農民","從城鎮中心訓練農民。","訓練農民","quick_worker")
@@ -70,6 +81,9 @@ static func next(g:S) -> Dictionary:
 		return option(k+1,"正在建造"+S.NAMES[k],"農民會自行完成施工。","施工進度   %d%%"%floori(site.progress*100),"")
 	if not collecting and guards<RECOMMENDED and not crew.is_empty():
 		return option(1,"先收集資源","農民會採金、伐木並運回主城。","派農民採集","quick_gather")
+	if not g.plans.is_empty():
+		var job:Dictionary=g.plans.front()
+		return option(job.kind+1,"預排"+S.NAMES[job.kind],"農民會依序動工，完工後復工。","查看工地","locate_0")
 	for k:int in [S.FARM,S.BARRACKS]:
 		if g.count(k)>0: continue
 		var can:=g.afford(k)
