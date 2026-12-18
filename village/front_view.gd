@@ -60,7 +60,31 @@ static func status(post:F.Post) -> String:
 	if post.progress: return "佔領 %d%%"%int(post.progress*100./F.CAPTURE)
 	return "王國" if post.side==F.BLUE else ("赤牙" if post.side==F.RED else "中立")
 
-static func badge(v,pt:Vector2,label:String,tint:Color,progress:float,raised:float) -> void:
+# On the full 128² map, a supply stop may be only 20 screen pixels from
+# its beacon. Keep the pins fixed and put each badge in the nearest clear row.
+static func label_slot(box:Rect2,reserved:Array[Rect2],top:float,bottom:float,pin:=Vector2.INF) -> Rect2:
+	var fallback:=box
+	var found:=false
+	for i in 33:
+		var test:=box
+		test.position.y+=ceilf(i*.5)*(8 if i%2==0 else -8)
+		if test.position.y<top or test.end.y>bottom: continue
+		var clear:=true
+		var clear_line:=true
+		var path:=test.expand(pin) if pin.is_finite() else test
+		for busy in reserved:
+			if busy.intersects(test):
+				clear=false
+				break
+			if path.intersects(busy) and not busy.has_point(pin):
+				clear_line=false
+		if clear and clear_line: return test
+		if clear and not found:
+			fallback=test
+			found=true
+	return fallback
+
+static func badge(v,pt:Vector2,label:String,tint:Color,progress:float,raised:float,reserved:Array[Rect2]) -> void:
 	# Place labels in screen coordinates for legibility at every zoom level.
 	var target:Vector2=v.display_origin+pt*v.zoom
 	var pos:=target-Vector2(0,raised*v.zoom+15)
@@ -69,6 +93,11 @@ static func badge(v,pt:Vector2,label:String,tint:Color,progress:float,raised:flo
 	if not v.atlas and not v.FIELD.grow_individual(0,0,0,30).has_point(target): return
 	pos.x=clampf(pos.x,(214 if v.atlas else v.FIELD.position.x+4)+width*.5,(1066 if v.atlas else 1276)-width*.5)
 	var box:=Rect2((pos-Vector2(width*.5,13)).round(),Vector2(width,26))
+	var slot:=label_slot(box,reserved,69 if v.atlas else v.FIELD.position.y+31,708 if v.atlas else v.FIELD.end.y-4,target if raised==0 else Vector2.INF)
+	if slot!=box and raised==0:
+		v.draw_line(target,slot.get_center(),tint,1.5,true)
+	box=slot
+	reserved.append(box.grow(5))
 	v.panel(box,Color("0b1829ed"),tint,5)
 	v.text(box.position+Vector2(0,18),label,14,tint,box.size.x)
 	if progress>0: v.draw_rect(Rect2(box.position.x+4,box.end.y-3,(width-8)*progress,3),tint)
@@ -79,6 +108,13 @@ static func badge(v,pt:Vector2,label:String,tint:Color,progress:float,raised:flo
 static func overlay(v) -> void:
 	var g=v.g
 	var f:F=g.front
+	var reserved:Array[Rect2]=[]
+	var pins:Array[Vector2i]=g.land.posts.duplicate()
+	if f.expected(): pins.append(g.land.stops[f.lane])
+	for cell in pins:
+		if not v.preview and not g.sight.visible(cell):
+			var center:Vector2=v.display_origin+v.loc(cell)*v.zoom
+			reserved.append(Rect2(center-Vector2(6,6),Vector2(12,12)))
 	for i in 2:
 		var post:=f.posts[i]
 		var label:String=F.ROUTES[i]+("烽火臺" if v.preview else "  "+status(post))
@@ -88,12 +124,12 @@ static func overlay(v) -> void:
 		if raised and f.expected() and f.lane==i and g.land.stops[i].y<=g.land.posts[i].y:
 			raised=-86.-30./v.zoom
 		var tint:=color(post.claimant if post.progress else post.side)
-		badge(v,v.loc(g.land.posts[i]),label,tint,float(post.progress)/F.CAPTURE,raised)
+		badge(v,v.loc(g.land.posts[i]),label,tint,float(post.progress)/F.CAPTURE,raised,reserved)
 	if f.expected():
 		var stop:Vector2i=g.land.stops[f.lane]
 		var time:=ceili((f.until-g.tick)*.2)
 		var label:=("補給將至" if f.phase==F.DUE else ("爭奪中" if f.blocked else "補給"))+" %d 秒"%time
-		badge(v,v.loc(stop),label,GREEN,float(f.collecting)/F.PICKUP,102. if g.sight.visible(stop) else 0.)
+		badge(v,v.loc(stop),label,GREEN,float(f.collecting)/F.PICKUP,102. if g.sight.visible(stop) else 0.,reserved)
 
 static func minimap(v) -> void:
 	var g=v.g

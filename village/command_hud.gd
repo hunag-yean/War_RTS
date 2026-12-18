@@ -195,9 +195,9 @@ static func route(v) -> void:
 	if not f: return
 	var cell:=p.at
 	var path:=PackedVector2Array([v.foot(p)])
-	for j in 100:
+	for j in g.land.side*2:
 		var next:=f.downhill(cell,{},{})
-		if next==cell or not g.sight.explored[next.y*S.W+next.x]: break
+		if next==cell or not g.sight.explored[next.y*g.land.side+next.x]: break
 		cell=next
 		path.append(v.loc(cell))
 	if path.size()<2: return

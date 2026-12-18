@@ -2,7 +2,7 @@
 config_version=5
 [application]
 config/name="王國邊境 · 河谷守望"
-config/version="25.7"
+config/version="25.8"
 run/main_scene="res://village.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 [display]

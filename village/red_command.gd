@@ -18,9 +18,12 @@ var departed:=0
 var sightings:=0
 var attacks:=0
 var eyes:Vision
+var extra_travel:=0
 
 func _init(land,mode:int) -> void:
 	eyes=Vision.new(land)
+	if land.side==land.SIDE:
+		extra_travel=maxi(0,maxi(land.main_path.size(),land.flank_path.size())-50)
 	configure(mode)
 
 func configure(mode:int) -> void:
@@ -30,7 +33,7 @@ func configure(mode:int) -> void:
 func plan(g,camp) -> void:
 	if not camp or camp.progress<1 or not g.count(g.WORKER,false,true): return
 	var ready:=[]
-	for p in g.things.values():
+	for p in g.forces.values():
 		if p.kind!=g.RAIDER: continue
 		if p.task in ["raid","flank","recon"]: return
 		if p.task=="idle" and p.last_strike>=g.tick-15: return
@@ -73,7 +76,7 @@ func survey(g,p) -> bool:
 	eyes.update({Vector3i(p.at.x,p.at.y,9):true})
 	var sighting=null
 	var vulnerable=null
-	for q in g.things.values():
+	for q in g.forces.values():
 		if q.red or q.kind in [g.MINE,g.TREE] or not eyes.sees(q.area): continue
 		if q.kind==g.HALL or not sighting: sighting=q
 		if q.kind==g.WORKER or (not vulnerable and q.kind in [g.FARM,g.BARRACKS]): vulnerable=q
@@ -89,7 +92,7 @@ func local_target(g,p):
 	var best=null
 	var score:=100
 	var radius:=6 if p.goal==p.home else 1
-	for q in g.things.values():
+	for q in g.forces.values():
 		if q.red or q.kind in [g.MINE,g.TREE]: continue
 		var d:int=q.near(p.at)
 		if d>radius: continue
@@ -107,7 +110,7 @@ func local_target(g,p):
 
 func act(g,p):
 	if p.task=="recon":
-		if survey(g,p) or g.tick-departed>125:
+		if survey(g,p) or g.tick-departed>125+extra_travel:
 			withdraw(g,p)
 			return null
 	elif p.task=="withdraw":
@@ -115,7 +118,7 @@ func act(g,p):
 			p.stop()
 			return null
 	else:
-		if g.tick-departed>200:
+		if g.tick-departed>200+extra_travel:
 			withdraw(g,p)
 			return null
 		var target=local_target(g,p)

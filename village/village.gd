@@ -21,8 +21,8 @@ const ATLAS:=Rect2(208,64,864,648)
 const GroundLayer=preload("res://landscape.gd")
 const DETAILS=preload("res://art/details.webp")
 var FIELD:Rect2
-const WORLD:=Vector2(Sim.W*32,Sim.H*24)
-const FULL:=1280.0/WORLD.x
+var WORLD:Vector2
+var FULL:float
 const PEON:=preload("res://art/red_worker.tres")
 const FORT:=preload("res://art/ironfang.webp")
 const GROVE:=preload("res://art/groves.webp")
@@ -35,7 +35,7 @@ const HIGHLANDS=preload("res://art/highlands.png")
 const PEAKS:=[Rect2(1,0,756,398),Rect2(770,0,765,398)]
 const SCARPS:=[Rect2(0,425,758,260),Rect2(768,425,768,260)]
 const DECKS:=[Rect2(2,752,758,253),Rect2(774,752,762,253)]
-var mist:=Mist.new()
+var mist:Mist
 var preview:=true
 var started:=false
 var previous_zoom:=1.0
@@ -174,7 +174,9 @@ func restart(number:=Sim.Map.DEMO,restored:Sim=null,options:Sim.Rules=null,level
 	workers_open=true
 	guide_open=not g.rules.beacons
 	following=false
-	mist=Mist.new()
+	WORLD=CELL*g.land.side
+	FULL=VIEW.x/WORLD.x
+	mist=Mist.new(g.land.side)
 	preview=true
 	started=false
 	if is_instance_valid(ground_layer): ground_layer.queue_free()
@@ -451,11 +453,11 @@ func draw_sites() -> void:
 	if guide_stamp!=stamp:
 		guide_stamp=stamp
 		guides.clear()
-		var zone:=Sim.Map.BOUNDS
+		var zone:=g.land.bounds
 		for y in range(zone.position.y,zone.end.y-Sim.SIZE[place].y+1):
 			for x in range(zone.position.x,zone.end.x-Sim.SIZE[place].x+1):
 				var c:=Vector2i(x,y)
-				if g.valid_site(place,c):
+				if g.sight.visible(c) and g.valid_site(place,c):
 					guides.append(loc(c+Vector2i(Vector2(Sim.SIZE[place])*.5)))
 	for center in guides:
 		surface.draw_circle(center,4.7,Color("123625bc"))
@@ -481,19 +483,22 @@ func highlands() -> void:
 		surface.draw_texture_rect_region(HIGHLANDS,Rect2(center-Vector2(96,42),Vector2(192,101)),DECKS[g.land.bridge_variant])
 
 func scenery() -> void:
+	var view:=Rect2(world(FIELD.position),FIELD.size/zoom).grow(100)
 	for pos in g.land.grass:
+		if not atlas and not view.has_point(loc(pos)): continue
 		var size:=Vector2(38,24) if pos.x%2==0 else Vector2(27,22)
 		var bounds:=Rect2(loc(pos)-size*.5,size)
 		if pos.y%3: surface.draw_texture_rect_region(DETAILS,bounds,Rect2(945,647,303,269))
 		else: surface.draw_texture_rect_region(GROVE,bounds,Rect2(17,792,333,244))
 	for pos in g.land.rocks:
+		if not atlas and not view.has_point(loc(pos)): continue
 		var size:=Vector2(63,44)
 		var r:=Rect2(loc(pos)-size*Vector2(.5,.8),size)
 		if pos.y%4==0: surface.draw_texture_rect_region(GROVE,Rect2(r.position-Vector2(0,34),Vector2(78,84)),Rect2(20,371,323,341))
 		elif pos.x%2: surface.draw_texture_rect_region(GROVE,r,Rect2(740,440,326,232))
 		else: surface.draw_texture_rect_region(DETAILS,r,Rect2(634,640,292,270))
 	for v:Vector2i in g.land.water:
-		if (v.x*31+v.y*23)%5==0 and not g.land.water.has(v+Vector2i.UP):
+		if (v.x*31+v.y*23)%5==0 and (atlas or view.has_point(loc(v))) and not g.land.water.has(v+Vector2i.UP):
 			surface.draw_texture_rect_region(DETAILS,Rect2(loc(v)-Vector2(19,28),Vector2(38,26)),Rect2(634,640,292,270))
 	highlands()
 	for red in [false,true]:
@@ -669,12 +674,12 @@ func hud_map() -> void:
 	terrain(MAP)
 	draw_rect(MAP,Color("19251a64"))
 	for rect:Rect2i in g.land.ridges+g.land.cliffs:
-		draw_rect(Rect2(map_to_overview(Vector2(rect.position)*CELL),MAP.size*Vector2(rect.size)/Sim.W),Color("908579"))
+		draw_rect(Rect2(map_to_overview(Vector2(rect.position)*CELL),MAP.size*Vector2(rect.size)/g.land.side),Color("908579"))
 	if g.land.bridge.has_area():
 		draw_rect(Rect2(map_to_overview(loc(g.land.bridge.get_center()))-Vector2(5,2),Vector2(10,4)),GOLD)
 	for a:Sim.Piece in actors:
 		var pos:=map_to_overview(foot(a))
-		if a.kind==TREE: draw_circle(pos,3,Color("23572d"))
+		if a.kind==TREE: draw_circle(pos,1.65 if g.land.side==Sim.Map.SIDE else 3,Color("23572d"))
 		else:
 			var color:=Color("ff6543") if a.red else (Color("ffe465") if a.kind==MINE else Color("6dbfff"))
 			draw_circle(pos,4 if a.kind<WORKER else 2.6,INK)
@@ -845,7 +850,7 @@ func hud() -> void:
 	if g.keep_found:
 		button(Rect2(174,565,72,35),"敵營","enemy_base","End · 赤牙營地")
 	else:
-		text(Vector2(170,588),"%d%%"%floori(g.sight.discovered*100./4096),15,MUTED,70)
+		text(Vector2(170,588),"%d%%"%g.sight.percent(),15,MUTED,70)
 	if g.land.bridge.has_area():
 		button(Rect2(248,565,117,35),"只走陸路 J" if g.avoid_bridge else "允許過橋 J","detour","切換過橋或繞行，適用全體我軍",g.avoid_bridge,14)
 	button(Rect2(910,565,91,35),"特效 P","effects","切換動態水面、燈光、骨骼與命中特效",enhanced,15)
@@ -950,6 +955,7 @@ func modal() -> void:
 		var notice:="開始新局並進村後，會取代上次的本機存檔。"
 		if saves.recovered: notice="已找回備份存檔"
 		if pending_save.has("legacy"): notice="可接續 %s 的進度，新版會另存一份。"%pending_save.legacy
+		if saved.land.side==Sim.Map.LEGACY_SIDE: notice="繼續沿用 64 × 64 舊地圖，開始新局改用 128 × 128。"
 		text(Vector2(369,350),notice,15,MUTED,542)
 		button(Rect2(419,377,190,52),"開始新局","fresh")
 		button(Rect2(662,377,199,52),"繼續上次  ▶","resume","",true)
@@ -1006,8 +1012,8 @@ func focus_base(center:Vector2i) -> void:
 	clamp_pan()
 
 func compass(pos:Vector2i) -> String:
-	var y:="北" if pos.y<24 else ("南" if pos.y>39 else "")
-	var x:="西" if pos.x<24 else ("東" if pos.x>39 else "")
+	var y:="北" if pos.y<g.land.side*3/8 else ("南" if pos.y>=g.land.side*5/8 else "")
+	var x:="西" if pos.x<g.land.side*3/8 else ("東" if pos.x>=g.land.side*5/8 else "")
 	return (x+y+"方") if x+y!="" else "中央"
 
 func side_card(x:int, red:bool) -> void:
@@ -1039,7 +1045,7 @@ func chart() -> void:
 	draw_rect(ATLAS.grow(1),GOLD,false,2)
 	icon("star",Vector2(30,31))
 	text(Vector2(56,40),"王國邊境",23,GOLD)
-	text(Vector2(184,39),"V25.7",18,CREAM)
+	text(Vector2(184,39),"V25.8",18,CREAM)
 	if not started:
 		button(Rect2(269,12,182,40),"自訂遭遇戰  O","setup","",true,17)
 		button(Rect2(459,12,171,40),"地圖種子  %05d"%g.land.number,"setup")
@@ -1047,13 +1053,13 @@ func chart() -> void:
 	else:
 		text(Vector2(259,39),g.rules.label(),15,GOLD,239)
 		text(Vector2(508,39),"種子 %05d"%g.land.number,15,MUTED)
-		text(Vector2(628,39),"探索  %d%%"%floori(g.sight.discovered*100./4096),16,MINT,140)
+		text(Vector2(628,39),"探索  %d%%"%g.sight.percent(),16,MINT,140)
 	button(Rect2(772,12,153,40),"隨機換圖  N","new_map")
 	button(Rect2(940,12,211,40),"開始遊戲  ▶" if not started else "返回戰場  V","play","",true,17)
 	button(Rect2(1166,12,97,40),"玩法  ?","help")
 	side_card(0,false)
 	side_card(1072,true)
-	text(Vector2(24,454),"地形預覽" if preview else "已探索區域",19,GOLD)
+	text(Vector2(24,454),("地形" if preview else "探索")+"  %d × %d"%[g.land.side,g.land.side],17,GOLD)
 	draw_line(Vector2(24,468),Vector2(178,468),Color("60533e"),1)
 	house(MINE,Rect2(23,482,44,39))
 	text(Vector2(79,510),"金礦  × %d"%visible_count(MINE),15)
@@ -1188,7 +1194,7 @@ func activate(key:String) -> void:
 		return
 	if g.result!="" and key in ["rematch","next_map"]:
 		if key=="rematch":
-			restart(g.land.number)
+			restart(g.land.number,Sim.new(g.land.number,g.ai.level,g.rules,g.land.side))
 			leave_chart()
 		else: roll_map()
 		return

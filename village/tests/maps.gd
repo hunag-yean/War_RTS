@@ -17,9 +17,15 @@ func verify(value:bool, number:int, reason:String) -> void:
 func check_layout(m:Land) -> void:
 	var n:=m.number
 	var free:=m.terrain.duplicate(true)
-	verify(free.size()==64 and free.all(func(row):return row.size()==64),n,"size")
-	verify(m.mines.size()==6 and m.trees.size()>=135 and m.lakes.size()>=3,n,"resource count")
-	verify(m.river.size()>=66 and m.ridges.size()>=2 and m.cliffs.size()>=3,n,"missing terrain")
+	verify(free.size()==128 and free.all(func(row):return row.size()==128),n,"size")
+	verify(m.mines.size()==18 and m.trees.size()>=540 and m.lakes.size()>=12,n,"resource count")
+	verify(m.river.size()>=96 and m.ridges.size()>=8 and m.cliffs.size()>=12,n,"missing terrain")
+	verify(m.blue.center.distance_to(m.red.center)>=64,n,"starting separation")
+	for y in [0,64]:
+		for x in [0,64]:
+			var zone:=Rect2i(x,y,64,64)
+			verify(m.mines.filter(func(pos):return zone.has_point(pos)).size()>=4,n,"district mines")
+			verify(m.trees.any(func(pos):return zone.has_point(pos)),n,"district forest")
 	for c in m.river: verify(m.water.has(c),n,"river mask")
 	for c in m.opaque: verify(free[c.y][c.x]==1 and not m.water.has(c),n,"invalid ridge")
 	var kind:=m.bridge_variant if m.bridge.has_area() else -1

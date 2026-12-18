@@ -70,11 +70,12 @@ func scouting_route(dry:bool) -> void:
 		guards.append(g.add(S.GUARD,g.land.blue.center+Vector2i(i*2-6,10)).id)
 	g.assault(guards)
 	var used:=false
-	for i in 120:
+	for i in g.land.main_path.size()+90:
 		g.step()
 		for id in guards:
 			if g.things.has(id) and g.land.bridge.has_point(g.things[id].at): used=true
 		if g.keep_found: break
+	print("scout dry=",dry," used deck=",used," discovered=",g.keep_found," tick=",g.tick)
 	check(g.keep_found and dry!=used,"scout should respect the selected route")
 
 func _initialize() -> void:

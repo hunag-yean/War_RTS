@@ -19,7 +19,7 @@ func verify() -> void:
 	await process_frame
 	var g:Sim=game.g
 	var deck:=g.land.bridge.get_center()
-	check(game.tiles.get_used_cells().size()==4096,"missing map tiles")
+	check(game.tiles.get_used_cells().size()==16384,"missing map tiles")
 	check(game.tiles.describe(deck)=="橋面" and game.tiles.describe(g.land.cliffs[0].position)=="懸崖","terrain classes")
 	check(g.dry_graph.edges==Sim.Flow.new(g.dry_graph.terrain).edges,"dry flow topology")
 	check(game.rig.get_bone_count()==8,"missing bones")
@@ -63,7 +63,7 @@ func verify() -> void:
 	game.restart(60812)
 	game._process(.2)
 	await process_frame
-	check(game.tiles.get_used_cells().size()==4096 and game.fx.heat.is_empty(),"fresh map")
+	check(game.tiles.get_used_cells().size()==16384 and game.fx.heat.is_empty(),"fresh map")
 	game.activate("play")
 	game.activate("split")
 	g=game.g

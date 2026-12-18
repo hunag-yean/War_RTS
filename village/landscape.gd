@@ -6,11 +6,11 @@ const GROUND=preload("res://art/bank.png")
 const DETAIL=preload("res://art/ground_detail.webp")
 
 func paint(land:Land) -> void:
-	size=Vector2i(Land.SIDE*32,Land.SIDE*24)
+	size=Vector2i(land.side*32,land.side*24)
 	disable_3d=true
-	var mask:=Image.create_empty(Land.SIDE,Land.SIDE,false,Image.FORMAT_RGBA8)
-	for y in Land.SIDE:
-		for x in Land.SIDE:
+	var mask:=Image.create_empty(land.side,land.side,false,Image.FORMAT_RGBA8)
+	for y in land.side:
+		for x in land.side:
 			var green:=clampf(.52+land.noise.get_noise_2d(x,y)*.88,0,1)
 			mask.set_pixel(x,y,Color(float(land.water.has(Vector2i(x,y))),0,green,0))
 	# Expose gravel beneath the foot of each ridge.

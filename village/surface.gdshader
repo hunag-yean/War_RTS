@@ -15,7 +15,7 @@ void fragment() {
 	vec3 base=texture(ground,map_uv).rgb;
 	vec3 col=base;
 	if(enhanced){
-		vec2 p=map_uv*vec2(2048.,1536.);
+		vec2 p=map_uv*vec2(textureSize(ground,0));
 		float t=seconds;
 		if(flags.r>.01){
 			float wet=smoothstep(.015,.13,base.b-base.r)*smoothstep(.01,.11,base.g-base.r)*smoothstep(.015,.33,flags.r);
@@ -24,7 +24,7 @@ void fragment() {
 			q+=vec2(3.7*sin(p.y*.072+.1*t),5.1*sin(p.x*.049+.06*t));
 			float a=sin(q.y*.34+.8*sin(q.x*.093+t)+.5*sin(p.y*.13));
 			float b=sin(q.x*.16+q.y*.6+sin(q.x*.19-t*.73));
-			vec2 wobble=vec2(a+.48*b,b-.52*a)*vec2(.00068,.00062);
+			vec2 wobble=vec2(a+.48*b,b-.52*a)*vec2(1.39,.95)/vec2(textureSize(ground,0));
 			vec3 water=texture(ground,map_uv+wobble*wet).rgb;
 			float drift=sin(p.y*.30+sin(p.x*.1+t*.41)-3.8*t);
 			float gleam=smoothstep(1.52,1.99,mix(a,drift,river)+b)*(.5+.5*sin(q.x*.063+q.y*.047+t));

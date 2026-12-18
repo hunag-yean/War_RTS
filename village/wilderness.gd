@@ -1,7 +1,10 @@
 extends RefCounted
-## Generate a reproducible 64² map. The same cells drive pathfinding, building and rendering.
-const SIDE:=64
-const BOUNDS:=Rect2i(1,2,62,61)
+## Generate a reproducible battlefield. The same cells drive pathfinding, building and rendering.
+const SIDE:=128
+const LEGACY_SIDE:=64
+var side:int
+var bounds:Rect2i
+var density:int
 const DEMO:=60811
 const MIN_SEED:=10000
 const MAX_SEED:=99999
@@ -76,7 +79,12 @@ var reserved:Dictionary={}
 var terrain:Array=[]
 var grid:=AStarGrid2D.new()
 
-func _init(map_number:=DEMO) -> void:
+func _init(map_number:=DEMO,dimension:=SIDE) -> void:
+	# The smaller dimension is only used to replay saved terrain from V25.1–7.
+	assert(dimension in [SIDE,LEGACY_SIDE])
+	side=dimension
+	bounds=Rect2i(1,2,side-2,side-3)
+	density=side*side/(LEGACY_SIDE*LEGACY_SIDE)
 	number=map_number
 	rng.seed=map_number
 	noise.seed=map_number
@@ -117,18 +125,23 @@ func reset() -> void:
 	lakes.clear()
 	reserved.clear()
 	terrain.clear()
-	for y in SIDE:
+	for y in side:
 		var row:=[]
-		for x in SIDE: row.append(int(not BOUNDS.has_point(Vector2i(x,y))))
+		for x in side: row.append(int(not bounds.has_point(Vector2i(x,y))))
 		terrain.append(row)
 
 func location() -> Vector2i:
-	return Vector2i(rng.randi_range(14,50),rng.randi_range(9,49))
+	return Vector2i(rng.randi_range(14,side-14),rng.randi_range(9,side-15))
 
 func bases() -> bool:
 	var a:=location()
 	var b:=location()
-	if a.distance_squared_to(b)<28*28: return false
+	# Fixed starting regions let the introductory seed demonstrate a full crossing.
+	if side==SIDE and number==DEMO:
+		a=Vector2i(22,22)
+		b=Vector2i(103,84)
+	var gap:=28 if side==LEGACY_SIDE else SIDE/2
+	if a.distance_squared_to(b)<gap*gap: return false
 	blue=Village.new(a,1 if rng.randi()%2 else -1)
 	red=Village.new(b,1 if rng.randi()%2 else -1)
 	if blue.yard.grow(1).intersects(red.yard): return false
@@ -143,37 +156,48 @@ func bases() -> bool:
 	return true
 
 func resources() -> bool:
-	for i in 240:
-		if mines.size()==6: break
-		var v:=Vector2i(rng.randi_range(3,55),rng.randi_range(6,56))
+	# One guaranteed mine per base and four wild deposits per 64×64 of terrain.
+	var target:=2+4*density
+	var quotas:=[0,0,0,0]
+	for i in 240*density:
+		if mines.size()==target: break
+		var v:=Vector2i(rng.randi_range(3,side-9),rng.randi_range(6,side-8))
+		var quadrant:=int(v.x>=side/2)+2*int(v.y>=side/2)
+		if side==SIDE and quotas[quadrant]>=4: continue
 		var rect:=Rect2i(v,MINE_SIZE).grow(2)
 		if blue.yard.intersects(rect) or red.yard.intersects(rect): continue
 		var good:=true
 		for q in mines:
 			if v.distance_squared_to(q)<13*13: good=false
 		if not good: continue
+		quotas[quadrant]+=1
 		mines.append(v)
 		footprints.append(Rect2i(v,MINE_SIZE))
-	return mines.size()==6
+	return mines.size()==target
 
 func waterways() -> bool:
 	# Each basin is local, leaving room to walk around its ends.
-	for i in 160:
-		if lakes.size()==4: break
-		var c:=Vector2i(rng.randi_range(3,60),rng.randi_range(3,60))
+	var shore_exclusion:={}
+	for rect in footprints:
+		var margin:=rect.grow(2)
+		for y in range(margin.position.y,margin.end.y):
+			for x in range(margin.position.x,margin.end.x): shore_exclusion[Vector2i(x,y)]=true
+	for i in 160*density:
+		if lakes.size()==4*density: break
+		var c:=Vector2i(rng.randi_range(3,side-4),rng.randi_range(3,side-4))
 		if blue.yard.grow(4).has_point(c) or red.yard.grow(4).has_point(c): continue
 		if lakes.any(func(q):return q.distance_squared_to(c)<225): continue
 		var shape:=Vector2(rng.randf_range(5,9),rng.randf_range(3.6,6.3))
 		var angle:=rng.randf_range(0,PI)
-		var patch: Array[Vector2i]=[]
-		for y in range(maxi(1,c.y-11),mini(63,c.y+12)):
-			for x in range(maxi(1,c.x-11),mini(63,c.x+12)):
+		var patch:={}
+		for y in range(maxi(1,c.y-11),mini(side-1,c.y+12)):
+			for x in range(maxi(1,c.x-11),mini(side-1,c.x+12)):
 				var v:=Vector2i(x,y)
 				var delta:=Vector2(v-c).rotated(angle)/shape
 				var d:=delta.length()+noise.get_noise_2d(x*1.55,y*1.55)*.44
 				if d>1.0 or blue.yard.has_point(v) or red.yard.has_point(v): continue
-				if footprints.any(func(r):return r.grow(2).has_point(v)): continue
-				patch.append(v)
+				if shore_exclusion.has(v): continue
+				patch[v]=true
 		if patch.size()<42 or not patch.has(c): continue
 		# Avoid disconnected puddles or two lakes touching at one pixel.
 		var flood:={c:true}
@@ -192,10 +216,10 @@ func waterways() -> bool:
 		for v in flood:
 			terrain[v.y][v.x]=1
 			water[v]=true
-	return lakes.size()>=3 and water.size()>215
+	return lakes.size()>=3*density and water.size()>215*density
 
 func outside_base(rect:Rect2i) -> bool:
-	if not BOUNDS.encloses(rect): return false
+	if not bounds.encloses(rect): return false
 	if blue.yard.intersects(rect) or red.yard.intersects(rect): return false
 	return not footprints.any(func(r):return r.grow(1).intersects(rect))
 
@@ -210,8 +234,12 @@ func carve_river() -> bool:
 	# The first candidates favour a useful crossing near the middle of the field.
 	var middle:=(blue.gate+red.gate)/2
 	var spanning:=rng.randf()<.65
+	# The three preset seeds keep the advertised crossing even on the larger map.
+	if side==SIDE and number in [DEMO,23456,60812]: spanning=number!=60812
 	for attempt in 120:
-		var c:=Vector2i(rng.randi_range(7,56),rng.randi_range(9,54))
+		var c:=Vector2i(rng.randi_range(7,side-8),rng.randi_range(9,side-10))
+		if side==SIDE and attempt<48: c=middle+Vector2i(rng.randi_range(-13,13),rng.randi_range(-13,13))
+		if side==SIDE and number==DEMO and attempt==0: c=middle
 		if attempt<48 and c.distance_squared_to(middle)>20*20: continue
 		var banks:=Rect2i(c-Vector2i(5,3),Vector2i(11,7))
 		if not outside_base(banks) or not dry(banks): continue
@@ -219,7 +247,8 @@ func carve_river() -> bool:
 		for direction:int in [-1,1]:
 			var x:=c.x
 			var drift:=rng.randi_range(-1,1)
-			for i in rng.randi_range(12,24):
+			var reach:=rng.randi_range(12,24)
+			for i in reach*(side/LEGACY_SIDE):
 				if i>3:
 					if rng.randf()<.39: drift=rng.randi_range(-1,1)
 					x+=drift
@@ -229,7 +258,7 @@ func carve_river() -> bool:
 				for y in range(point.y-1,point.y+2):
 					for u in range(x-1,x+2): channel[Vector2i(u,y)]=true
 				if water.has(point): break
-		if channel.size()<66: continue
+		if channel.size()<(96 if side==SIDE else 66): continue
 		river=channel
 		for v:Vector2i in river:
 			terrain[v.y][v.x]=1
@@ -237,6 +266,7 @@ func carve_river() -> bool:
 		if spanning:
 			bridge=Rect2i(c-Vector2i.ONE,Vector2i(3,3))
 			bridge_variant=rng.randi_range(0,1)
+			if side==SIDE and number in [DEMO,23456]: bridge_variant=int(number==DEMO)
 			forbid(banks)
 		return true
 	return false
@@ -248,10 +278,11 @@ func highlands() -> bool:
 	for low:bool in [false,true]:
 		var features:=cliffs if low else ridges
 		var count:=rng.randi_range(3,5) if low else rng.randi_range(2,4)
-		for i in 300:
+		count*=density
+		for i in 300*density:
 			if features.size()>=count: break
 			var size:=Vector2i(rng.randi_range(5,8),2) if low else Vector2i(rng.randi_range(7,9),4)
-			var rect:=Rect2i(Vector2i(rng.randi_range(2,62-size.x),rng.randi_range(5 if low else 6,62-size.y)),size)
+			var rect:=Rect2i(Vector2i(rng.randi_range(2,side-2-size.x),rng.randi_range(5 if low else 6,side-2-size.y)),size)
 			if not dry(rect): continue
 			features.append(rect)
 			forbid(rect.grow(1))
@@ -259,7 +290,7 @@ func highlands() -> bool:
 				for x in range(rect.position.x,rect.end.x):
 					opaque[Vector2i(x,y)]=true
 					terrain[y][x]=1
-	return ridges.size()>=2 and cliffs.size()>=3
+	return ridges.size()>=2*density and cliffs.size()>=3*density
 
 func forbid(r:Rect2i) -> void:
 	for y in range(r.position.y,r.end.y):
@@ -272,15 +303,15 @@ func road(path:Array[Vector2i]) -> void:
 
 func roads() -> bool:
 	grid.clear()
-	grid.region=Rect2i(0,0,SIDE,SIDE)
+	grid.region=Rect2i(0,0,side,side)
 	grid.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.default_compute_heuristic=AStarGrid2D.HEURISTIC_OCTILE
 	grid.default_estimate_heuristic=AStarGrid2D.HEURISTIC_OCTILE
 	grid.update()
-	for y in SIDE:
-		for x in SIDE:
+	for y in side:
+		for x in side:
 			var pos:=Vector2i(x,y)
-			if terrain[y][x] or x<2 or x>61 or y<3 or y>61:
+			if terrain[y][x] or x<2 or x>side-3 or y<3 or y>side-3:
 				grid.set_point_solid(pos)
 			else:
 				grid.set_point_weight_scale(pos,1.5+noise.get_noise_2d(x,y)*.65)
@@ -338,23 +369,23 @@ func forest() -> void:
 	forbid(blue.yard)
 	forbid(red.yard)
 	var seeds:Array[Vector2i]=[]
-	for i in 34:
-		seeds.append(Vector2i(rng.randi_range(1,61),rng.randi_range(2,61)))
-	for i in 3200:
-		if trees.size()>=172: break
+	for i in 34*density:
+		seeds.append(Vector2i(rng.randi_range(1,side-3),rng.randi_range(2,side-3)))
+	for i in 3200*density:
+		if trees.size()>=172*density: break
 		var root:=seeds[rng.randi()%seeds.size()]
 		var v:=root+Vector2i(rng.randi_range(-4,4),rng.randi_range(-4,4))
 		if i%3==0:
-			v=Vector2i(rng.randi_range(1,61),rng.randi_range(2,61))
-			if i%2==0: v.x=1 if rng.randi()%2 else 61
-			else: v.y=2 if rng.randi()%2 else 61
-		if not BOUNDS.encloses(Rect2i(v,TREE_SIZE)) or not clear_of_roads(v): continue
+			v=Vector2i(rng.randi_range(1,side-3),rng.randi_range(2,side-3))
+			if i%2==0: v.x=1 if rng.randi()%2 else side-3
+			else: v.y=2 if rng.randi()%2 else side-3
+		if not bounds.encloses(Rect2i(v,TREE_SIZE)) or not clear_of_roads(v): continue
 		plant(v)
 
 func connected() -> bool:
 	# Validate the actual obstacle footprints, including room for both future farms.
 	for r in footprints: grid.fill_solid_region(r)
-	if trees.size()<135: return false
+	if trees.size()<135*density: return false
 	for m in mines:
 		if grid.get_id_path(blue.gate,m+MINE_GATE).is_empty(): return false
 	return not grid.get_id_path(blue.gate,red.gate).is_empty()
@@ -394,10 +425,10 @@ func place_posts() -> bool:
 	return true
 
 func decorate() -> void:
-	for i in 280:
-		var p:=Vector2i(rng.randi_range(1,61),rng.randi_range(2,61))
+	for i in 280*density:
+		var p:=Vector2i(rng.randi_range(1,side-3),rng.randi_range(2,side-3))
 		if not clear_of_roads(p): continue
-		if rocks.size()<16 and i%3==0:
+		if rocks.size()<16*density and i%3==0:
 			rocks.append(p)
 			forbid(Rect2i(p,TREE_SIZE))
 		else: grass.append(p)

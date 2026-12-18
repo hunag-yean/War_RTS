@@ -13,10 +13,11 @@ vec3 patch(sampler2D sheet, vec2 p, vec4 bounds) {
 	return texture(sheet, bounds.xy + bounds.zw*fold(p)).rgb;
 }
 vec4 field(vec2 cell) {
-	return texture(cells,cell/64.0);
+	return texture(cells,cell/vec2(textureSize(cells,0)));
 }
 void fragment() {
-	vec2 q=UV*64.0;
+	vec2 extent=vec2(textureSize(cells,0));
+	vec2 q=UV*extent;
 	vec2 ripple=vec2(sin(q.y*1.7+q.x*.61)+sin(q.x*4.1-q.y*3.3)*.38,
 	                 sin(q.x*2.1-q.y*.59)+cos(q.y*3.3+q.x*3.2)*.36);
 	vec2 p=q+ripple*.16;
@@ -53,7 +54,7 @@ void fragment() {
 	float surf=1.-smoothstep(.005,.092,abs(water-.503));
 	lake+=surf*(.06+grit*.39);
 	col=mix(col,lake,smoothstep(.41,.505,water));
-	float border=min(min(q.x,q.y),min(64.-q.x,64.-q.y));
+	float border=min(min(q.x,q.y),min(extent.x-q.x,extent.y-q.y));
 	col*=.69+.31*smoothstep(0.,3.4,border);
 	COLOR=vec4(col,1.);
 }

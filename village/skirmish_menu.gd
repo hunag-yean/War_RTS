@@ -97,7 +97,7 @@ func map_view(v) -> void:
 	var scale:=r.size/Vector2(S.W,S.H)
 	for i in terrain.trees.size():
 		var tree:=Vector2(terrain.trees[i])+Vector2.ONE
-		v.show_tree(terrain.varieties[i],Rect2(r.position+tree*scale-Vector2(7,10),Vector2(14,14)))
+		v.show_tree(terrain.varieties[i],Rect2(r.position+tree*scale-Vector2(4,6),Vector2(8,8)))
 	for low in [false,true]:
 		var areas:=terrain.cliffs if low else terrain.ridges
 		for rect:Rect2i in areas:
@@ -106,17 +106,17 @@ func map_view(v) -> void:
 			v.draw_texture_rect_region(v.HIGHLANDS,bounds.grow_individual(0,extra,0,0),v.SCARPS[0] if low else v.PEAKS[0])
 	if terrain.bridge.has_area():
 		var bridge:=r.position+(Vector2(terrain.bridge.get_center())+Vector2(.5,.5))*scale
-		v.draw_texture_rect_region(v.HIGHLANDS,Rect2(bridge-Vector2(15,7),Vector2(30,15)),v.DECKS[terrain.bridge_variant])
+		v.draw_texture_rect_region(v.HIGHLANDS,Rect2(bridge-Vector2(10,5),Vector2(20,10)),v.DECKS[terrain.bridge_variant])
 	for at:Vector2i in terrain.mines:
-		v.house(S.MINE,Rect2(r.position+(Vector2(at)+Vector2(2.5,1.5))*scale-Vector2(13,12),Vector2(26,22)))
+		v.house(S.MINE,Rect2(r.position+(Vector2(at)+Vector2(2.5,1.5))*scale-Vector2(8,8),Vector2(16,14)))
 	for post:Vector2i in terrain.posts:
 		var point:=r.position+(Vector2(post)+Vector2(.5,.5))*scale
 		v.draw_circle(point,6,v.INK)
 		v.draw_circle(point,4,v.GOLD)
 	var home:=r.position+Vector2(terrain.blue.center)*scale
-	v.draw_circle(home,21,Color("152941d9"))
-	v.draw_arc(home,21,0,TAU,48,SKY,2,true)
-	v.house(S.HALL,Rect2(home-Vector2(19,18),Vector2(38,35)))
+	v.draw_circle(home,15,Color("152941d9"))
+	v.draw_arc(home,15,0,TAU,48,SKY,2,true)
+	v.house(S.HALL,Rect2(home-Vector2(14,13),Vector2(28,26)))
 
 
 func choices(v,y:int,title:String,hint:String,names:Array,selected:int,prefix:String) -> void:
@@ -130,7 +130,7 @@ func draw(v) -> void:
 	v.panel(Rect2(188,40,904,640),v.INK,v.GOLD,12)
 	v.icon("attack",Vector2(238,83))
 	v.text(Vector2(273,94),"自訂遭遇戰",29,v.GOLD)
-	v.text(Vector2(845,90),"64 × 64    ·    單人對戰",17,v.MUTED,210)
+	v.text(Vector2(845,90),"%d × %d    ·    單人對戰"%[S.W,S.H],17,v.MUTED,210)
 	v.draw_line(Vector2(221,114),Vector2(1058,114),RULE,1)
 	v.draw_line(Vector2(570,135),Vector2(570,579),RULE,1)
 	v.text(Vector2(222,150),"地圖種子",19,v.CREAM)

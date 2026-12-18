@@ -29,7 +29,7 @@ func run():
 		check(g.ai.level==mode and g.count(S.RAIDER,false,true)==7,"level locked with equal start")
 		var scout_at:=-1
 		var reached:={}
-		for i in 400:
+		for i in 400+2*g.ai.extra_travel:
 			g.step()
 			for p:S.Piece in g.things.values():
 				if p.task=="recon" and scout_at<0: scout_at=g.tick

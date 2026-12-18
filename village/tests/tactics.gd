@@ -49,7 +49,7 @@ func run() -> void:
 	g.change_job(S.MINE,true)
 	var job:=worker.task
 	v.activate("patrol")
-	v.point=v.loc(Vector2i(24,25))*v.zoom+v.offset
+	v.point=v.loc(g.land.blue.center+Vector2i(2,9))*v.zoom+v.offset
 	v.command()
 	check(v.action=="" and lead.task=="patrol" and worker.task==job,"patrol preserves workers")
 	var origin:=lead.at
@@ -91,7 +91,7 @@ func run() -> void:
 	v.command()
 	check(lead.task=="attack" and lead.target==foe.id,"direct focus fire retained")
 	key(v,KEY_A)
-	v.point=v.loc(Vector2i(22,25))*v.zoom+v.offset
+	v.point=v.loc(g.land.blue.center+Vector2i(3,9))*v.zoom+v.offset
 	v.command()
 	endpoint=lead.goal
 	g.step()
@@ -114,8 +114,10 @@ func run() -> void:
 	g.update_sight()
 	g.step()
 	check(not g.things.has(foe.id) and lead.task=="patrol","fight while patrolling")
-	for i in 14: g.step()
-	check(lead.goal==endpoint,"return trip after fighting")
+	for i in 18:
+		g.step()
+		if lead.goal==endpoint: break
+	check(lead.goal==endpoint and lead.task=="patrol","return trip after fighting")
 	var legacy:=Save.capture(v).duplicate(true)
 	legacy.version=1
 	for row in legacy.units+legacy.memory: row.pop_back()

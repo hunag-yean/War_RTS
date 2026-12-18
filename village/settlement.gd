@@ -85,6 +85,8 @@ class Piece:
 const PLAN_LIMIT:=3
 var plans:Array=[]
 var things: Dictionary = {}
+# Turn order and combat scans skip hundreds of stationary resource nodes.
+var forces: Dictionary = {}
 var terrain: Array = []
 var revision:=0
 var graph: Flow
@@ -128,7 +130,7 @@ var garrison_index := 0
 const Opponent=preload("res://red_command.gd")
 var ai:Opponent
 
-func _init(number:=Map.DEMO,level:=1,options:Rules=null) -> void:
+func _init(number:=Map.DEMO,level:=1,options:Rules=null,dimension:=Map.SIDE) -> void:
 	rules=options.copy() if options else Rules.new()
 	# Give both sides the same change from their original starting treasury.
 	var stock:Vector2i=Rules.RESOURCES[rules.stock]
@@ -136,7 +138,7 @@ func _init(number:=Map.DEMO,level:=1,options:Rules=null) -> void:
 	wood=stock.y
 	red_gold=gold-30
 	red_wood=wood-45
-	land=Map.new(number)
+	land=Map.new(number,dimension)
 	ai=Opponent.new(land,level)
 	sight=Vision.new(land)
 	terrain=land.terrain
@@ -165,7 +167,7 @@ func seen(p:Piece) -> bool:
 
 func update_sight() -> void:
 	var observers:={}
-	for p:Piece in things.values():
+	for p:Piece in forces.values():
 		if p.red or p.kind in [TREE,MINE]: continue
 		var c:=p.area.get_center()
 		var radius:=10 if p.kind==GUARD else 8
@@ -212,6 +214,7 @@ func add(kind: int, pos: Vector2i, red:=false) -> Piece:
 	var p := Piece.new(uid,kind,pos,SIZE[kind] if kind < WORKER else Vector2i.ONE)
 	p.red=red or kind==RAIDER
 	things[uid]=p
+	if kind not in [MINE,TREE]: forces[uid]=p
 	if kind==GUARD and not p.red: record_strength()
 	if kind >= WORKER: occupied[pos]=uid
 	return p
@@ -232,6 +235,18 @@ func refresh_graph() -> void:
 		# and its one-cell rim, including diagonals around a blocked corner.
 		dry_graph=Flow.new(dry,graph.edges.duplicate())
 		for c in cells(land.bridge.grow(1)): dry_graph.rebuild_edges(c)
+	fields.clear()
+	dry_fields.clear()
+
+# Building and clearing a tree only change their footprint and diagonal neighbours.
+func update_footprint(area:Rect2i,blocked:bool) -> void:
+	revision+=1
+	for cell in cells(area):
+		graph.terrain[cell.y][cell.x]=1 if blocked else terrain[cell.y][cell.x]
+		if dry_graph!=graph: dry_graph.terrain[cell.y][cell.x]=graph.terrain[cell.y][cell.x]
+	for cell in cells(area.grow(1)):
+		graph.rebuild_edges(cell)
+		if dry_graph!=graph: dry_graph.rebuild_edges(cell)
 	fields.clear()
 	dry_fields.clear()
 
@@ -280,13 +295,13 @@ func alert(msg: String, sound := "") -> void:
 
 func count(kind: int, complete := false, red:=false) -> int:
 	var n:=0
-	for p: Piece in things.values():
+	for p: Piece in (things if kind in [MINE,TREE] else forces).values():
 		if p.kind==kind and p.red==red and (not complete or p.progress >= 1): n+=1
 	return n
 
 func pop(red:=false) -> int:
 	var n:=0
-	for p: Piece in things.values():
+	for p: Piece in forces.values():
 		if p.red!=red: continue
 		if p.kind>=WORKER: n+=1
 		n+=p.queue
@@ -304,7 +319,7 @@ func pay(k: int, sign_value:=1) -> void:
 
 func site_problem(k: int, corner: Vector2i, red:=false,skip:=-1) -> String:
 	var site := Rect2i(corner,SIZE[k])
-	if not Map.BOUNDS.encloses(site): return "無法在地圖邊緣建造"
+	if not land.bounds.encloses(site): return "無法在地圖邊緣建造"
 	for y in range(site.position.y,site.end.y):
 		for x in range(site.position.x,site.end.x):
 			if not red and not sight.visible(Vector2i(x,y)): return "請先派人偵察整片工地"
@@ -355,7 +370,7 @@ func cancel_plan(index:int) -> void:
 
 func plan_status() -> String:
 	if plans.is_empty(): return ""
-	for p:Piece in things.values():
+	for p:Piece in forces.values():
 		if not p.red and p.kind<=BARRACKS and p.progress<1:
 			return "等待%s完工  %d%%"%[NAMES[p.kind],floori(p.progress*100)]
 	var job:Dictionary=plans.front()
@@ -371,7 +386,7 @@ func plan_worker(job:Dictionary) -> int:
 	var access:=route(Rect2i(job.at,SIZE[job.kind]),false,avoid_bridge)
 	var best:=0
 	var cost:=Flow.INF_COST
-	for p:Piece in things.values():
+	for p:Piece in forces.values():
 		if p.red or p.kind!=WORKER or p.task not in ["idle","gather","return"]: continue
 		if p.id not in job.crew and p.task!="idle": continue
 		var d:=access.distance_at(p.at)
@@ -423,7 +438,7 @@ func build(k: int, corner: Vector2i, ids: Array) -> bool:
 	var target:=add(k,corner)
 	target.progress=0.0
 	target.hp=ceili(target.total*.1)
-	refresh_graph()
+	update_footprint(target.area,true)
 	order(builders,corner,target.id)
 	alert("開始建造"+NAMES[k],"build")
 	return true
@@ -452,7 +467,7 @@ func recruit(b: Piece, cancel:=false, requested:=1, quiet:=false) -> void:
 
 func jobs() -> Dictionary:
 	var roster:={MINE:[],TREE:[],"idle":[],"build":[],"other":[]}
-	for p:Piece in things.values():
+	for p:Piece in forces.values():
 		if p.red or p.kind!=WORKER: continue
 		if p.task in ["idle","build"]: roster[p.task].append(p.id)
 		elif p.task in ["return","gather"]:
@@ -510,10 +525,10 @@ func report_attack(target:Piece) -> void:
 		warning_tick=tick
 		cue("warning")
 
-func closest(p: Piece, kind: int, radius:=100) -> Piece:
+func closest(p: Piece, kind: int, radius:=W+H) -> Piece:
 	var best: Piece
 	var dist:=radius+1
-	for q: Piece in things.values():
+	for q: Piece in (things if kind in [MINE,TREE] else forces).values():
 		if kind<=BARRACKS and q.red!=p.red: continue
 		if q.kind!=kind or q.progress<1 or q.hp<=0: continue
 		if not p.red and not seen(q): continue
@@ -581,7 +596,7 @@ func order(ids: Array, cell: Vector2i, target_id:=0) -> void:
 # Never redirect a worker, even if the selection contains both unit types.
 const TACTICS:=["advance","patrol","aid"]
 func deploy(ids:Array,cell:Vector2i,mode:String) -> int:
-	if mode not in TACTICS or not Rect2i(0,0,W,H).has_point(cell): return 0
+	if mode not in TACTICS or not land.bounds.has_point(cell): return 0
 	var troops:Array[Piece]=[]
 	for id in ids:
 		var p:Piece=things.get(id)
@@ -621,7 +636,7 @@ func arrange(troops:Array[Piece],cell:Vector2i,mode:String) -> int:
 	return slots.size()
 
 func find_red(kind:int) -> Piece:
-	for p:Piece in things.values():
+	for p:Piece in forces.values():
 		if p.red and p.kind==kind: return p
 	return null
 
@@ -639,7 +654,7 @@ func secure(ids:Array,cell:Vector2i) -> void:
 # Assign a clear position beside the objective, without blocking or revealing hidden troops.
 func station(p:Piece,cell:Vector2i) -> Vector2i:
 	var used:={}
-	for q:Piece in things.values():
+	for q:Piece in forces.values():
 		if q!=p and not q.red and q.task=="secure": used[q.home]=true
 	var f:=route(Rect2i(cell,Vector2i.ONE),true,detour(p))
 	var offsets:=[Vector2i(-2,0),Vector2i(2,0),Vector2i(0,2),Vector2i(-1,1),Vector2i(1,1),Vector2i(0,-2)]
@@ -683,7 +698,7 @@ func red_project(k:int, plan:Vector2i) -> Piece:
 	var b:=add(k,plan,true)
 	b.progress=0
 	b.hp=ceili(.1*b.total)
-	refresh_graph()
+	update_footprint(b.area,true)
 	return b
 
 func red_strategy() -> void:
@@ -710,7 +725,7 @@ func red_strategy() -> void:
 	var loggers:=0
 	var builder:Piece
 	var best:=10000
-	for p:Piece in things.values():
+	for p:Piece in forces.values():
 		if not p.red or p.kind!=WORKER: continue
 		if p.task in ["return","gather"]:
 			if p.cargo_kind==MINE: miners+=1
@@ -723,7 +738,7 @@ func red_strategy() -> void:
 	if builder:
 		builder.task="build"
 		builder.target=project.id
-	for p:Piece in things.values():
+	for p:Piece in forces.values():
 		if not p.red or p.kind!=WORKER or p.task!="idle": continue
 		if red_gold>=620 and red_wood>=300: continue
 		var wood_first:=red_gold>=620 or (red_wood<300 and loggers==0 and (miners>=2 or red_wood<50))
@@ -774,17 +789,19 @@ func victory() -> void:
 	front.finish()
 	result="won"
 	cue("won")
-	for a:Piece in things.values():
+	for a:Piece in forces.values():
 		if not a.red: continue
 		if a.kind>=WORKER: occupied.erase(a.at)
 		else: effect(a,"",Color.WHITE,"ruin",14)
 		things.erase(a.id)
+		forces.erase(a.id)
 	note_time=0
 	refresh_graph()
 
 func destroy(p: Piece, demolish:=false) -> void:
 	if not things.has(p.id) or (demolish and p.red): return
 	things.erase(p.id)
+	forces.erase(p.id)
 	if p.kind==GUARD and not p.red: record_strength()
 	if p.kind>=WORKER:
 		occupied.erase(p.at)
@@ -810,7 +827,7 @@ func destroy(p: Piece, demolish:=false) -> void:
 				wood+=floori(COST[p.kind][1]*fraction)
 				for i in p.queue: pay(WORKER if p.kind==HALL else GUARD,-1)
 			alert(NAMES[p.kind]+("已拆除" if demolish else "遭到摧毀！"),"crash")
-	refresh_graph()
+	update_footprint(p.area,false)
 
 func hit(p: Piece, amount: int) -> void:
 	if p.shield_until>tick: amount=maxi(1,amount-4)
@@ -823,7 +840,11 @@ func advance(p: Piece, f: Flow) -> void:
 	var before:=p.at
 	var dest:=f.downhill(before,occupied,crossings)
 	if before==dest and f.distance_at(before)>0 and f.distance_at(before)<Flow.INF_COST:
-		dest=f.detour(before,occupied,crossings,{},0)
+		# Seek the first lower contour around a blocker. The target itself may
+		# be occupied by the garrison, so searching for an empty target can never finish.
+		var distance:=f.distance_at(before)
+		if distance==1 and occupied.has(f.goal): return
+		dest=f.detour(before,occupied,crossings,{},distance-1)
 	if before==dest: return
 	p.facing=dest-before
 	crossings[p.at+dest]=true
@@ -949,7 +970,7 @@ func enemy_target(p: Piece) -> Piece:
 	var score:=100000
 	var fallback: Piece
 	var far:=100000
-	for q: Piece in things.values():
+	for q: Piece in forces.values():
 		if q.red or q.kind in [MINE,TREE]: continue
 		var d:=q.near(p.at)
 		if p.task!="raid" and d>1 and (q.near(land.red.center)>13 or d>8 or q.near(p.home)>7): continue
@@ -975,7 +996,7 @@ func secure_target(p:Piece) -> Piece:
 	if foe: return foe
 	if inside:
 		# Opponents on opposite edges of the same circle must engage.
-		for q:Piece in things.values():
+		for q:Piece in forces.values():
 			if q.red==p.red or q.kind not in [GUARD,RAIDER]: continue
 			if not p.red and not seen(q): continue
 			if q.at.distance_squared_to(p.goal)<=radius*radius: return q
@@ -994,7 +1015,7 @@ func intercept_enemy(p:Piece) -> Piece:
 	var best:Piece
 	var score:=100
 	var dry:=detour(p)
-	for q:Piece in things.values():
+	for q:Piece in forces.values():
 		if not q.red or q.near(p.at)>4 or not seen(q): continue
 		if q.kind<=BARRACKS and (p.task!="advance" or q.near(p.at)>2): continue
 		if p.intercept!=INVALID and q.near(p.intercept)>5: continue
@@ -1122,7 +1143,7 @@ func step() -> void:
 		step_plans()
 		red_strategy()
 		front.dispatch(self)
-	for p: Piece in things.values():
+	for p: Piece in forces.values():
 		if result!="": break
 		if not things.has(p.id): continue
 		p.prev=p.at

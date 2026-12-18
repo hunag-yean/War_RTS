@@ -6,9 +6,11 @@ const Surface=preload("res://surface.gdshader")
 const CELL:=Vector2i(32,24)
 enum { MEADOW, TRAIL, LAKE, RIVER, BRIDGE, MOUNTAIN, CLIFF }
 const NAMES:=["草地","道路","湖泊","河流","橋面","山脈","懸崖"]
+var world_size:Vector2
 var brush:=ShaderMaterial.new()
 
 func setup(land:Land,ground:Texture2D) -> void:
+	world_size=Vector2(CELL*land.side)
 	tile_set=TileSet.new()
 	tile_set.tile_size=CELL
 	var source:=TileSetAtlasSource.new()
@@ -25,8 +27,8 @@ func setup(land:Land,ground:Texture2D) -> void:
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	collision_enabled=false
 	navigation_enabled=false
-	for y in Land.SIDE:
-		for x in Land.SIDE: paint(Vector2i(x,y),MEADOW)
+	for y in land.side:
+		for x in land.side: paint(Vector2i(x,y),MEADOW)
 	for trail in land.trails:
 		for pos:Vector2i in trail: paint(pos,TRAIL)
 	for pos:Vector2i in land.water:
@@ -35,7 +37,7 @@ func setup(land:Land,ground:Texture2D) -> void:
 	for rect in land.cliffs: region(rect,CLIFF)
 	# Interpolate river strength beyond tile edges, so reflected light does not
 	# stop at square boundaries when the painted shoreline curves into another tile.
-	var coast:=Image.create_empty(Land.SIDE,Land.SIDE,false,Image.FORMAT_RG8)
+	var coast:=Image.create_empty(land.side,land.side,false,Image.FORMAT_RG8)
 	for pos in get_used_cells():
 		var kind:=get_cell_atlas_coords(pos).x
 		coast.set_pixelv(pos,Color(float(kind in [RIVER,LAKE,BRIDGE]),float(kind in [RIVER,BRIDGE]),0))
@@ -60,6 +62,6 @@ func update_view(origin:Vector2,scale_factor:float,clock:float,enhanced:bool) ->
 	position=origin
 	scale=Vector2.ONE*scale_factor
 	brush.set_shader_parameter("origin",origin)
-	brush.set_shader_parameter("span",Vector2(CELL*Land.SIDE)*scale_factor)
+	brush.set_shader_parameter("span",world_size*scale_factor)
 	brush.set_shader_parameter("seconds",fmod(clock,3600.0))
 	brush.set_shader_parameter("enhanced",enhanced)

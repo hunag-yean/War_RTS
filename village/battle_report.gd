@@ -88,7 +88,7 @@ static func draw(v) -> void:
 	trend(v,g)
 	var economy:="送回 %d 金　 %d 木"%[g.delivered_gold,g.delivered-g.delivered_gold]
 	if g.delivered_gold<0: economy="金木送回合計 %d"%g.delivered
-	var extra:="探索 %d%%"%floori(g.sight.discovered*100./4096)
+	var extra:="探索 %d%%"%g.sight.percent()
 	if ended or g.conquered: extra="赤牙突襲 %d 次"%g.ai.attacks
 	v.text(Vector2(302,440),"%s      ·      取得補給 %d 次      ·      %s"%[economy,g.front.supplies[0],extra],17,v.GOLD,677)
 	v.draw_line(Vector2(302,463),Vector2(979,463),RULE,1)

@@ -10,6 +10,8 @@ var edges: Dictionary
 var cost := PackedInt32Array()
 var goal := Vector2i(-1, -1)
 var builds := 0
+var queue: Array[Vector2i] = []
+var front := 0
 
 func _init(board: Array, shared_edges := {}) -> void:
 	terrain = board
@@ -38,7 +40,10 @@ func open(p: Vector2i) -> bool:
 	return p.x >= 0 and p.y >= 0 and p.x < width and p.y < height and terrain[p.y][p.x] == 0
 
 func distance_at(p: Vector2i) -> int:
-	return cost[p.x + width * p.y] if open(p) else INF_COST
+	if not open(p): return INF_COST
+	var index:=p.x + width * p.y
+	if cost[index]==INF_COST and front<queue.size(): expand_to(index)
+	return cost[index]
 
 func can_step(a: Vector2i, b: Vector2i) -> bool:
 	if not open(b) or not open(a) or (a-b).length_squared() > 2:
@@ -59,11 +64,15 @@ func integrate(sources: Array[Vector2i]) -> void:
 	goal = sources[0] if sources.size() == 1 else Vector2i(-1, -1)
 	builds += 1
 	cost.fill(INF_COST)
-	var queue: Array[Vector2i] = sources.duplicate()
+	queue = sources.duplicate()
+	front = 0
 	for p in sources:
 		cost[p.x + p.y * width] = 0
-	var front := 0
-	while front < queue.size():
+
+# Expand only as far as a caller needs. Each next query resumes the same BFS.
+# Distant troops can share the field without paying a full flood for every local swing.
+func expand_to(target:int) -> void:
+	while front < queue.size() and cost[target]==INF_COST:
 		var a := queue[front]
 		front += 1
 		var step_cost := cost[a.x + a.y * width] + 1
@@ -92,7 +101,7 @@ func downhill(a: Vector2i, occupied: Dictionary, crossings: Dictionary) -> Vecto
 	return best
 
 # Find the first step around stationary troops when a gradient is blocked.
-# Stop at a free formation cell, or in striking distance of a pursuit goal.
+# Stop when the route reaches a free formation slot or a lower distance.
 func detour(start: Vector2i, occupied: Dictionary, crossings: Dictionary, slots: Dictionary, reach: int) -> Vector2i:
 	var queue: Array[Vector2i] = [start]
 	var via := {start: start}

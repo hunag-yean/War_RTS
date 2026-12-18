@@ -84,7 +84,7 @@ func release(g,who:int) -> void:
 		last="王國取得補給" if who==BLUE else "赤牙取得補給"
 		supplies[0 if who==BLUE else 1]+=1
 		var at:Vector2i=g.land.stops[lane]
-		for p in g.things.values():
+		for p in g.forces.values():
 			if p.red!=(who==RED) or p.kind<g.WORKER or p.at.distance_squared_to(at)>36: continue
 			var gain:=mini(60,p.total-p.hp)
 			p.hp+=gain
@@ -96,7 +96,7 @@ func release(g,who:int) -> void:
 	collector=0
 	collecting=0
 	blocked=false
-	for p in g.things.values():
+	for p in g.forces.values():
 		if p.task=="secure" and p.goal==g.land.stops[lane]:
 			if p.red:
 				p.goal=g.land.posts[lane]
@@ -120,7 +120,7 @@ func update(g) -> void:
 	for i in 2:
 		var blue:=false
 		var red:=false
-		for p in g.things.values():
+		for p in g.forces.values():
 			if p.kind!=g.GUARD and p.kind!=g.RAIDER: continue
 			if p.at.distance_squared_to(g.land.posts[i])<=RADIUS*RADIUS:
 				if p.red: red=true
@@ -147,7 +147,7 @@ func dispatch(g) -> void:
 	var targets:Array[Vector2i]=g.land.posts.duplicate()
 	if expected(): targets.append(g.land.stops[lane])
 	var free:=[]
-	for p in g.things.values():
+	for p in g.forces.values():
 		if p.kind!=g.RAIDER or p.task in g.Opponent.FIELD: continue
 		if p.task=="secure" and p.goal in targets: targets.erase(p.goal)
 		else: free.append(p)

@@ -115,7 +115,13 @@ func control(v) -> void:
 	copy.front.posts[0].side=S.Front.RED
 	copy.front.advance_control(copy)
 	check(copy.front.control==0,"loss resets timer")
-	# Enemy reinforcements can contest the posts before the final hold.
+	# A longer march leaves the first patrols exposed. Send one of the two
+	# reserve guards to each beacon via the same commands available to a player.
+	var reserves:Array=v.selected.duplicate()
+	for i in 2:
+		v.selected=[reserves[i]]
+		v.activate("main" if i==0 else "flank")
+		check(g.things[reserves[i]].goal==g.land.posts[i],"reinforcement dispatched")
 	var victory_replay:=Save.restore(Save.capture(v))
 	for i in 500:
 		g.step()

@@ -1,7 +1,7 @@
 extends RefCounted
 ## Shared player sight. Cache rays relative to each observer, not the current map.
 const Map=preload("res://wilderness.gd")
-const SIDE=Map.SIDE
+var side:int
 var current:=PackedByteArray()
 var explored:=PackedByteArray()
 var rays:Dictionary={}
@@ -12,18 +12,22 @@ var revision:=0
 var discovered:=0
 
 func _init(land:Map) -> void:
+	side=land.side
 	opaque=land.opaque
-	current.resize(SIDE*SIDE)
-	explored.resize(SIDE*SIDE)
+	current.resize(side*side)
+	explored.resize(side*side)
+
+func percent() -> int:
+	return floori(discovered*100./explored.size())
 
 func visible(c:Vector2i) -> bool:
-	return c.x>=0 and c.y>=0 and c.x<SIDE and c.y<SIDE and current[c.x+c.y*SIDE]!=0
+	return c.x>=0 and c.y>=0 and c.x<side and c.y<side and current[c.x+c.y*side]!=0
 
 func sees(rect:Rect2i) -> bool:
 	if rect.size==Vector2i.ONE: return visible(rect.position)
 	for y in range(rect.position.y,rect.end.y):
 		for x in range(rect.position.x,rect.end.x):
-			if current[x+y*SIDE]: return true
+			if current[x+y*side]: return true
 	return false
 
 func circle(radius:int) -> Array:
@@ -43,12 +47,12 @@ func circle(radius:int) -> Array:
 
 func stamp(source:Vector3i) -> PackedInt32Array:
 	var center:=Vector2i(source.x,source.y)
-	var indices:=PackedInt32Array([center.y*SIDE+center.x])
+	var indices:=PackedInt32Array([center.y*side+center.x])
 	for ray in circle(source.z):
 		for d:Vector2i in ray:
 			var pos:=center+d
-			if pos.x<0 or pos.x>=SIDE or pos.y<0 or pos.y>=SIDE: break
-			indices.append(pos.x+pos.y*SIDE)
+			if pos.x<0 or pos.x>=side or pos.y<0 or pos.y>=side: break
+			indices.append(pos.x+pos.y*side)
 			if opaque.has(pos): break
 	return indices
 

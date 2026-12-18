@@ -2,8 +2,8 @@ extends RefCounted
 ## Two alternating local records. Verify the payload before decoding any values.
 ## The map is deterministic. Only data is stored, never scripts, resources or nodes.
 const S=preload("res://settlement.gd")
-const FORMAT:=7
-const CURRENT:="riverwatch_257_"
+const FORMAT:=8
+const CURRENT:="riverwatch_258_"
 const GAME:=["uid","gold","wood","tick","slain","losses","result","formations","recruited",
 	"built","delivered","red_gold","red_wood","red_delivered","red_trained","conquered",
 	"rebuild_after","garrison_index","keep_found","avoid_bridge","deliveries","incidents","warning_tick"]
@@ -38,7 +38,7 @@ static func capture(v) -> Dictionary:
 	var memory:=[]
 	for p in g.things.values(): units.append(fields(p,PIECE))
 	for p in g.known.values(): memory.append(fields(p,PIECE))
-	return {"version":FORMAT,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
+	return {"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
 		"rules":fields(g.rules,S.Rules.SAVED),"control":g.front.control,
 		"delivered_gold":g.delivered_gold,"guards":g.guard_history.duplicate(),
 		"plans":g.plans.duplicate(true),"memory":memory,"explored":g.sight.explored,"front":fields(g.front,FRONT),
@@ -46,7 +46,7 @@ static func capture(v) -> Dictionary:
 		"ui":fields(v,UI),"classic":v.classic,"camera":v.previous_offset if v.atlas else v.offset,
 		"zoom":v.previous_zoom if v.atlas else v.zoom}
 
-static func unpack_piece(row:Variant,version:int) -> S.Piece:
+static func unpack_piece(row:Variant,version:int,side:int) -> S.Piece:
 	# The pursuit anchor is the only new field. V25.1 never had active patrols.
 	if version==1 and row is Array and row.size()==PIECE.size()-1: row=row+[S.INVALID]
 	if not row is Array or row.size()!=PIECE.size(): return null
@@ -54,14 +54,16 @@ static func unpack_piece(row:Variant,version:int) -> S.Piece:
 	var kind:int=row[1]
 	if kind<0 or kind>S.RAIDER: return null
 	var unit:=S.Piece.new(row[0],kind,row[2],S.SIZE[kind] if kind<S.WORKER else Vector2i.ONE)
-	if not Rect2i(0,0,S.W,S.H).encloses(unit.area): return null
+	if not Rect2i(0,0,side,side).encloses(unit.area): return null
 	if not apply_fields(unit,PIECE,row) or unit.hp<=0 or unit.hp>unit.total: return null
 	return unit
 
 static func restore(data:Dictionary) -> S:
 	if not data.has_all(["version","seed","game","units","memory","explored","front","posts","ui","camera","zoom"]): return null
 	if not data.version is int or data.version<1 or data.version>FORMAT or not data.seed is int or data.seed<S.Map.MIN_SEED or data.seed>S.Map.MAX_SEED: return null
-	if not data.explored is PackedByteArray or data.explored.size()!=S.W*S.H: return null
+	var side=data.get("side",S.Map.LEGACY_SIDE if data.version<8 else 0)
+	if not side is int or side not in [S.Map.SIDE,S.Map.LEGACY_SIDE]: return null
+	if not data.explored is PackedByteArray or data.explored.size()!=side*side: return null
 	if not data.units is Array or data.units.is_empty() or data.units.size()>4096: return null
 	if not data.memory is Array or not data.posts is Array or data.posts.size()!=2: return null
 	if not data.camera is Vector2 or not data.zoom is float: return null
@@ -71,7 +73,7 @@ static func restore(data:Dictionary) -> S:
 		if not apply_fields(rules,S.Rules.SAVED,data.get("rules")) or not rules.valid(): return null
 		if not data.get("control") is int or data.control < -S.Rules.HOLD_SECONDS*5 or data.control>S.Rules.HOLD_SECONDS*5: return null
 		if not rules.beacons and data.control!=0: return null
-	var g:=S.new(data.seed,1,rules)
+	var g:=S.new(data.seed,1,rules,side)
 	if data.version>=6: g.front.control=data.control
 	if not apply_fields(g,GAME,data.game) or not apply_fields(g.front,FRONT,data.front): return null
 	if data.version>=4:
@@ -79,7 +81,7 @@ static func restore(data:Dictionary) -> S:
 		for job in data.plans:
 			if not job is Dictionary or job.get("kind") not in [S.HALL,S.FARM,S.BARRACKS]: return null
 			if not job.kind is int or not job.get("at") is Vector2i or not job.get("crew") is Array: return null
-			if not S.Map.BOUNDS.encloses(Rect2i(job.at,S.SIZE[job.kind])): return null
+			if not g.land.bounds.encloses(Rect2i(job.at,S.SIZE[job.kind])): return null
 			if job.crew.is_empty() or job.crew.size()>S.GAME_LIMIT: return null
 			for id in job.crew:
 				if not id is int or id<1 or id>g.uid: return null
@@ -96,12 +98,14 @@ static func restore(data:Dictionary) -> S:
 		for post in g.front.posts:
 			if post.side!=signi(g.front.control): return null
 	g.things.clear()
+	g.forces.clear()
 	g.occupied.clear()
 	g.known.clear()
 	for row in data.units:
-		var p:=unpack_piece(row,data.version)
+		var p:=unpack_piece(row,data.version,side)
 		if not p or g.things.has(p.id) or p.id>g.uid: return null
 		g.things[p.id]=p
+		if p.kind not in [S.MINE,S.TREE]: g.forces[p.id]=p
 		if p.kind>=S.WORKER:
 			if g.occupied.has(p.at): return null
 			g.occupied[p.at]=p.id
@@ -120,7 +124,7 @@ static func restore(data:Dictionary) -> S:
 		g.guard_history.clear()
 		g.record_strength()
 	for row in data.memory:
-		var p:=unpack_piece(row,data.version)
+		var p:=unpack_piece(row,data.version,side)
 		if not p or p.kind>=S.WORKER: return null
 		g.known[p.id]=p
 	g.sight=S.Vision.new(g.land)

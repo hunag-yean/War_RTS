@@ -21,7 +21,7 @@ func _initialize() -> void:
 			mines+=1
 			check(p.area.size==Vector2i(5,3) and p.hp==2200,"compact mine with full reserves")
 			check(g.spaces(p.area).any(func(c):return paths.distance_at(c)<S.Flow.INF_COST),"mine access")
-	check(mines==6 and g.count(S.TREE)>=135,"mines and forest")
+	check(mines==18 and g.count(S.TREE)>=540,"mines and forest")
 	var camp:=g.find_red(S.BARRACKS)
 	var peon:=g.find_red(S.WORKER)
 	var assignment:=peon.task
