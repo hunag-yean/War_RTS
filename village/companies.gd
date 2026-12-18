@@ -52,6 +52,9 @@ static func sheet(role:int,red:bool)->int:
 	if not red: return role
 	return [0,2,8,7,4,5,6][role]
 static func icon(v,role:int,red:bool,r:Rect2):
+	if v.royal_style:
+		v.Ranks.portrait(v,red,role,r)
+		return
 	if red and role==3:
 		v.draw_texture_rect_region(WOLF,r,wolf_region(0,1))
 		return

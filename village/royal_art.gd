@@ -1,5 +1,5 @@
 extends RefCounted
-## Art review only. Source rectangles and contact anchors use the original atlas
+## Source rectangles and contact anchors use the original atlas
 ## coordinates. Each frame has its own foot pivot so the plume never sets depth.
 const TROOP=preload("res://art/royal_guard.png")
 const SOIL=preload("res://art/ground_detail.webp")

@@ -21,6 +21,7 @@ const CELL:=Vector2(32,24)
 const VIEW:=Vector2(1280,720)
 var MAP:Rect2
 var classic:=true
+const Ranks=preload("res://regiment.gd")
 const Royal=preload("res://royal_art.gd")
 var royal_style:=true
 var deck:=preload("res://classic_hud.gd").new()
@@ -368,12 +369,15 @@ func house(idx:int,rect:Rect2,mod:=Color.WHITE) -> void:
 	surface.draw_texture_rect_region(HOUSES,rect,HREG[idx],mod)
 
 func show_house(k:int,r:Rect2,red:bool,tint:=Color.WHITE) -> void:
-	if k!=MINE and red!=g.rules.clan: surface.draw_texture_rect_region(FORT,r,RED_RECT[k],tint)
+	if royal_style and k!=MINE and red!=g.rules.clan: Ranks.site(self,true,[0,2,1][k],r,tint)
+	elif k!=MINE and red!=g.rules.clan: surface.draw_texture_rect_region(FORT,r,RED_RECT[k],tint)
 	elif royal_style and k in [HALL,FARM,BARRACKS]: Royal.building(self,k,r,tint)
 	else: house(k,r,tint)
 
 func faction_icon(red:bool,worker:bool,r:Rect2):
-	if red!=g.rules.clan:
+	if royal_style and (worker or red!=g.rules.clan):
+		Ranks.portrait(self,red!=g.rules.clan,7 if worker else 0,r)
+	elif red!=g.rules.clan:
 		var tex:AtlasTexture=(PEON if worker else ENEMY).get_frame_texture("idle_se",0) as AtlasTexture
 		surface.draw_texture_rect_region(tex.atlas,r,tex.region)
 	else:
@@ -398,6 +402,9 @@ func shadow(pt:Vector2,scale:Vector2) -> void:
 
 func draw_man(p:Sim.Piece,b:Rect2,tint:Color) -> void:
 	var pt:=foot(p)
+	if royal_style and (p.kind==WORKER or p.variant or p.red!=g.rules.clan):
+		Ranks.unit(self,p,pt,tint)
+		return
 	if p.kind>=GUARD and p.variant:
 		Sim.Corps.draw(self,p,pt,tint)
 		return
@@ -484,6 +491,9 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 		show_tree(p.variant,Rect2(pt-Vector2(.5,1)*b.size*scale_tree,b.size*scale_tree),tone*hue)
 	elif p.progress<1 and royal_style and p.red==g.rules.clan and not (p.kind==FARM and p.variant):
 		Royal.construction(self,p,b,tone)
+		if not atlas: caption(Vector2(pt.x-65,pt.y-12),"施工 %d%%"%floori(p.progress*100),14,CREAM,130)
+	elif p.progress<1 and royal_style:
+		Ranks.rising(self,p,b,tone)
 		if not atlas: caption(Vector2(pt.x-65,pt.y-12),"施工 %d%%"%floori(p.progress*100),14,CREAM,130)
 	elif p.progress<1:
 		var h:=b.size.x*.7
@@ -677,7 +687,8 @@ func draw_world() -> void:
 					var debris:=base+Vector2((i-5)*14,-42*sin(PI*t)*(1+.6*sin(i)))
 					surface.draw_circle(debris,4*(1-t)+1,Color(.48,.37,.27,1-t))
 			var w:float=e.area.size.x*32
-			house(5,Rect2(base.x-w*.5,base.y-w*.68,w,w*.68),fade)
+			if royal_style: Ranks.site(self,e.red!=g.rules.clan,15,Rect2(base.x-w*.5,base.y-w*.68,w,w*.68),fade)
+			else: house(5,Rect2(base.x-w*.5,base.y-w*.68,w,w*.68),fade)
 		if e.style=="fall":
 			ellipse(base,Vector2(22,7),Color(.17,.1,.08,.5*(1-t)))
 			var body:=Rect2(base-Vector2(30,28),Vector2(60,32))

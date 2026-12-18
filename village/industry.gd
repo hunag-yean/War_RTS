@@ -14,6 +14,12 @@ const CLAN=[Rect2(17,43,290,243),Rect2(326,10,291,287),Rect2(627,0,312,302),Rect
 const CLAN_TECH=["氏族要塞","磨刃　攻擊 +4","硬皮　減傷 3","氏族堡壘","嗜血　半血近戰 +12","戰獵　矛、狼、巫 +5"]
 static func render(v,id:int,r:Rect2,tint:=Color.WHITE,enemy:=false):
 	var clan:bool=v.g.rules.clan!=enemy
+	if v.royal_style and id<11:
+		v.Ranks.site(v,clan,3-id if id<0 else v.Ranks.BLD[id],r,tint)
+		if id in [7,8]:
+			v.surface.draw_circle(r.get_center(),9,v.INK)
+			v.surface.draw_circle(r.get_center(),6,v.GOLD if id==7 else v.RED)
+		return
 	var atlas:Texture2D=v.FORT if clan else ART
 	var regions:Array=CLAN if clan else CUTS
 	if id>=11:
