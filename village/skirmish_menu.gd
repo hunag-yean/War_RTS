@@ -4,6 +4,7 @@ const S=preload("res://settlement.gd")
 const EXAMPLES:=[60811,23456,60812]
 const SKY:=Color("92cff5")
 const RULE:=Color("455564")
+var book=preload("res://map_book.gd").new()
 var options:=S.Rules.new()
 var level:=1
 var digits:=""
@@ -13,7 +14,9 @@ var terrain:S.Map
 var miniature:ImageTexture
 
 func open(g:S) -> void:
+	book.opened=false
 	options=g.rules.copy()
+	options.mission=0
 	options.practice=false
 	level=g.ai.level
 	load_map(g.land if g.land.side==S.W else S.Map.new(g.land.number))
@@ -48,17 +51,23 @@ func edit(s:String) -> void:
 
 func key(v,e:InputEventKey) -> void:
 	var k:=e.keycode
-	if k in [KEY_ENTER,KEY_KP_ENTER]: act(v,"apply")
+	if k in [KEY_ENTER,KEY_KP_ENTER]: act(v,"decode" if book.opened else "apply")
 	elif k==KEY_ESCAPE: act(v,"close")
 	elif k==KEY_BACKSPACE: act(v,"erase")
-	elif k==KEY_DELETE: edit("")
+	elif k==KEY_DELETE:
+		if book.opened: book.action(self,"clear")
+		else: edit("")
 	elif k==KEY_N: act(v,"random")
 	elif k==KEY_A and (e.ctrl_pressed or e.meta_pressed): replace_all=true
 	elif k>=KEY_0 and k<=KEY_9: act(v,"digit_"+str(k-KEY_0))
 	elif k>=KEY_KP_0 and k<=KEY_KP_9: act(v,"digit_"+str(k-KEY_KP_0))
 
 func act(v,action:String) -> void:
+	if book.opened:
+		book.action(self,action)
+		return
 	match action:
+		"book": book.open(v)
 		"faction": options.clan=not options.clan
 		"biome":
 			options.biome=(options.biome+1)%S.Rules.BIOMES.size()
@@ -137,6 +146,9 @@ func choices(v,y:int,title:String,hint:String,names:Array,selected:int,prefix:St
 		v.button(Rect2(599+i*w,y+14,w-9,43),names[i],prefix+"_"+str(i),"",i==selected,17)
 
 func draw(v) -> void:
+	if book.opened:
+		book.draw(v,self)
+		return
 	v.panel(Rect2(188,40,904,640),v.INK,v.GOLD,12)
 	v.icon("attack",Vector2(238,83))
 	v.text(Vector2(273,94),"自訂遭遇戰",29,v.GOLD)
@@ -145,7 +157,7 @@ func draw(v) -> void:
 	v.draw_line(Vector2(221,114),Vector2(1058,114),RULE,1)
 	v.draw_line(Vector2(570,135),Vector2(570,579),RULE,1)
 	v.text(Vector2(222,150),"地圖種子",19,v.CREAM)
-	v.text(Vector2(317,149),"鍵盤或點選數字",14,v.MUTED,225)
+	v.button(Rect2(378,120,164,37),"收藏／分享","book","",false,16)
 	v.button(Rect2(222,163,166,47),"","focus")
 	if replace_all: v.draw_rect(Rect2(235,170,140,33),Color("295175"))
 	v.text(Vector2(222,196),"  ".join(digits.rpad(5,"_").split("")),24,v.GOLD,166)
