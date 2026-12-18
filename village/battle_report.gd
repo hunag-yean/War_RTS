@@ -6,6 +6,31 @@ const RULE:=Color("355166")
 const SOFT:=Color("b7cfe1")
 const LINE:=Color("81e6bc")
 
+static func resources(v,g:S):
+	var now:=g.income()
+	var samples:=g.income_history.duplicate()
+	if not samples or samples[-1].x<g.tick: samples.append(Vector3i(g.tick,now.x,now.y))
+	if samples.size()==1: samples.push_front(Vector3i.ZERO)
+	var peak:=100
+	for entry in samples: peak=maxi(peak,maxi(entry.y,entry.z))
+	var graph:=Rect2(659,255,290,96)
+	var begin:int=samples[0].x
+	v.panel(Rect2(609,188,370,209),CARD,RULE)
+	v.text(Vector2(795,223),"金 %d"%now.x,15,v.GOLD)
+	v.text(Vector2(879,223),"木 %d"%now.y,15,LINE)
+	for i in 3:
+		var pos:=graph.position+Vector2(0,graph.size.y*i*.5)
+		v.draw_line(pos,pos+Vector2(graph.size.x,0),RULE,1)
+		v.text(pos+Vector2(-45,5),str(peak-i*peak/2),13,SOFT,40)
+	for k in [1,2]:
+		var path:=PackedVector2Array()
+		for entry in samples:
+			path.append(Vector2(graph.position.x+graph.size.x*(entry.x-begin)/maxi(1,g.tick-begin),graph.end.y-graph.size.y*entry[k]/peak))
+		v.draw_polyline(path,v.GOLD if k==1 else LINE,2,true)
+		v.draw_circle(path[-1],3,v.GOLD if k==1 else LINE)
+	v.text(Vector2(646,378),v.clock_text(begin),13,SOFT)
+	v.text(Vector2(910,378),v.clock_text(g.tick),13,SOFT)
+
 static func trend(v,g:S) -> void:
 	var history:=g.guard_history
 	var first:int=history.front().x
@@ -14,7 +39,6 @@ static func trend(v,g:S) -> void:
 	var scale:=maxi(8,ceili(peak/4.)*4)
 	var graph:=Rect2(659,255,290,96)
 	v.panel(Rect2(609,188,370,209),CARD,RULE)
-	v.text(Vector2(632,224),"盾衛兵力",18,v.CREAM)
 	v.text(Vector2(790,223),"最高 %d    現有 %d"%[peak,history.back().y],15,LINE,176)
 	for i in 3:
 		var start:=graph.position+Vector2(0,graph.size.y*i*.5)
@@ -86,7 +110,9 @@ static func draw(v) -> void:
 		v.panel(Rect2(at,Vector2(138,99)),CARD,RULE)
 		v.text(at+Vector2(0,33),names[i],16,SOFT,138)
 		v.text(at+Vector2(0,77),str(totals[i]),32,LINE if i==0 else v.CREAM,138)
-	trend(v,g)
+	if v.show_income: resources(v,g)
+	else: trend(v,g)
+	v.button(Rect2(623,197,154,36),"每分鐘採集　⇄" if v.show_income else "軍隊人數　⇄","trend","切換兵力及每分鐘金木走勢",false,15)
 	var economy:="送回 %d 金　 %d 木"%[g.delivered_gold,g.delivered-g.delivered_gold]
 	if g.delivered_gold<0: economy="金木送回合計 %d"%g.delivered
 	var extra:="探索 %d%%"%g.sight.percent()
@@ -96,7 +122,7 @@ static func draw(v) -> void:
 	var review:=advice(g)
 	if g.rules.mission:
 		var n:int=g.rules.mission
-		review="支線　%s %s　　　速戰　%d 分鐘 %s"%[g.chapter.BONUS[n],"✓" if g.chapter.bonus(g) else "—",g.chapter.LIMIT[n],"✓" if g.tick<=g.chapter.LIMIT[n]*300 else "—"]
+		review="支線　%s %s　　　速戰　%d 分鐘 %s"%[g.chapter.BONUS[n],"✓" if g.chapter.bonus(g) else "—",g.chapter.LIMIT[n],"✓" if won and g.tick<=g.chapter.LIMIT[n]*300 else "—"]
 		if ended:
 			v.text(Vector2(300,505),review,17,v.CREAM,680)
 			v.button(Rect2(305,545,209,53),"戰役地圖","story_map")

@@ -1,4 +1,16 @@
-# 王國邊境 · 河谷守望 V28.9
+# 王國邊境 · 河谷守望 V29.0
+
+## V29.0
+
+整合五關河谷戰役、兩族各九種軍隊、五種地形與五級 AI。戰報可切換兵力與每分鐘採集走勢，戰場會加快大軍附近的敵我搜尋，降低重複排序負擔。選「河谷戰役」出征，或按 O 開啟自訂遭遇戰。
+
+### 遊玩提示
+
+- 第一關按 **F** 選農民，點「採集」或對金礦、樹木按右鍵。蓋好農舍、兵營並送回 160 資源就能過關。想拿三星請先在兵營訓練兩名士兵，再完成採集。
+- 第二至四關按下方「◎ 定位」看任務位置，迷霧中也能從小地圖的金圈辨識方向。第三關選農民右鍵點橋心，軍隊在橋頭掩護。第四關點第一座烽火臺派兵進駐，附近要預留哨塔空間。
+- 第五關可選軍隊按 **X** 進攻主堡。戰役地圖有獨立續玩欄，選擇出征會建立新的戰役自動存檔。
+- 單場遭遇戰維持每位玩家人口上限 100。400 單位為壓力測試規模。測試腳本位於 `tests/mass.gd` 和 `tests/endurance.gd`，地圖檢查使用 `tests/maps.gd -- 0` 到 `-- 3`。每次以 Godot 無畫面模式執行。
+- 隨附 2D 圖集由本作生成，戰鬥使用方向幀及即時繪製的武器動作。V28.5 新增的 18 個合成音效為原創，原有第三方授權在 art 目錄。
 
 ## V28.9
 
@@ -22,7 +34,7 @@
 
 ## V28.4
 
-Godot 4.7 匯入本目錄的 project.godot，按 F5 開始。按 F9 切換新舊繪製。保留已確認的盾衛、三座基礎建築、樹木和地表。兩族農民、部隊、工地、升級主城、各產業及廢墟改用分族圖集。圖集為本作新生成，戰場與頭像共用方向取樣。牆與城門沿用會接合的石砌繪製。
+Godot 4.7 匯入本目錄的 project.godot，按 F5 開始。按 F9 切換新舊繪製。保留已確認的盾衛、三座基礎建築、樹木和地表。兩族農民、部隊、工地、升級主城、各產業及廢墟改用分族圖集。圖集為本作新生成，戰場與頭像共用方向取樣。V29.0 補上兩族城牆與城門開關圖，F9 仍可切回舊式砌石。
 
 ## V28.3
 
@@ -60,10 +72,10 @@ V28.0 優先讀取本版進度，沒有存檔時可接續 V27 的手動與自動
 
 ## 開始遊戲
 
-- **Windows**　[下載遊戲](https://raw.githubusercontent.com/hunag-yean/War_RTS/riverwatch-v28.0-download/Riverwatch-V28.0-Windows.zip)，解壓縮後雙擊 Riverwatch.exe。若使用 Godot 4.7.2 Standard，直接匯入本目錄的 project.godot 並按 F5。
+- **Windows**　[下載遊戲](https://raw.githubusercontent.com/hunag-yean/War_RTS/riverwatch-v29.0-download/Riverwatch-V29.0-Windows.zip)，解壓縮後雙擊 Riverwatch.exe。若使用 Godot 4.7.2 Standard，直接匯入本目錄的 project.godot 並按 F5。
 - **第一場**　主選單點「開始新局」，跟隨畫面下方的[開局指引](#第一次玩主堡戰)。想要盟軍幫忙，可以在「自訂遭遇戰」選擇「我方聯軍」，然後點「套用並預覽」和「開始遊戲」。
 - **存檔**　戰場左上角點「選單」→「存檔與讀檔」。手動存檔有三格，覆寫同一格需按兩次。每 10 秒另有自動存檔。想要保留目前戰局，開始新局前先手動存檔。讀取未結束的戰局後按空白鍵恢復。網頁與 Windows 不共用進度。
-- **選擇版本**　[下載包含 Windows、Web 和 Godot 原始碼的完整包](https://github.com/hunag-yean/War_RTS/archive/refs/heads/riverwatch-v28.0-download.zip)。Windows 遊戲位在包內的另一個 ZIP。
+- **選擇版本**　[下載包含 Windows、Web 和 Godot 原始碼的完整包](https://github.com/hunag-yean/War_RTS/archive/refs/heads/riverwatch-v29.0-download.zip)。Windows 遊戲位在包內的另一個 ZIP。
 
 ## V27.9
 

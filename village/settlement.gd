@@ -153,6 +153,7 @@ var built := 0
 var delivered := 0
 var delivered_gold:=0
 const HISTORY_LIMIT:=256
+var income_history:Array=[]
 var guard_history:Array=[]
 var cues:={}
 var red_gold:int
@@ -1203,7 +1204,9 @@ func train(b: Piece) -> void:
 		if c.distance_squared_to(b.at+Vector2i(2,7))<pos.distance_squared_to(b.at+Vector2i(2,7)):
 			pos=c
 	var p:=add(kind,pos)
-	if kind==GUARD: equip(p,role)
+	if kind==GUARD:
+		equip(p,role)
+		if chapter.id==1: chapter.stage=mini(2,chapter.stage+1)
 	if b.recruits: b.recruits.pop_front()
 	b.trained=0
 	b.queue-=1
@@ -1212,12 +1215,34 @@ func train(b: Piece) -> void:
 		move(p,b.rally)
 	alert(((Corps.RED if rules.clan else Corps.BLUE)[role] if kind==GUARD else NAMES[kind])+"已就緒","ready")
 
+# Snapshot one side per bucket. Search only during the simulation step, with
+# a margin for movement since indexing. The exact attack range is checked later.
+var sectors:={}
+func index_forces():
+	sectors.clear()
+	if forces.size()<80: return
+	for unit:Piece in forces.values():
+		var key:=Vector3i(unit.at.x>>4,unit.at.y>>4,int(unit.red))
+		if not sectors.has(key): sectors[key]=[]
+		sectors[key].append(unit)
+
+func nearby(p:Piece,radius:int,red:bool)->Array:
+	if not sectors: return forces.values()
+	var margin:=radius+8
+	var list:=[]
+	for y in range((p.at.y-margin)>>4,((p.at.y+margin)>>4)+1):
+		for x in range((p.at.x-margin)>>4,((p.at.x+margin)>>4)+1):
+			var key:=Vector3i(x,y,int(red))
+			if sectors.has(key): list.append_array(sectors[key])
+	return list
+
 func enemy_target(p: Piece) -> Piece:
 	var best: Piece
 	var score:=100000
 	var fallback: Piece
 	var far:=100000
-	for q: Piece in forces.values():
+	for q: Piece in (nearby(p,8,false) if p.task!="raid" else forces.values()):
+		if q.hp<=0: continue
 		if q.red or q.kind in [MINE,TREE]: continue
 		var d:=q.near(p.at)
 		if p.task!="raid" and d>1 and (q.near(land.red.center)>13 or d>8 or q.near(p.home)>7): continue
@@ -1339,8 +1364,8 @@ func equip(p:Piece,role:int) -> void:
 func heal(p:Piece) -> bool:
 	if p.wait>tick: return false
 	var weakest:Piece
-	for ally:Piece in forces.values():
-		if ally.red!=p.red or ally.kind<WORKER or ally.hp>=ally.total or ally.near(p.at)>5: continue
+	for ally:Piece in nearby(p,5,p.red):
+		if ally.hp<=0 or ally.red!=p.red or ally.kind<WORKER or ally.hp>=ally.total or ally.near(p.at)>5: continue
 		if not weakest or ally.hp*weakest.total<weakest.hp*ally.total: weakest=ally
 	if not weakest: return false
 	var amount:=mini(26,weakest.total-weakest.hp)
@@ -1358,14 +1383,14 @@ func watch_target(p:Piece)->Piece:
 	if not hold and p.leash>0: radius=maxi(p.leash+1,Corps.REACH[p.variant])
 	var best:Piece
 	var score:=Flow.INF_COST
-	for enemy:Piece in forces.values():
-		if not enemy.red: continue
+	for enemy:Piece in nearby(p,radius,true):
+		if enemy.hp<=0 or not enemy.red: continue
 		if enemy.kind!=RAIDER and (p.priority!=3 or enemy.kind>BARRACKS): continue
 		var d:=enemy.near(p.at)
 		if d>radius or not seen(enemy) or (not hold and d>1 and enemy.near(p.home)>radius-1): continue
 		var weight:=d
 		if p.priority==1: weight+=floori(100.*enemy.hp/enemy.total)
-		if p.priority==2 and enemy.kind==RAIDER and enemy.variant in [1,4,5,6]: weight-=20
+		if p.priority==2 and enemy.kind==RAIDER and enemy.variant in [1,4,5,6,8]: weight-=20
 		if p.priority==3 and enemy.kind<=BARRACKS: weight-=20
 		if weight<score:
 			score=weight
@@ -1635,6 +1660,7 @@ func step() -> void:
 		if wings: Coalition.plan(self)
 		red_strategy()
 		if not rules.practice and rules.mission not in [1,2,3]: front.dispatch(self)
+	index_forces()
 	for p: Piece in forces.values():
 		if result!="": break
 		if not things.has(p.id): continue
@@ -1693,6 +1719,11 @@ func step() -> void:
 			labor(p)
 		else:
 			fight(p)
+	sectors.clear()
+	if tick%50==0:
+		var rates:=income()
+		income_history.append(Vector3i(tick,rates.x,rates.y))
+		if income_history.size()>HISTORY_LIMIT: income_history.pop_front()
 	if result=="": front.update(self)
 	if result=="" and count(HALL)==0 and (count(WORKER)==0 or not afford(HALL)):
 		result="lost"

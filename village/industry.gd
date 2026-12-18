@@ -1,5 +1,6 @@
 extends RefCounted
 # Special structures share the construction footprint with cottages.
+const RAMPARTS=preload("res://art/gates29.png")
 const ART=preload("res://art/citadel.webp")
 const NAMES=["農舍","鐵匠鋪","哨塔","馬廄","攻城工坊","修道院","法師塔","箭塔","砲塔","伐木場","收集站","城牆","城門","開啟的城門","道路","皇家堡壘"]
 const PRICE=[[80,65],[140,90],[90,75],[150,80],[180,130],[160,80],[190,120],[95,55],[140,95],[95,50],[120,60],[45,25],[95,55],[95,55],[0,2],[255,165]]
@@ -16,6 +17,12 @@ static func render(v,id:int,r:Rect2,tint:=Color.WHITE,enemy:=false):
 	var clan:bool=v.g.rules.clan!=enemy
 	if id==15:
 		v.Ranks.site(v,clan,14,r,tint)
+		return
+	if v.royal_style and id in [11,12,13]:
+		var src:=Rect2(591*(id-11)+6,443*int(clan)+13,579,396)
+		var width:=r.size.x*(1.09 if r.size.x>100 and id==11 else 1.)
+		var height:=minf(width*src.size.y/src.size.x,r.size.y)
+		v.surface.draw_texture_rect_region(RAMPARTS,Rect2(r.get_center().x-width*.5,r.end.y-height,width,height),src,tint)
 		return
 	if v.royal_style and id<11:
 		v.Ranks.site(v,clan,3-id if id<0 else v.Ranks.BLD[id],r,tint)

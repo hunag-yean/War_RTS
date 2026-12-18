@@ -2,7 +2,7 @@ extends RefCounted
 ## Per-battle scenario. Only IDs, flags and coordinates are serialized.
 const NAMES=["","邊境新生","黑松林的威脅","斷橋之戰","失落的堡壘","決戰赤牙"]
 const LORE=["","霜季將至。先安置流民，再重建河谷的第一支守軍。","巡邏隊在黑松林失聯了。沿主道搜尋，靜候他們的信號。","敵人截斷了渡口。修復木橋，接應岸邊等待的村民。","北方堡壘只剩烽火。奪回據點，派工匠築起前哨。","赤牙主力退至岩城。聯合翠羽軍，攻破最後一道城門。"]
-const MAIN=["","蓋好農舍、兵營並送回 160 資源","找到巡邏隊，清除前方三名伏兵","修橋並護送至少一名村民回城","佔領第一座烽火臺，12 格內建哨塔","與盟軍一同攻下赤牙主堡"]
+const MAIN=["","建農舍、兵營，採集 160 資源","找到巡邏隊，清除前方三名伏兵","修橋並護送至少一名村民回城","佔領第一座烽火臺，12 格內建哨塔","與盟軍一同攻下赤牙主堡"]
 const BONUS=["","再訓練兩名士兵","全隊無人陣亡","三名村民全數生還","同時控制另一座烽火臺","保住翠羽軍的主城"]
 const LIMIT=[0,5,6,8,10,14]
 const SEEDS=[0,60811,23664,60811,46805,84336]
@@ -62,7 +62,7 @@ func alive(g,units:Array)->int:
 
 func bonus(g)->bool:
 	match id:
-		1: return g.recruited>=2
+		1: return stage==2
 		2: return g.losses==0
 		3: return alive(g,rescued)==3
 		4: return g.front.posts[1].side==1
@@ -82,6 +82,7 @@ func update(g):
 				for p in g.forces.values():
 					if p.kind!=g.GUARD or p.near(target)>4: continue
 					stage=1
+					g.ai.departed=g.tick
 					for i in 2:
 						var unit=g.add(g.GUARD,g.destination(target,{}))
 						g.equip(unit,1)
@@ -122,7 +123,7 @@ func update(g):
 
 func restore(g,data)->bool:
 	if not data is Array or data.size()!=4: return false
-	if data[0] not in [0,1] or data[3] not in [0,1,2,3]: return false
+	if data[0] not in ([0,1,2] if id==1 else [0,1]) or data[3] not in [0,1,2,3]: return false
 	for list in [data[1],data[2]]:
 		if not list is Array or list.size()>3: return false
 		for key in list:

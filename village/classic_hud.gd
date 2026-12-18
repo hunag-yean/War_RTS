@@ -116,7 +116,7 @@ func portrait(v,p:S.Piece,r:Rect2) -> void:
 	elif p.kind==S.FARM and p.variant: S.Industry.render(v,p.variant,r,Color.WHITE,p.red)
 	elif p.kind<=S.MINE: v.show_house(p.kind,r,p.red)
 	elif p.kind==S.TREE: v.show_tree(p.variant,r)
-	elif p.red!=v.g.rules.clan:
+	elif not v.royal_style and p.red!=v.g.rules.clan:
 		var frames:SpriteFrames=v.PEON if p.kind==S.WORKER else v.ENEMY
 		var a:=frames.get_frame_texture("idle_se",0) as AtlasTexture
 		v.draw_texture_rect_region(a.atlas,r,a.region)

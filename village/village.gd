@@ -1,6 +1,8 @@
 extends Node2D
 @export var show_title:=false
 var controls:=preload("res://bindings.gd").new()
+var show_income:=false
+var sorted_at:=Vector4i(-1,-1,-1,-1)
 var roster:=0
 var story:=preload("res://campaign.gd").new()
 var lobby:=preload("res://lobby.gd").new()
@@ -190,6 +192,8 @@ func restart(number:=Sim.Map.DEMO,restored:Sim=null,options:Sim.Rules=null,level
 	if not options and g: options=g.rules
 	g=restored if restored else Sim.new(number,level,options)
 	story.saved=false
+	sorted_at.x=-1
+	show_income=false
 	plan_mode=false
 	saved_tick=-1
 	save_delay=-1.
@@ -651,13 +655,16 @@ func scenery() -> void:
 		surface.draw_texture_rect_region(GROVE,Rect2(at-Vector2(18,85),Vector2(43,86)),emblem)
 
 func refresh_actors() -> void:
+	var stamp:=Vector4i(g.tick,g.uid,g.things.size(),g.sight.revision*2+int(preview))
+	if stamp==sorted_at: return
+	sorted_at=stamp
 	actors=[]
 	for actor:Sim.Piece in g.things.values():
 		if g.seen(actor) or (preview and not actor.red): actors.append(actor)
 	if not preview:
 		for memory:Sim.Piece in g.known.values():
 			if not g.sight.sees(memory.area): actors.append(memory)
-	actors.sort_custom(func(a,b):return foot(a).y < foot(b).y)
+	actors.sort_custom(func(a,b):return (a.at.y+.5 if a.kind>=WORKER else a.area.end.y)<(b.at.y+.5 if b.kind>=WORKER else b.area.end.y))
 
 func missiles() -> void:
 	for shot:Array in g.shots:
@@ -1442,10 +1449,13 @@ func filter_role(role:int):
 	by_role=false
 
 func activate(key:String) -> void:
+	if key=="trend" and (confirm=="report" or g.result!=""):
+		show_income=not show_income
+		return
 	if g.rules.mission:
 		if key=="mission_focus":
 			focus_at(loc(g.chapter.point(g)))
-			g.alert(g.chapter.goal(g))
+			g.alert("F 選農民，右鍵採集並興建農舍和兵營" if g.rules.mission==1 else g.chapter.goal(g))
 			return
 		if key=="records" or key=="new_map" or key=="story_map" or (key=="close" and g.result!=""):
 			story.record(self)

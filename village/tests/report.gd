@@ -37,7 +37,11 @@ func run() -> void:
 	check(g.tick==now and v.confirm=="report","freeze the simulation")
 	await process_frame
 	await process_frame
-	check(v.zones.size()==1 and v.zones[0][1]=="close","no live rematch")
+	check(v.zones.size()==2 and v.zones[0][1]=="trend" and v.zones[1][1]=="close","no live rematch")
+	v.activate("trend")
+	await process_frame
+	check(v.show_income and g.income_history.size()>0,"income chart")
+	v.activate("trend")
 	tab(v)
 	v._process(.2)
 	check(g.tick==now+1,"resume")
@@ -60,7 +64,7 @@ func run() -> void:
 	v._process(.2)
 	await process_frame
 	await process_frame
-	check(g.result=="won" and v.zones.size()==3,"victory choices")
+	check(g.result=="won" and v.zones.size()==4,"victory choices")
 	var ended:=Save.restore(Save.capture(v))
 	v.activate("close")
 	v._process(.2)
@@ -79,7 +83,7 @@ func run() -> void:
 	v._process(.2)
 	await process_frame
 	await process_frame
-	check(g.result=="lost" and v.zones.size()==2,"defeat choices")
+	check(g.result=="lost" and v.zones.size()==3,"defeat choices")
 	v.activate("close")
 	check(g.result=="lost","cannot continue defeat")
 	v.activate("next_map")

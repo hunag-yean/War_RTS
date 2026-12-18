@@ -27,13 +27,19 @@ func run():
 		assert(Save.restore(Save.capture(v)).chapter.id==n)
 		match n:
 			1:
-				v.activate("quick_gather")
-				play(180)
+				var hall=g.things[v.ids(S.HALL)[0]]
+				g.recruit(hall)
+				play(70)
+				assert(not g.chapter.bonus(g))
 				assert(g.build(S.FARM,g.land.blue.farm,workers))
 				play(110)
 				assert(g.build(S.BARRACKS,g.land.blue.camp,workers))
-				play(180)
+				play(110)
+				g.recruit(g.things[v.ids(S.BARRACKS)[0]],false,2)
+				play(100)
+				assert(g.chapter.bonus(g) and Save.restore(Save.capture(v)).chapter.stage==2)
 				v.activate("quick_gather")
+				play(180)
 			2:
 				g.order(troops,g.chapter.point(g))
 			3:
