@@ -2,7 +2,10 @@ extends Node
 ## Real time limits stay constant at double game speed. Combat and work sounds
 ## share the visible field, while orders, horns and the end cadence have their own voices.
 const S=preload("res://settlement.gd")
+const FIGHT=["blade","block","siege","arrow","shield","pierce","ward","spell","draw","timber"]
 const CLIPS:={
+	"shield":[3,-11,.24],"pierce":[3,-12,.21],"draw":[3,-15,.3],
+	"spell":[3,-14,.35],"ward":[3,-16,.56],"timber":[3,-12,.43],
 	"arrow":[3,-12,.18],"hooves":[3,-16,.40],
 	"blade":[4,-9,.18], "block":[4,-12,.22], "siege":[4,-9,.24],
 	"axe":[3,-15,.42], "pick":[3,-16,.41], "mallet":[3,-14,.38],
@@ -112,7 +115,7 @@ func play(key:String,distance:=0.) -> void:
 	if key in ["attack","hurt"]:
 		respond(key)
 		return
-	if key in ["blade","block","siege","arrow"]: combat_time=7.
+	if key in FIGHT: combat_time=7.
 	if levels[3]==0:
 		respond(key)
 		return
@@ -127,7 +130,7 @@ func play(key:String,distance:=0.) -> void:
 		"select","order": voice=9
 		"ready","build","done","crash","flag","supply": voice=8 if channels[7].playing else 7
 		_:
-			var combat:=key in ["blade","block","siege","arrow"]
+			var combat:=key in FIGHT
 			voice=0 if combat else 4
 			while voice<(4 if combat else 7) and channels[voice].playing: voice+=1
 			if voice==(4 if combat else 7): return
@@ -136,7 +139,8 @@ func play(key:String,distance:=0.) -> void:
 	var count:int=CLIPS[key][0]
 	ch.stream=samples[key][index]
 	ch.volume_db=CLIPS[key][1]+gain(3)-clampf(distance,0.,1.)*10.
-	ch.pitch_scale=1.+(index-1)*.024 if count>1 else 1.
+	ch.pitch_scale=1.+(index-1)*.024-clampf(distance,0.,1.)*.055 if count>1 else 1.
+	if key in FIGHT and response_time>0: ch.volume_db-=3.
 	ch.play()
 	cursor[key]=(index+1)%count
 	cooldown[key]=CLIPS[key][2]

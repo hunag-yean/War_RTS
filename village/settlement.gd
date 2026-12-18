@@ -1330,6 +1330,8 @@ func heal(p:Piece) -> bool:
 	if not weakest: return false
 	var amount:=mini(26,weakest.total-weakest.hp)
 	weakest.hp+=amount
+	p.facing=weakest.at-p.at
+	cue("ward",weakest.at)
 	effect(weakest,"＋%d"%amount,Color("9dffbc"))
 	p.last_strike=tick
 	p.wait=tick+8
@@ -1471,6 +1473,9 @@ func fight(p: Piece) -> void:
 	hit(target,damage)
 	if result!="": return
 	cue("siege" if target.kind<=BARRACKS else ("block" if p.red else "blade"),contact)
+	if target.kind<=BARRACKS: cue("timber",contact)
+	elif p.variant==2: cue("pierce",contact)
+	elif target.kind>=GUARD and target.variant==0: cue("shield",contact)
 	if p.red: report_attack(target)
 
 func launch(p:Piece,target:Piece,amount:int,style:int):
@@ -1479,7 +1484,10 @@ func launch(p:Piece,target:Piece,amount:int,style:int):
 	var ticks:=clampi(ceili(start.distance_to(finish)/(2. if style==4 else 3.5)),2,6)
 	shots.append([start,finish,tick,ticks,p.red,target.id,amount,style])
 	if style==4: cue("siege",start)
-	if style==1: cue("arrow",start)
+	if style==1:
+		cue("draw",start)
+		cue("arrow",start)
+	if style in [5,6]: cue("spell",start)
 
 func resolve_shots():
 	for i in range(shots.size()-1,-1,-1):

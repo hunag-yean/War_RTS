@@ -483,7 +483,9 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 		var c:=RED if enemy else (GOLD if natural else (Color("a2ee76") if royal_style else MINT))
 		ellipse(pt-Vector2(0,r.y*.34),r*1.09,Color("1e302caa"),4.3)
 		ellipse(pt-Vector2(0,r.y*.34),r*1.09,c,1.5 if royal_style else 2.0)
-	if p.kind>=WORKER: draw_man(p,b,tone)
+	if p.kind>=WORKER:
+		draw_man(p,b,tone)
+		if not atlas and p.kind>=GUARD: preload("res://weapons.gd").action(self,p,pt)
 	elif p.kind==TREE:
 		var patch:=posmod(17*p.at.x+7*p.at.y+g.land.number,5)
 		var hue:Color=[Color("e2efe9"),Color("fff3cc"),Color("d3ede8"),Color.WHITE,Color("ebe8ca")][patch]
