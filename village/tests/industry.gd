@@ -26,6 +26,8 @@ func run():
 	var foe=g.add(S.RAIDER,tower.at+Vector2i(6,0),true)
 	g.update_sight()
 	S.Industry.tower(g,tower)
+	g.tick+=6
+	g.resolve_shots()
 	assert(foe.hp<foe.total)
 	print("Worker sites, upgrades, tower PASS")
 	v.queue_free()

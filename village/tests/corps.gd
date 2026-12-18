@@ -35,7 +35,12 @@ func run():
 	g.update_sight()
 	g.order([a.id],e.at,e.id)
 	g.fight(a)
-	assert(e.hp<e.total)
+	assert(e.hp==e.total and g.shots.size()==1)
+	var saved=preload("res://checkpoint.gd").restore(preload("res://checkpoint.gd").capture(v))
+	assert(saved.shots==g.shots)
+	g.tick+=6
+	g.resolve_shots()
+	assert(e.hp<e.total and g.shots.is_empty())
 	print("Corps recruitment, refund, archery, restore PASS")
 	v.queue_free()
 	quit()

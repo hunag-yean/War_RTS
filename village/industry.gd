@@ -89,5 +89,5 @@ static func tower(g,p):
 	if not foe: return
 	var cannon:bool=p.variant==8
 	p.wait=g.tick+(10 if cannon else 5)
-	g.hit(foe,48 if cannon else 23)
+	g.launch(p,foe,48 if cannon else 23,4 if cannon else 1)
 	g.cue("siege",p.at)

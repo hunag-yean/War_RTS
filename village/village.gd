@@ -401,6 +401,9 @@ func fire(b:Rect2,n:int) -> void:
 		var flame:=b.position+Vector2(.22+.56*(i%3)/2.0,.64)*b.size
 		flame+=Vector2(8*sin(11*f+i),-58*f)
 		var r:=11*(1-f)
+		if enhanced:
+			surface.draw_circle(flame+Vector2(3*sin(i+t),-24*f),1.7,Color(1,.72,.14,1.-f))
+			surface.draw_circle(flame,2*r,Color(1,.31,.02,.08))
 		surface.draw_circle(flame+Vector2(5,-32),r*1.7,Color(.16,.13,.11,.33*(1-f)))
 		surface.draw_circle(flame,r,Color(1,.21,.01,.77))
 		surface.draw_circle(flame+Vector2(0,3),r*.62,Color("ffdf60"))
@@ -523,6 +526,25 @@ func refresh_actors() -> void:
 			if not g.sight.sees(memory.area): actors.append(memory)
 	actors.sort_custom(func(a,b):return foot(a).y < foot(b).y)
 
+func missiles() -> void:
+	for shot:Array in g.shots:
+		var t:=clampf((g.tick+elapsed/Sim.STEP-shot[2])/shot[3],0,1)
+		var a:=loc(shot[0])-Vector2(0,53 if shot[7]==4 else 36)
+		var b:=loc(shot[1])-Vector2(0,25)
+		var rise:=70. if shot[7]==4 else 18.
+		var pt:=a.lerp(b,t)-Vector2(0,4*rise*t*(1-t))
+		if not g.sight.visible(tile(pt+Vector2(0,24))): continue
+		var d:=(b-a-Vector2(0,4*rise*(1-2*t))).normalized()
+		if shot[7]==1:
+			surface.draw_line(pt-d*19,pt,INK,4,true)
+			surface.draw_line(pt-d*18,pt,Color("ebd19b"),1.8,true)
+			surface.draw_colored_polygon([pt+d*4,pt-d*5+d.orthogonal()*3,pt-d*5-d.orthogonal()*3],Color.WHITE)
+		else:
+			var color:=Color("ffaa42") if shot[7]==4 else Color("ac7cff" if shot[4] else "6af2ff")
+			for i in 5: surface.draw_circle(pt-d*5*i,8-i,Color(color,.33-i*.05))
+			surface.draw_circle(pt,6,INK if shot[7]==4 else Color.WHITE)
+			surface.draw_circle(pt-Vector2(1,2),3,color)
+
 func draw_world() -> void:
 	surface=field
 	surface.draw_set_transform(display_origin,0,Vector2.ONE*zoom)
@@ -544,15 +566,18 @@ func draw_world() -> void:
 		if e.style=="fall":
 			ellipse(base,Vector2(22,7),Color(.17,.1,.08,.5*(1-t)))
 			var body:=Rect2(base-Vector2(30,28),Vector2(60,32))
-			if e.red:
+			if e.kind>=GUARD and e.get("variant",0):
+				Sim.Corps.draw(self,e,base,fade,true)
+			elif e.red:
 				var frames:SpriteFrames=PEON if e.kind==WORKER else ENEMY
-				var tex:=frames.get_frame_texture("fall_se",3) as AtlasTexture
+				var tex:=frames.get_frame_texture("fall_se",mini(3,int(t*9))) as AtlasTexture
 				surface.draw_texture_rect_region(tex.atlas,body,tex.region,fade)
 			else: sprite(1 if e.kind==GUARD else 8,body,false,fade)
 	var hot:=pick(world(point)) if not atlas and place<0 and FIELD.has_point(point) else null
 	var visible_world:=Rect2(Vector2.ZERO,WORLD) if atlas else Rect2(world(FIELD.position),FIELD.size/zoom)
 	for p in actors:
 		if visible_world.intersects(avatar_bounds(p)): draw_entity(p,p==hot)
+	missiles()
 	for e in g.effects:
 		if not g.sight.sees(e.area): continue
 		if e.style!="value": continue
@@ -1071,7 +1096,7 @@ func chart() -> void:
 	draw_rect(ATLAS.grow(1),GOLD,false,2)
 	icon("star",Vector2(30,31))
 	text(Vector2(56,40),"王國邊境",23,GOLD)
-	text(Vector2(184,39),"V26.2",18,CREAM)
+	text(Vector2(184,39),"V26.3",18,CREAM)
 	if not started:
 		button(Rect2(269,12,182,40),"自訂遭遇戰  O","setup","",true,17)
 		button(Rect2(459,12,171,40),"地圖種子  %05d"%g.land.number,"setup")

@@ -42,7 +42,7 @@ static func capture(v) -> Dictionary:
 	for p:S.Piece in g.forces.values():
 		if p.column!=S.INVALID or p.flank!=S.INVALID or not p.waypoints.is_empty():
 			extra[p.id]=[p.column,p.flank,p.waypoints.duplicate(true)]
-	return {"stumps":g.stumps.duplicate(),"tech":g.tech.duplicate(),"orders":extra,"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
+	return {"shots":g.shots.duplicate(true),"stumps":g.stumps.duplicate(),"tech":g.tech.duplicate(),"orders":extra,"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
 		"rules":fields(g.rules,S.Rules.SAVED),"control":g.front.control,
 		"delivered_gold":g.delivered_gold,"guards":g.guard_history.duplicate(),
 		"plans":g.plans.duplicate(true),"memory":memory,"explored":g.sight.explored,"front":fields(g.front,FRONT),
@@ -82,6 +82,14 @@ static func restore(data:Dictionary) -> S:
 		if not data.get("control") is int or data.control < -S.Rules.HOLD_SECONDS*5 or data.control>S.Rules.HOLD_SECONDS*5: return null
 		if not rules.beacons and data.control!=0: return null
 	var g:=S.new(data.seed,1,rules,side)
+	if data.has("shots"):
+		if not data.shots is Array or data.shots.size()>1024: return null
+		for shot in data.shots:
+			if not shot is Array or shot.size()!=8 or not shot[0] is Vector2i or not shot[1] is Vector2i or not shot[4] is bool: return null
+			for i in [2,3,5,6,7]:
+				if not shot[i] is int: return null
+			if shot[3]<1 or shot[3]>6 or shot[6]<0 or shot[6]>200: return null
+		g.shots=data.shots.duplicate(true)
 	if data.has("stumps"):
 		if not data.stumps is Dictionary or data.stumps.size()>1024: return null
 		for cell in data.stumps:

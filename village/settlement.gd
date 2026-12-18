@@ -103,6 +103,7 @@ var graph: Flow
 var occupied := {}
 var fields := {}
 var effects: Array = []
+var shots:Array=[]
 var uid := 0
 const Rules=preload("res://skirmish.gd")
 var rules:Rules
@@ -842,6 +843,7 @@ func effect(p: Piece, label: String, tint: Color, style := "value", duration:=6)
 
 func victory() -> void:
 	conquered=true
+	shots.clear()
 	front.finish()
 	result="won"
 	cue("won")
@@ -861,7 +863,8 @@ func destroy(p: Piece, demolish:=false) -> void:
 	if p.kind==GUARD and not p.red: record_strength()
 	if p.kind>=WORKER:
 		occupied.erase(p.at)
-		effect(p,"",Color.WHITE,"fall",5)
+		effect(p,"",Color.WHITE,"fall",9)
+		effects.back().variant=p.variant
 		if p.red: slain+=1
 		elif not demolish: losses+=1
 		return
@@ -1245,10 +1248,11 @@ func fight(p: Piece) -> void:
 		if p.variant==2 and target.kind>=GUARD and target.variant==3: damage*=2
 		if p.variant==3 and target.kind>=GUARD and target.variant in [1,5,6]: damage+=18
 		if p.variant==4 and target.kind<=BARRACKS: damage*=3
-		if p.variant==6:
-			for q:Piece in forces.values():
-				if q!=target and q.red==target.red and q.kind>=WORKER and q.near(target.at)<=2: hit(q,13)
+
 	if not p.red and tech[1]: damage+=4
+	if Corps.REACH[p.variant]>2:
+		launch(p,target,damage,p.variant)
+		return
 	var contact:=p.at.clamp(target.area.position,target.area.end-Vector2i.ONE)
 	effects.append({"style":"impact","pos":contact,"area":Rect2i(contact,Vector2i.ONE),
 		"age":tick,"life":2,"red":p.red,"facing":p.facing,"kind":target.kind})
@@ -1257,10 +1261,38 @@ func fight(p: Piece) -> void:
 	cue("siege" if target.kind<=BARRACKS else ("block" if p.red else "blade"),contact)
 	if p.red: report_attack(target)
 
+func launch(p:Piece,target:Piece,amount:int,style:int):
+	var start:=p.area.get_center()
+	var finish:=start.clamp(target.at,target.area.end-Vector2i.ONE)
+	var ticks:=clampi(ceili(start.distance_to(finish)/(2. if style==4 else 3.5)),2,6)
+	shots.append([start,finish,tick,ticks,p.red,target.id,amount,style])
+	if style==4: cue("siege",start)
+
+func resolve_shots():
+	for i in range(shots.size()-1,-1,-1):
+		var shot:Array=shots[i]
+		if tick<shot[2]+shot[3]: continue
+		shots.remove_at(i)
+		var cell:Vector2i=shot[1]
+		var victim:Piece=things.get(shot[5])
+		var kind:=victim.kind if victim else GUARD
+		effects.append({"style":"impact","pos":cell,"area":Rect2i(cell,Vector2i.ONE),
+			"age":tick,"life":2,"red":shot[4],"facing":cell-shot[0],"kind":kind})
+		if shot[7]==6:
+			for other:Piece in forces.values():
+				if other.red!=shot[4] and other!=victim and other.kind>=WORKER and other.near(cell)<=2: hit(other,13)
+		if victim and victim.near(cell)<=shot[3]:
+			hit(victim,shot[6])
+			if shot[4]: report_attack(victim)
+			if result!="": return
+			cue("siege" if shot[7]==4 else "block",cell)
+
 var crossings:={}
 func step() -> void:
 	if result!="": return
 	tick+=1
+	resolve_shots()
+	if result!="": return
 	while not deliveries.is_empty() and tick-deliveries.front().x>=INCOME_WINDOW: deliveries.pop_front()
 	while not incidents.is_empty() and tick-incidents.back().tick>=REPORT_TIME: incidents.pop_back()
 	if fields.size()>maxi(40,forces.size()+18): fields.clear()
