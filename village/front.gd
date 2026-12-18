@@ -1,5 +1,6 @@
 extends RefCounted
 ## Only objective information is public. Actual units still use the normal fog rules.
+const Rules=preload("res://skirmish.gd")
 const BLUE:=1
 const RED:=-1
 const RADIUS:=3
@@ -44,6 +45,27 @@ var collector:=0
 var blocked:=false
 var last:=""
 var supplies:=[0,0]
+# Positive ticks for the kingdom, negative for the clan. Contested circles pause the clock.
+var control:=0
+
+func objective_won() -> bool:
+	return absi(control)>=Rules.HOLD_SECONDS*5
+
+func suspended() -> bool:
+	return posts[0].contested or posts[1].contested or posts[0].progress>0 or posts[1].progress>0
+
+func advance_control(g) -> int:
+	var owner:=posts[0].side
+	if not owner or posts[1].side!=owner:
+		control=0
+		return 0
+	if signi(control)!=owner: control=0
+	if suspended(): return 0
+	control+=owner
+	if absi(control)==1:
+		g.alert("我方控制雙臺，守住 60 秒即可獲勝" if owner==BLUE else "赤牙控制雙臺！按 Z 分兵搶回烽火臺","warning")
+	if control==-50*5: g.alert("赤牙再守 10 秒就獲勝，快搶回一座烽火臺","warning")
+	return owner if objective_won() else 0
 
 func expected() -> bool:
 	return phase==DUE or phase==HERE

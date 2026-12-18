@@ -92,8 +92,10 @@ var occupied := {}
 var fields := {}
 var effects: Array = []
 var uid := 0
-var gold := 280
-var wood := 210
+const Rules=preload("res://skirmish.gd")
+var rules:Rules
+var gold:int
+var wood:int
 var tick := 0
 var slain := 0
 var result := ""
@@ -113,8 +115,8 @@ var delivered_gold:=0
 const HISTORY_LIMIT:=256
 var guard_history:Array=[]
 var event := ""
-var red_gold := 250
-var red_wood := 165
+var red_gold:int
+var red_wood:int
 var red_delivered := 0
 var red_trained := 0
 var conquered := false
@@ -126,7 +128,14 @@ var garrison_index := 0
 const Opponent=preload("res://red_command.gd")
 var ai:Opponent
 
-func _init(number:=Map.DEMO,level:=1) -> void:
+func _init(number:=Map.DEMO,level:=1,options:Rules=null) -> void:
+	rules=options.copy() if options else Rules.new()
+	# Give both sides the same change from their original starting treasury.
+	var stock:Vector2i=Rules.RESOURCES[rules.stock]
+	gold=stock.x
+	wood=stock.y
+	red_gold=gold-30
+	red_wood=wood-45
 	land=Map.new(number)
 	ai=Opponent.new(land,level)
 	sight=Vision.new(land)
@@ -139,9 +148,10 @@ func _init(number:=Map.DEMO,level:=1) -> void:
 	for i in 3:
 		add(WORKER,land.blue.worker(i))
 		add(WORKER,land.red.worker(i),true)
-	for i in 6:
+	var strength:int=Rules.GUARDS[rules.army]
+	for i in strength:
 		add(GUARD,land.blue.center+Vector2i(3*(i%3)-3,4+floori(i/3.0)*3))
-	for i in 7:
+	for i in range(strength+1):
 		var a:=add(RAIDER,land.red.rank(i),true)
 		a.facing=land.blue.center-land.red.center
 	refresh_graph()
@@ -752,6 +762,19 @@ func effect(p: Piece, label: String, tint: Color, style := "value", duration:=6)
 	effects.append({"pos":p.at,"red":p.red,"kind":p.kind,"area":p.area,"label":label,"tint":tint,"style":style,
 		"age":tick,"life":duration,"facing":p.facing})
 
+func victory() -> void:
+	conquered=true
+	front.finish()
+	result="won"
+	event="won"
+	for a:Piece in things.values():
+		if not a.red: continue
+		if a.kind>=WORKER: occupied.erase(a.at)
+		else: effect(a,"",Color.WHITE,"ruin",14)
+		things.erase(a.id)
+	note_time=0
+	refresh_graph()
+
 func destroy(p: Piece, demolish:=false) -> void:
 	if not things.has(p.id) or (demolish and p.red): return
 	things.erase(p.id)
@@ -768,16 +791,8 @@ func destroy(p: Piece, demolish:=false) -> void:
 		effect(p,"",Color.WHITE,"ruin",14)
 		if p.red:
 			if p.kind==HALL:
-				conquered=true
-				front.finish()
-				result="won"
-				event="won"
-				for a:Piece in things.values():
-					if not a.red: continue
-					if a.kind>=WORKER: occupied.erase(a.at)
-					else: effect(a,"",Color.WHITE,"ruin",14)
-					things.erase(a.id)
-				note_time=0
+				victory()
+				return
 			else:
 				rebuild_after=tick+100
 				alert(RED_NAMES[p.kind]+"被攻破！","crash")
@@ -1119,8 +1134,13 @@ func step() -> void:
 		else:
 			fight(p)
 	if result=="": front.update(self)
-	update_sight()
 	if result=="" and count(HALL)==0 and (count(WORKER)==0 or not afford(HALL)):
 		result="lost"
+	elif result=="" and rules.beacons and not conquered:
+		match front.advance_control(self):
+			Front.BLUE: victory()
+			Front.RED: result="lost"
+	if result=="lost":
 		event="lost"
-	if result=="lost": front.finish()
+		front.finish()
+	update_sight()

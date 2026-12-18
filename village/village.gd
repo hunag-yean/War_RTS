@@ -1,4 +1,6 @@
 extends Node2D
+const SkirmishMenu=preload("res://skirmish_menu.gd")
+var setup:=SkirmishMenu.new()
 const BattleReport=preload("res://battle_report.gd")
 const FrontView=preload("res://front_view.gd")
 const Sim = preload("res://settlement.gd")
@@ -117,9 +119,23 @@ func _ready() -> void:
 	add_child(fx)
 	add_child(rig)
 	setup_sound()
-	restart()
+	var query=""
+	if OS.has_feature("web"):
+		query=JavaScriptBridge.eval("window.location.search")
+	open_skirmish(query if query is String else "")
 	pending_save=saves.latest(self)
 	if not pending_save.is_empty(): confirm="resume"
+
+func open_skirmish(query:String) -> void:
+	var params:=Sim.Rules.parameters(query)
+	var seed_text:String=params.get("seed","")
+	var level:=["easy","normal","hard"].find(params.get("level","normal"))
+	var options:=Sim.Rules.new()
+	options.beacons=params.get("mode")=="beacons"
+	if params.get("army")=="small": options.army=0
+	if params.get("stock")=="low": options.stock=0
+	if params.get("stock")=="high": options.stock=2
+	restart(seed_text.to_int() if Sim.Map.valid_seed(seed_text) else Sim.Map.DEMO,null,options,1 if level<0 else level)
 
 func save_game() -> void:
 	if not started or not saves.enabled: return
@@ -149,13 +165,15 @@ func resume_game() -> void:
 	saved_tick=g.tick
 	refresh_display(0,[])
 
-func restart(number:=Sim.Map.DEMO,restored:Sim=null) -> void:
-	g=restored if restored else Sim.new(number,g.ai.level if g else 1)
+func restart(number:=Sim.Map.DEMO,restored:Sim=null,options:Sim.Rules=null,level:=-1) -> void:
+	if level<0: level=g.ai.level if g else 1
+	if not options and g: options=g.rules
+	g=restored if restored else Sim.new(number,level,options)
 	plan_mode=false
 	saved_tick=-1
 	save_delay=-1.
 	workers_open=true
-	guide_open=true
+	guide_open=not g.rules.beacons
 	following=false
 	mist=Mist.new()
 	preview=true
@@ -881,9 +899,18 @@ func hud() -> void:
 	text(Vector2(142,31),Sim.Opponent.LEVELS[g.ai.level],14,MUTED)
 	CommandHud.resources(self)
 	if g.conquered:
-		text(Vector2(506,32),"赤牙主堡已陷落",18,MINT,271)
+		text(Vector2(506,32),"赤牙已撤退" if g.front.objective_won() else "赤牙主堡已陷落",18,MINT,271)
 	else:
-		text(Vector2(509,31),"攻下赤牙主堡",17,CREAM,132)
+		if g.rules.beacons:
+			var held:=g.front.control
+			var label:="雙臺 60 秒"
+			if held:
+				label=("我方" if held>0 else "赤牙")+("暫停 " if g.front.suspended() else "剩 ")+str(Sim.Rules.HOLD_SECONDS-floori(absi(held)*Sim.STEP))+" 秒"
+			var tint:=RED if held<0 else MINT
+			text(Vector2(505,30),label,15,tint if held else GOLD,146)
+			draw_rect(Rect2(515,38,126,3),SLATE)
+			draw_rect(Rect2(515,38,126.*absi(held)*Sim.STEP/Sim.Rules.HOLD_SECONDS,3),tint)
+		else: text(Vector2(509,31),"攻下赤牙主堡",17,CREAM,132)
 		button(Rect2(655,7,119,36),"野外爭奪" if guide_open else "開局指引","toggle_guide","切換開局指引和野外搶點面板")
 	button(Rect2(798,7,75,36),"×%d"%int(speed),"speed","遊戲速度")
 	button(Rect2(881,7,84,36),"繼續" if paused else "暫停","pause","空白鍵")
@@ -915,6 +942,7 @@ func hud() -> void:
 		var label:String="發現赤牙"+Sim.Opponent.LABEL[contact.task]+"隊   ·   查看"
 		button(Rect2(81,y,219,37),label,"contact_"+str(contact.id),"定位視野內的赤牙戰士",true,15)
 	var tip:="跟著右上指引發展村莊，或自行選兵下令" if guide_open else "點路名選駐軍　·　Q 主路　W 側路　Y 搶補給"
+	if g.rules.beacons and not guide_open: tip="Z 分兵　·　控制雙臺 60 秒或攻下主堡獲勝"
 	if not selected.is_empty() and g.things[selected[0]].red:
 		tip="摧毀兵營可中斷補兵，並解除赤牙駐軍的加成"
 	if following: tip="鏡頭跟隨部隊　·　點「我方」回主城"
@@ -946,6 +974,9 @@ func hud() -> void:
 func modal() -> void:
 	zones.clear()
 	draw_rect(Rect2(Vector2.ZERO,VIEW),Color("071323a1"))
+	if confirm=="setup":
+		setup.draw(self)
+		return
 	if g.result!="" or confirm=="report":
 		BattleReport.draw(self)
 		return
@@ -964,7 +995,7 @@ func modal() -> void:
 		button(Rect2(662,377,199,52),"繼續上次  ▶","resume","",true)
 		return
 	if help:
-		text(Vector2(342,151),"河谷守望　·　攻下赤牙主堡",24,GOLD,596)
+		text(Vector2(342,151),"河谷守望　·　"+Sim.Rules.MODES[int(g.rules.beacons)],24,GOLD,596)
 		var lines:=["1    摧毀赤牙主堡就能獲勝。右上角的按鈕會帶你完成開局。",
 			"2    點「派農民採集」，也可以選農民後右鍵點金礦或樹木。",
 			"3    按 F 可預排農舍＋兵營，完工後選兵營按 T 訓練盾衛。",
@@ -975,6 +1006,7 @@ func modal() -> void:
 			"8    按 U 點巡邏終點，按 S 停止。點警報旁「支援」派兵。",
 			"9    點空白編隊建立小隊，再點選取，連點定位。右鍵改編。",
 			"空白鍵暫停　·　V 全圖　·　J 繞橋　·　Z 分兵　·　Y 搶補給"]
+		if g.rules.beacons: lines[0]="1    Z 分兵，控制雙臺 60 秒或攻下主堡即勝。失去一臺重新計時。"
 		for i in lines.size(): text(Vector2(368,192+33*i),lines[i],16,MUTED if i==9 else CREAM)
 		button(Rect2(535,516,210,45),"回到村莊","close","",true)
 	else:
@@ -1033,7 +1065,7 @@ func side_card(x:int, red:bool) -> void:
 	text(Vector2(x,146),("敵軍" if red else "我方")+"   ·   "+compass(base.center),15,CREAM,208)
 	show_house(HALL,Rect2(x+27,163,154,142),red)
 	var coords:="起始地  ( %d , %d )"%[base.center.x,base.center.y]
-	text(Vector2(x,334),"主堡已陷落" if red and g.conquered else coords,15,CREAM,208)
+	text(Vector2(x,334),"赤牙已撤退" if red and g.conquered else coords,15,CREAM,208)
 	button(Rect2(x+25,349,158,38),"查看敵營  End" if red else "前往主城  Home","enemy_base" if red else "home","",false,14)
 
 func chart() -> void:
@@ -1046,12 +1078,14 @@ func chart() -> void:
 	draw_rect(ATLAS.grow(1),GOLD,false,2)
 	icon("star",Vector2(30,31))
 	text(Vector2(56,40),"王國邊境",23,GOLD)
-	text(Vector2(207,40),"V25.5",20,CREAM)
-	text(Vector2(358,39),"64 × 64",18,GOLD)
-	text(Vector2(484,39),"地圖編號  %05d"%g.land.number,16,MUTED)
+	text(Vector2(184,39),"V25.6",18,CREAM)
 	if not started:
+		button(Rect2(269,12,182,40),"自訂遭遇戰  O","setup","",true,17)
+		button(Rect2(459,12,171,40),"地圖種子  %05d"%g.land.number,"setup")
 		button(Rect2(642,12,118,40),"查看迷霧" if preview else "地形預覽","survey")
 	else:
+		text(Vector2(259,39),g.rules.label(),15,GOLD,239)
+		text(Vector2(508,39),"種子 %05d"%g.land.number,15,MUTED)
 		text(Vector2(628,39),"探索  %d%%"%floori(g.sight.discovered*100./4096),16,MINT,140)
 	button(Rect2(772,12,153,40),"隨機換圖  N","new_map")
 	button(Rect2(940,12,211,40),"開始遊戲  ▶" if not started else "返回戰場  V","play","",true,17)
@@ -1078,11 +1112,11 @@ func chart() -> void:
 			var label:String=Sim.Opponent.LEVELS[i]+"    "+["單兵襲擾","雙路突襲","加強包抄"][i]
 			button(Rect2(1088,464+i*46,175,39),label,"difficulty_"+str(i),"",i==g.ai.level,15)
 		text(Vector2(1094,627),["較晚偵察，適合練習","留兵守住村莊兩側","偵察早，三人分攻"][g.ai.level],15,MINT)
-		text(Vector2(1094,661),"摧毀赤牙主堡獲勝",16)
-		text(Vector2(1094,688),"開局後難度固定",14,MUTED)
+		text(Vector2(1094,661),"雙臺 60 秒或攻下主堡" if g.rules.beacons else "摧毀赤牙主堡獲勝",15,GOLD)
+		text(Vector2(1094,688),"%s資源   ·   盾衛 %d 名"%[Sim.Rules.STOCKS[g.rules.stock],g.count(GUARD)],14,MUTED)
 	else:
 		text(Vector2(1094,489),Sim.Opponent.LEVELS[g.ai.level]+"   ·   本局已鎖定",16,MINT)
-		text(Vector2(1094,530),"摧毀赤牙主堡獲勝",16)
+		text(Vector2(1094,530),"雙臺 60 秒或攻下主堡" if g.rules.beacons else "摧毀赤牙主堡獲勝",15)
 		text(Vector2(1094,575),"C   回防主城",15,MUTED)
 		text(Vector2(1094,608),"G   選全部盾衛",15,MUTED)
 		text(Vector2(1094,640),"X   偵察進軍",15,MUTED)
@@ -1103,9 +1137,7 @@ func cancel() -> void:
 	help=false
 
 func roll_map() -> void:
-	var number:=randi_range(10000,99999)
-	if number==g.land.number: number=10000+(number-9999)%90000
-	restart(number)
+	restart(Sim.Map.random_seed(g.land.number))
 
 func split_force() -> void:
 	var army:=ids(GUARD)
@@ -1179,6 +1211,9 @@ func field_order(cell:Vector2i,mode:String) -> void:
 		cancel()
 
 func activate(key:String) -> void:
+	if confirm=="setup":
+		setup.act(self,key)
+		return
 	if confirm=="resume":
 		if key=="fresh":
 			pending_save={}
@@ -1206,6 +1241,11 @@ func activate(key:String) -> void:
 		cancel()
 		return
 	if help or confirm!="" or g.result!="": return
+	if key=="setup":
+		if atlas and not started:
+			setup.open(g)
+			confirm="setup"
+		return
 	if key=="report":
 		if started and not atlas: confirm="report"
 		return
@@ -1463,6 +1503,9 @@ func _input(e:InputEvent) -> void:
 	if not g: return
 	var locked:=help or confirm!="" or g.result!=""
 	if e is InputEventKey and e.pressed and not e.echo:
+		if confirm=="setup":
+			setup.key(self,e)
+			return
 		if e.keycode==KEY_TAB:
 			if confirm=="report": activate("close")
 			elif not locked: activate("report")
@@ -1480,7 +1523,7 @@ func _input(e:InputEvent) -> void:
 			if atlas: leave_chart()
 			squad(e.keycode,e.ctrl_pressed or e.shift_pressed)
 			return
-		var keys:={KEY_I:"idle",KEY_L:"alert_0",KEY_Q:"main",KEY_W:"flank",KEY_Y:"supply",KEY_Z:"split",KEY_P:"effects",KEY_K:"shake",KEY_J:"detour",KEY_N:"new_map",KEY_ENTER:"play",KEY_V:"overview",KEY_HOME:"home",KEY_END:"enemy_base",KEY_X:"assault",KEY_SPACE:"pause",KEY_F:"workers",KEY_G:"guards",KEY_C:"defend",KEY_S:"stop",KEY_D:"hold",
+		var keys:={KEY_O:"setup",KEY_I:"idle",KEY_L:"alert_0",KEY_Q:"main",KEY_W:"flank",KEY_Y:"supply",KEY_Z:"split",KEY_P:"effects",KEY_K:"shake",KEY_J:"detour",KEY_N:"new_map",KEY_ENTER:"play",KEY_V:"overview",KEY_HOME:"home",KEY_END:"enemy_base",KEY_X:"assault",KEY_SPACE:"pause",KEY_F:"workers",KEY_G:"guards",KEY_C:"defend",KEY_S:"stop",KEY_D:"hold",
 			KEY_A:"attack",KEY_U:"patrol",KEY_E:"work",KEY_M:"move",KEY_1:"site1",KEY_2:"site2",KEY_3:"site0",
 			KEY_T:"train",KEY_B:"barracks",KEY_H:"help",KEY_R:"restart",KEY_DELETE:"demolish"}
 		if keys.has(e.keycode): activate(keys[e.keycode])

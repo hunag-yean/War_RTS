@@ -3,6 +3,15 @@ extends RefCounted
 const SIDE:=64
 const BOUNDS:=Rect2i(1,2,62,61)
 const DEMO:=60811
+const MIN_SEED:=10000
+const MAX_SEED:=99999
+
+static func valid_seed(digits:String) -> bool:
+	return digits.length()==5 and digits.is_valid_int() and digits.to_int()>=MIN_SEED and digits.to_int()<=MAX_SEED
+
+static func random_seed(previous:int) -> int:
+	var next:=randi_range(MIN_SEED,MAX_SEED-1)
+	return next+1 if next>=previous else next
 const NONE:=Vector2i(-1,-1)
 const HALL_SIZE:=Vector2i(8,5)
 const MINE_SIZE:=Vector2i(5,3)

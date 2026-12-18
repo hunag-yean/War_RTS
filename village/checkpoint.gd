@@ -2,8 +2,8 @@ extends RefCounted
 ## Two alternating local records. Verify the payload before decoding any values.
 ## The map is deterministic. Only data is stored, never scripts, resources or nodes.
 const S=preload("res://settlement.gd")
-const FORMAT:=5
-const CURRENT:="riverwatch_255_"
+const FORMAT:=6
+const CURRENT:="riverwatch_256_"
 const GAME:=["uid","gold","wood","tick","slain","losses","result","formations","recruited",
 	"built","delivered","red_gold","red_wood","red_delivered","red_trained","conquered",
 	"rebuild_after","garrison_index","keep_found","avoid_bridge","deliveries","incidents","warning_tick"]
@@ -39,6 +39,7 @@ static func capture(v) -> Dictionary:
 	for p in g.things.values(): units.append(fields(p,PIECE))
 	for p in g.known.values(): memory.append(fields(p,PIECE))
 	return {"version":FORMAT,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
+		"rules":fields(g.rules,S.Rules.SAVED),"control":g.front.control,
 		"delivered_gold":g.delivered_gold,"guards":g.guard_history.duplicate(),
 		"plans":g.plans.duplicate(true),"memory":memory,"explored":g.sight.explored,"front":fields(g.front,FRONT),
 		"posts":[fields(g.front.posts[0],POST),fields(g.front.posts[1],POST)],
@@ -59,12 +60,18 @@ static func unpack_piece(row:Variant,version:int) -> S.Piece:
 
 static func restore(data:Dictionary) -> S:
 	if not data.has_all(["version","seed","game","units","memory","explored","front","posts","ui","camera","zoom","shake"]): return null
-	if not data.version is int or data.version<1 or data.version>FORMAT or not data.seed is int or data.seed<10000 or data.seed>99999: return null
+	if not data.version is int or data.version<1 or data.version>FORMAT or not data.seed is int or data.seed<S.Map.MIN_SEED or data.seed>S.Map.MAX_SEED: return null
 	if not data.explored is PackedByteArray or data.explored.size()!=S.W*S.H: return null
 	if not data.units is Array or data.units.is_empty() or data.units.size()>4096: return null
 	if not data.memory is Array or not data.posts is Array or data.posts.size()!=2: return null
 	if not data.camera is Vector2 or not data.zoom is float or not data.shake is bool: return null
-	var g:=S.new(data.seed)
+	var rules:=S.Rules.new()
+	if data.version>=6:
+		if not apply_fields(rules,S.Rules.SAVED,data.get("rules")) or not rules.valid(): return null
+		if not data.get("control") is int or data.control < -S.Rules.HOLD_SECONDS*5 or data.control>S.Rules.HOLD_SECONDS*5: return null
+		if not rules.beacons and data.control!=0: return null
+	var g:=S.new(data.seed,1,rules)
+	if data.version>=6: g.front.control=data.control
 	if not apply_fields(g,GAME,data.game) or not apply_fields(g.front,FRONT,data.front): return null
 	if data.version>=4:
 		if not data.get("plans") is Array or data.plans.size()>S.PLAN_LIMIT: return null
@@ -83,6 +90,10 @@ static func restore(data:Dictionary) -> S:
 	if g.tick<0 or g.front.lane not in [0,1] or g.front.supplies.size()!=2: return null
 	for i in 2:
 		if not apply_fields(g.front.posts[i],POST,data.posts[i]): return null
+	if g.front.control:
+		if absi(g.front.control)>g.tick: return null
+		for post in g.front.posts:
+			if post.side!=signi(g.front.control): return null
 	g.things.clear()
 	g.occupied.clear()
 	g.known.clear()

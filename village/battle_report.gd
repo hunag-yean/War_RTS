@@ -38,8 +38,15 @@ static func trend(v,g:S) -> void:
 	v.text(Vector2(910,378),v.clock_text(g.tick),13,SOFT)
 
 static func advice(g:S) -> String:
+	if g.front.objective_won():
+		if g.conquered: return "王國守住兩座烽火臺，赤牙已撤退。你可以繼續建造村莊。"
+		return "赤牙已控制雙臺 60 秒。再戰時按 Z 分兵，按 Q 或 W 集中搶回一座。"
 	if g.result=="won" or g.conquered: return "赤牙主堡已陷落。你可以留在河谷，繼續建造村莊。"
 	if g.result=="lost": return "主城失守且無法重建。再戰時可留一隊盾衛，按 U 巡邏主城後方。"
+	if g.rules.beacons:
+		if g.front.control<0: return "赤牙正在控制雙臺。派盾衛前往任一座，進圈中斷倒數。"
+		if g.front.control>0: return "守住兩座烽火臺。交戰時計時暫停，失去一座會重新計時。"
+		return "按 Z 分兵。控制兩座烽火臺 60 秒，或摧毀赤牙主堡，就能獲勝。"
 	if g.count(S.HALL)==0: return "按 3 選城鎮中心，派農民重建後才能繳交資源。"
 	if g.count(S.WORKER)==0: return "選城鎮中心，按 T 訓練農民。"
 	for site:S.Piece in g.things.values():
@@ -64,10 +71,12 @@ static func draw(v) -> void:
 	var ended:=g.result!=""
 	var won:=g.result=="won"
 	var title:="攻下赤牙主堡" if won else ("村莊失守" if ended else "即時戰報")
+	if ended and g.front.objective_won(): title="王國守住雙臺" if won else "赤牙控制雙臺"
 	v.panel(Rect2(267,89,746,542),v.INK,v.GOLD,13)
 	v.sprite(1,Rect2(296,102,68,69))
 	v.text(Vector2(379,148),title,30,v.RED if ended and not won else v.GOLD)
-	v.text(Vector2(668,145),"地圖 %05d     ·     %s     ·     %s"%[g.land.number,S.Opponent.LEVELS[g.ai.level],v.clock_text(g.tick)],17,SOFT,310)
+	v.text(Vector2(668,155),g.rules.label(),14,SOFT,310)
+	v.text(Vector2(668,130),"種子 %05d     ·     %s     ·     %s"%[g.land.number,S.Opponent.LEVELS[g.ai.level],v.clock_text(g.tick)],17,SOFT,310)
 	v.draw_line(Vector2(302,170),Vector2(979,170),RULE,1)
 	var names:=["擊敗敵軍","我軍陣亡","完成建築","訓練人數"]
 	var totals:=[g.slain,g.losses,g.built,g.recruited]
