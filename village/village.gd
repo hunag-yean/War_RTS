@@ -1,0 +1,1091 @@
+extends Node2D
+const Sim = preload("res://settlement.gd")
+const HALL=Sim.HALL
+const FARM=Sim.FARM
+const BARRACKS=Sim.BARRACKS
+const MINE=Sim.MINE
+const TREE=Sim.TREE
+const WORKER=Sim.WORKER
+const GUARD=Sim.GUARD
+const RAIDER=Sim.RAIDER
+const CELL:=Vector2(32,24)
+const VIEW:=Vector2(1280,720)
+const MAP:=Rect2(34,609,128,96)
+const ATLAS:=Rect2(208,64,864,648)
+const GroundLayer=preload("res://landscape.gd")
+const DETAILS=preload("res://art/details.webp")
+const FIELD:=Rect2(0,50,1280,508)
+const WORLD:=Vector2(Sim.W*32,Sim.H*24)
+const FULL:=1280.0/WORLD.x
+const PEON:=preload("res://art/red_worker.tres")
+const FORT:=preload("res://art/ironfang.webp")
+const GROVE:=preload("res://art/groves.webp")
+const RED_RECT:=[Rect2(630,3,304,300),Rect2(17,353,292,255),Rect2(947,15,304,287)]
+const TREE_RECT:=[Rect2(7,4,351,352),Rect2(394,1,299,355)]
+var ground_layer:GroundLayer
+var atlas:=true
+const Mist=preload("res://mist.gd")
+const HIGHLANDS=preload("res://art/highlands.png")
+const PEAKS:=[Rect2(1,0,756,398),Rect2(770,0,765,398)]
+const SCARPS:=[Rect2(0,425,758,260),Rect2(768,425,768,260)]
+const DECKS:=[Rect2(2,752,758,253),Rect2(774,752,762,253)]
+var mist:=Mist.new()
+var preview:=true
+var started:=false
+var previous_zoom:=1.0
+var previous_offset:=Vector2.ZERO
+const PEOPLE=preload("res://art/folk.png")
+const HOUSES=preload("res://art/houses.png")
+const ENEMY=preload("res://art/red_raider.tres")
+const HREG:=[Rect2(8,8,549,496),Rect2(567,61,442,424),Rect2(1029,76,503,389),
+	Rect2(13,555,509,441),Rect2(536,577,476,382),Rect2(1027,604,503,348)]
+const PRECT:=[Rect2(26,16,281,279),Rect2(340,15,270,280),Rect2(640,15,280,280),Rect2(967,2,269,297),
+	Rect2(41,318,259,288),Rect2(354,320,232,288),Rect2(667,320,248,294),Rect2(963,304,267,311),
+	Rect2(57,636,195,282),Rect2(380,625,189,298),Rect2(673,635,216,294),Rect2(990,635,226,296),
+	Rect2(12,931,300,318),Rect2(350,928,245,317),Rect2(644,939,277,303),Rect2(969,1011,264,205)]
+const INK:=Color("0c1b2b")
+const SLATE:=Color("20364a")
+const GOLD:=Color("e1b96e")
+const CREAM:=Color("fff5d9")
+const MUTED:=Color("bfced6")
+const MINT:=Color("7ef1a5")
+const RED:=Color("ff8868")
+const FACE=preload("res://art/Village.otf")
+var g: Sim
+var selected: Array=[]
+var groups:={}
+var elapsed:=0.0
+var speed:=1.0
+var paused:=false
+var help:=false
+var muted:=false
+var zoom:=1.0
+var offset:=Vector2.ZERO
+var place:=-1
+var guide_stamp:=Vector3i(-1,-1,-1)
+var guides: Array[Vector2] = []
+var action:=""
+var confirm:=""
+var point:=Vector2(-1,-1)
+var down:=false
+var start: Vector2
+var pan:=false
+var minimap_drag:=false
+var zones: Array=[]
+var hover:=""
+var actors: Array=[]
+var tag_pos:=Vector2.ZERO
+var tag_time:=0.0
+var sounds:={}
+var channels: Array[AudioStreamPlayer]=[]
+var audio_index:=0
+
+func _ready() -> void:
+	setup_sound()
+	restart()
+
+func restart(number:=Sim.Map.DEMO) -> void:
+	g=Sim.new(number)
+	mist=Mist.new()
+	preview=true
+	started=false
+	if is_instance_valid(ground_layer): ground_layer.queue_free()
+	ground_layer=GroundLayer.new()
+	add_child(ground_layer)
+	ground_layer.paint(g.land)
+	guide_stamp=Vector3i(-1,-1,-1)
+	selected=ids(GUARD)
+	groups.clear()
+	elapsed=0
+	paused=false
+	help=false
+	zoom=.92
+	speed=1
+	atlas=false
+	focus_base(g.land.blue.center)
+	show_chart()
+	down=false
+	tag_time=0
+	cancel()
+	queue_redraw()
+
+func setup_sound() -> void:
+	for i in 4:
+		var ch:=AudioStreamPlayer.new()
+		ch.volume_db=-17
+		add_child(ch)
+		channels.append(ch)
+	for k in ["build","done","strike","wave","drop","order","crash","won","lost"]:
+		var freq:float={"build":290,"done":690,"strike":190,"wave":136,"drop":820,"order":440,"crash":88,"won":525,"lost":149}[k]
+		var len:float=.7 if k in ["wave","won","lost"] else (.08 if k in ["strike","order"] else .28)
+		var bytes:=PackedByteArray()
+		bytes.resize(int(len*22050)*2)
+		for i in bytes.size()/2:
+			var t:=float(i)/22050
+			var note:=sin(t*TAU*freq)+.45*sin(t*TAU*freq*1.507)
+			if k in ["strike","crash","build"]: note+=randf_range(-.75,.75)
+			if k in ["won","done","drop"]: note+=.6*sin(t*TAU*freq*2)
+			bytes.encode_s16(i*2,int(9500*note*pow(1.0-t/len,2)))
+		var wav:=AudioStreamWAV.new()
+		wav.mix_rate=22050
+		wav.format=AudioStreamWAV.FORMAT_16_BITS
+		wav.data=bytes
+		sounds[k]=wav
+
+func _process(dt: float) -> void:
+	if not atlas and not help and confirm=="" and g.result=="" and not pan and not minimap_drag:
+		var direction:=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
+		if direction!=Vector2.ZERO:
+			offset-=direction*dt*680.0
+			clamp_pan()
+	if not atlas and not paused and not help and confirm=="" and g.result=="":
+		elapsed+=minf(.4,dt)*speed
+		while elapsed>=Sim.STEP:
+			elapsed-=Sim.STEP
+			g.step()
+		selected=selected.filter(func(id):return g.things.has(id) and g.seen(g.things[id]))
+		if place>=0 and filtered(WORKER).is_empty(): cancel()
+	if g.event!="":
+		if not muted:
+			var channel:=channels[audio_index%channels.size()]
+			channel.stream=sounds[g.event]
+			channel.play()
+			audio_index+=1
+		g.event=""
+	tag_time=maxf(0,tag_time-dt)
+	queue_redraw()
+
+func ids(kind: int) -> Array:
+	return g.things.keys().filter(func(id):return not g.things[id].red and g.things[id].kind==kind)
+
+func filtered(kind: int) -> Array:
+	return selected.filter(func(id):return g.things.has(id) and not g.things[id].red and g.things[id].kind==kind)
+
+func world(p: Vector2) -> Vector2: return (p-offset)/zoom
+func tile(p: Vector2) -> Vector2i: return Vector2i((p/CELL).floor())
+func loc(p: Vector2i) -> Vector2: return (Vector2(p)+Vector2(.5,.5))*CELL
+func foot(p:Sim.Piece) -> Vector2:
+	if p.kind>=WORKER: return loc(p.prev).lerp(loc(p.at),elapsed/Sim.STEP)
+	return Vector2(p.at.x+p.area.size.x*.5,p.area.end.y)*CELL
+func avatar_bounds(p:Sim.Piece) -> Rect2:
+	var size:=Vector2(62,65)
+	match p.kind:
+		HALL: size=Vector2(292,265) if p.red else Vector2(303,273)
+		FARM: size=Vector2(164,143)
+		BARRACKS: size=Vector2(206,161)
+		MINE: size=Vector2(215,185)
+		TREE: size=Vector2(113,122) if p.variant!=1 else Vector2(99,143)
+		WORKER: size=Vector2(49,64) if p.red else Vector2(47,59)
+		GUARD: size=Vector2(80,79)
+	return Rect2(foot(p)-Vector2(size.x*.5,size.y),size)
+
+func pick(p:Vector2) -> Sim.Piece:
+	var best:Sim.Piece
+	var depth:=-1.0
+	var dist:=INF
+	for a:Sim.Piece in g.things.values():
+		if not g.seen(a): continue
+		var b:=avatar_bounds(a)
+		if a.kind>=WORKER:
+			if not b.grow(3).has_point(p): continue
+			var d:=b.get_center().distance_to(p)
+			if d<dist:
+				dist=d
+				best=a
+		elif dist==INF and b.end.y>depth:
+			var shape:=b.grow_individual(-b.size.x*.09,-b.size.y*.18,-b.size.x*.09,0)
+			if shape.has_point(p) or a.area.has_point(tile(p)):
+				best=a
+				depth=b.end.y
+	return best
+
+func site() -> Vector2i:
+	return tile(world(point))-Vector2i(Vector2(Sim.SIZE[place])*.5)
+
+func ellipse(center:Vector2, radius:Vector2, color:Color, width:=0.0) -> void:
+	var pts:=PackedVector2Array()
+	for i in 33: pts.append(center+Vector2.from_angle(TAU*i/32)*radius)
+	if width>0: draw_polyline(pts,color,width,true)
+	else: draw_colored_polygon(pts,color)
+
+func caption(p:Vector2,s:String,size:int,color:Color,wide:=0.0) -> void:
+	var align:=HORIZONTAL_ALIGNMENT_CENTER if wide>0 else HORIZONTAL_ALIGNMENT_LEFT
+	var w:=wide if wide>0 else -1.0
+	draw_string_outline(FACE,p,s,align,w,size,4,Color("121719c0"))
+	draw_string(FACE,p,s,align,w,size,color)
+
+func sprite(idx:int,rect:Rect2,flip:=false,mod:=Color.WHITE) -> void:
+	if flip:
+		rect.size.x*=-1
+	draw_texture_rect_region(PEOPLE,rect,PRECT[idx],mod)
+
+func house(idx:int,rect:Rect2,mod:=Color.WHITE) -> void:
+	draw_texture_rect_region(HOUSES,rect,HREG[idx],mod)
+
+func show_house(k:int,r:Rect2,red:bool,tint:=Color.WHITE) -> void:
+	if red: draw_texture_rect_region(FORT,r,RED_RECT[k],tint)
+	else: house(k,r,tint)
+
+func show_tree(v:int,r:Rect2,tint:=Color.WHITE) -> void:
+	if v>=3: draw_texture_rect_region(GROVE,r,TREE_RECT[v-3],tint)
+	else: sprite(12+v,r,false,tint)
+
+func shadow(pt:Vector2,scale:Vector2) -> void:
+	ellipse(pt+Vector2(3,-2),scale,Color("25170b45"))
+	ellipse(pt+Vector2(2,-2),scale*.77,Color("26140852"))
+
+func draw_man(p:Sim.Piece,b:Rect2,tint:Color) -> void:
+	var pt:=foot(p)
+	var phase:=g.tick+elapsed/Sim.STEP
+	var moving:=p.at!=p.prev
+	var strike:=p.animation>g.tick
+	var left:=p.facing.x<=0
+	var bob:=sin(phase*.53+p.id)*1.2
+	if moving: bob=absf(sin(phase*PI))*3.0
+	b.position.y-=bob
+	if p.kind==GUARD:
+		var row:=4 if p.facing.y<0 else 0
+		var index:=1
+		if moving: index=[0,1,2,1][g.tick%4]
+		elif strike:
+			index=3
+			b.position+=Vector2(p.facing).normalized()*3
+		sprite(row+index,b,left==(row==4),tint)
+	elif p.kind==WORKER and not p.red:
+		var frame:=8
+		if p.cargo: frame=10 if p.cargo_kind==TREE else 11
+		elif strike: frame=9
+		b.size.x=42 if frame in [8,9] else 52
+		b.position.x=pt.x-b.size.x*.5
+		sprite(frame,b,not left,tint)
+	else:
+		var dir: String=["e","se","s","se","e","ne","n","ne"][posmod(roundi(Vector2(p.facing).angle()*4/PI),8)]
+		var animation:SpriteFrames=PEON if p.kind==WORKER else ENEMY
+		var state:="attack" if strike else ("walk" if moving else "idle")
+		if p.kind==WORKER:
+			if p.cargo>0: state="wood" if p.cargo_kind==TREE else "gold"
+			elif strike and p.task=="build": state="build"
+		var clip:=state+"_"+dir
+		var i:=floori(phase*1.6)%animation.get_frame_count(clip)
+		var tex:=animation.get_frame_texture(clip,i) as AtlasTexture
+		var dim:=tex.region.size*(.29 if p.kind==WORKER else .34)
+		var rect:=Rect2(pt-Vector2(dim.x*.5,dim.y),dim)
+		if left:
+			rect.size.x*=-1
+		draw_texture_rect_region(tex.atlas,rect,tex.region,tint)
+
+func fire(b:Rect2,n:int) -> void:
+	var t:=g.tick+elapsed/Sim.STEP
+	for i in n:
+		var f:=fposmod(.137*t+i*.618,1)
+		var flame:=b.position+Vector2(.22+.56*(i%3)/2.0,.64)*b.size
+		flame+=Vector2(8*sin(11*f+i),-58*f)
+		var r:=11*(1-f)
+		draw_circle(flame+Vector2(5,-32),r*1.7,Color(.16,.13,.11,.33*(1-f)))
+		draw_circle(flame,r,Color(1,.21,.01,.77))
+		draw_circle(flame+Vector2(0,3),r*.62,Color("ffdf60"))
+
+func draw_entity(p:Sim.Piece,hot:bool) -> void:
+	var pt:=foot(p)
+	var b:=avatar_bounds(p)
+	var chosen:=not atlas and selected.has(p.id)
+	var tone:=Color(1.65,.64,.52) if p.flash>g.tick else (Color(1.18,1.15,1.06) if hot else Color.WHITE)
+	var enemy:=p.red
+	var natural:=p.kind in [TREE,MINE]
+	var r:=Vector2(b.size.x*.42,b.size.y*(.145 if p.kind>=WORKER else .13))
+	shadow(pt-Vector2(0,r.y*.56),r)
+	if chosen or hot:
+		var c:=RED if enemy else (GOLD if natural else MINT)
+		ellipse(pt-Vector2(0,r.y*.34),r*1.09,Color("1e302caa"),4.3)
+		ellipse(pt-Vector2(0,r.y*.34),r*1.09,c,2.0)
+	if p.kind>=WORKER: draw_man(p,b,tone)
+	elif p.kind==TREE: show_tree(p.variant,b,tone)
+	elif p.progress<1:
+		var h:=b.size.x*.7
+		var frame:=Rect2(b.position.x,b.end.y-h,b.size.x,h)
+		if enemy: draw_texture_rect_region(FORT,frame,Rect2(629,946,307,290))
+		else: house(4,frame)
+		if p.progress>.3: show_house(p.kind,b,enemy,Color(1,1,1,(p.progress-.3)*1.4))
+		if not atlas: caption(Vector2(pt.x-65,pt.y-12),"施工 %d%%"%floori(p.progress*100),14,CREAM,130)
+	else:
+		show_house(p.kind,b,enemy,tone)
+		if not natural and p.hp < p.total*.62: fire(b,12 if p.hp<p.total*.3 else 6)
+		if chosen and p.rally!=Sim.INVALID:
+			draw_dashed_line(pt,loc(p.rally),MINT,2,7)
+			draw_circle(loc(p.rally),5,MINT)
+	if not atlas and ((p.hp<p.total and not natural) or hot or p.queue or p.progress<1):
+		var w:=46 if p.kind>=WORKER else 86
+		var bar:=Rect2(pt.x-w*.5,maxf(world(FIELD.position).y+6,b.position.y-6),w,6)
+		draw_rect(bar.grow(1.5),INK)
+		var f:=float(p.hp)/p.total
+		if p.queue:
+			var delay:int=Sim.RED_TIME if p.red and p.kind==BARRACKS else Sim.TIMES[WORKER if p.kind==HALL else GUARD]
+			f=float(p.trained)/(5*delay)
+		elif p.progress<1: f=p.progress
+		bar.size.x*=clampf(f,0,1)
+		draw_rect(bar,GOLD if p.progress<1 or p.queue or natural else (RED if enemy else MINT))
+
+# Mark valid cursor centers so players can find enough room without guessing.
+func draw_sites() -> void:
+	var stamp:=Vector3i(place,g.tick,g.revision)
+	if guide_stamp!=stamp:
+		guide_stamp=stamp
+		guides.clear()
+		var zone:=Sim.Map.BOUNDS
+		for y in range(zone.position.y,zone.end.y-Sim.SIZE[place].y+1):
+			for x in range(zone.position.x,zone.end.x-Sim.SIZE[place].x+1):
+				var c:=Vector2i(x,y)
+				if g.valid_site(place,c):
+					guides.append(loc(c+Vector2i(Vector2(Sim.SIZE[place])*.5)))
+	for center in guides:
+		draw_circle(center,4.7,Color("123625bc"))
+		draw_circle(center,2.9,MINT)
+
+func terrain(r:Rect2) -> void:
+	draw_texture_rect(ground_layer.get_texture(),r,false)
+
+func highlands() -> void:
+	for low:bool in [false,true]:
+		var features:=g.land.cliffs if low else g.land.ridges
+		var regions:=SCARPS if low else PEAKS
+		for i in features.size():
+			var rect:Rect2i=features[i]
+			var width:=rect.size.x*CELL.x+10
+			var h:=width*(.35 if low else .55)
+			var point_base:=Vector2(rect.position.x+rect.size.x*.5,rect.end.y)*CELL
+			shadow(point_base-Vector2(0,13),Vector2(width*.47,19 if low else 28))
+			draw_texture_rect_region(HIGHLANDS,Rect2(point_base-Vector2(width*.5,h-6),Vector2(width,h)),regions[i%2])
+	if g.land.bridge.has_area():
+		var center:=loc(g.land.bridge.get_center())
+		shadow(center+Vector2(0,25),Vector2(88,27))
+		draw_texture_rect_region(HIGHLANDS,Rect2(center-Vector2(96,42),Vector2(192,101)),DECKS[g.land.bridge_variant])
+
+func scenery() -> void:
+	for pos in g.land.grass:
+		var size:=Vector2(38,24) if pos.x%2==0 else Vector2(27,22)
+		var bounds:=Rect2(loc(pos)-size*.5,size)
+		if pos.y%3: draw_texture_rect_region(DETAILS,bounds,Rect2(945,647,303,269))
+		else: draw_texture_rect_region(GROVE,bounds,Rect2(17,792,333,244))
+	for pos in g.land.rocks:
+		var size:=Vector2(63,44)
+		var r:=Rect2(loc(pos)-size*Vector2(.5,.8),size)
+		if pos.y%4==0: draw_texture_rect_region(GROVE,Rect2(r.position-Vector2(0,34),Vector2(78,84)),Rect2(20,371,323,341))
+		elif pos.x%2: draw_texture_rect_region(GROVE,r,Rect2(740,440,326,232))
+		else: draw_texture_rect_region(DETAILS,r,Rect2(634,640,292,270))
+	for v:Vector2i in g.land.water:
+		if (v.x*31+v.y*23)%5==0 and not g.land.water.has(v+Vector2i.UP):
+			draw_texture_rect_region(DETAILS,Rect2(loc(v)-Vector2(19,28),Vector2(38,26)),Rect2(634,640,292,270))
+	highlands()
+	for red in [false,true]:
+		if red and (g.conquered or not g.keep_found): continue
+		var base:Sim.Map.Village=g.land.red if red else g.land.blue
+		var at:=loc(base.center+Vector2i(5*base.side,1))
+		var emblem:=Rect2(805,726,191,344) if red else Rect2(456,727,164,343)
+		draw_texture_rect_region(GROVE,Rect2(at-Vector2(18,85),Vector2(43,86)),emblem)
+
+func draw_world() -> void:
+	draw_set_transform(offset,0,Vector2.ONE*zoom)
+	terrain(Rect2(Vector2.ZERO,WORLD))
+	scenery()
+	for e in g.effects:
+		if not g.sight.sees(e.area): continue
+		var t:float=(g.tick+elapsed/Sim.STEP-e.age)/e.life
+		if t>=1: continue
+		var base:Vector2=Vector2(e.area.position.x+e.area.size.x*.5,e.area.end.y)*CELL
+		var fade:=Color(1,1,1,minf(1,3*(1-t)))
+		if e.style=="stump": sprite(15,Rect2(base-Vector2(24,32),Vector2(48,34)),false,fade)
+		if e.style=="ruin":
+			var w:float=e.area.size.x*32
+			house(5,Rect2(base.x-w*.5,base.y-w*.68,w,w*.68),fade)
+		if e.style=="fall":
+			ellipse(base,Vector2(22,7),Color(.17,.1,.08,.5*(1-t)))
+			var body:=Rect2(base-Vector2(30,28),Vector2(60,32))
+			if e.red:
+				var frames:SpriteFrames=PEON if e.kind==WORKER else ENEMY
+				var tex:=frames.get_frame_texture("fall_se",3) as AtlasTexture
+				draw_texture_rect_region(tex.atlas,body,tex.region,fade)
+			else: sprite(1 if e.kind==GUARD else 8,body,false,fade)
+	var hot:=pick(world(point)) if not atlas and place<0 and FIELD.has_point(point) else null
+	actors=[]
+	for actor:Sim.Piece in g.things.values():
+		if g.seen(actor) or (preview and not actor.red): actors.append(actor)
+	if not preview:
+		for memory:Sim.Piece in g.known.values():
+			if not g.sight.sees(memory.area): actors.append(memory)
+	actors.sort_custom(func(a,b):return foot(a).y < foot(b).y)
+	var visible_world:=Rect2(Vector2.ZERO,WORLD) if atlas else Rect2(world(FIELD.position),FIELD.size/zoom)
+	for p in actors:
+		if visible_world.intersects(avatar_bounds(p)): draw_entity(p,p==hot)
+	for e in g.effects:
+		if not g.sight.sees(e.area): continue
+		if e.style!="value": continue
+		var progress:float=(g.tick+elapsed/Sim.STEP-e.age)/e.life
+		if progress<1:
+			var origin:=loc(e.pos)
+			if e.kind<=BARRACKS: origin=loc(e.area.get_center())
+			var at:=origin-Vector2(50,42+30*progress)
+			caption(at,e.label,17,e.tint,100)
+	if not preview: draw_texture_rect(mist.paint(g.sight),Rect2(Vector2.ZERO,WORLD),false)
+	if not atlas and tag_time>0: ellipse(tag_pos,Vector2(24,13)*(1.2-tag_time),MINT,2)
+	if not atlas and place>=0:
+		draw_sites()
+		var corner:=site()
+		var tint:=MINT if g.valid_site(place,corner) and g.afford(place) else RED
+		var area:=Rect2(Vector2(corner)*CELL,Vector2(Sim.SIZE[place])*CELL)
+		draw_rect(area,Color(tint,.48))
+		draw_rect(area,tint,false,2)
+		for c in g.cells(Rect2i(corner,Sim.SIZE[place])):
+			draw_rect(Rect2(Vector2(c)*CELL,CELL),Color(INK,.31),false)
+		house(place,avatar_bounds(Sim.Piece.new(0,place,corner,Sim.SIZE[place])),Color(tint,.74))
+	draw_set_transform(Vector2.ZERO)
+	if not atlas and down and point.distance_to(start)>6:
+		var box:=Rect2(start,point-start).abs()
+		draw_rect(box,Color("92ffae39"))
+		draw_rect(box,MINT,false,1.5)
+
+
+func panel(rect:Rect2,bg:=INK,edge:=Color("b9945d"),rad:=6) -> void:
+	var style:=StyleBoxFlat.new()
+	style.bg_color=bg
+	style.border_color=edge
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(rad)
+	style.shadow_color=Color("0b0f1550")
+	style.shadow_size=3
+	style.shadow_offset=Vector2(0,2)
+	draw_style_box(style,rect)
+
+func text(pos:Vector2,s:String,size:int,c:=CREAM,w:=0.0) -> void:
+	draw_string(FACE,pos,s,HORIZONTAL_ALIGNMENT_CENTER if w>0 else HORIZONTAL_ALIGNMENT_LEFT,
+		w if w>0 else -1.0,size,c)
+
+func button(rect:Rect2,title:String,key:String,hint:="",active:=false,sz:=16) -> void:
+	var hot:=rect.has_point(point)
+	panel(rect,Color("835022") if active else (Color("30516a") if hot else Color("142637f8")),
+			GOLD if hot or active else Color("997e55"))
+	text(Vector2(rect.position.x,rect.get_center().y+sz*.38),title,sz,GOLD if hot else CREAM,rect.size.x)
+	zones.append([rect,key])
+	if hot: hover=hint
+
+func icon(k:String,c:Vector2) -> void:
+	var gold:=Color("ffdf91")
+	var paths:=[]
+	match k:
+		"gold":
+			for j in [Vector2(-5,4),Vector2(6,4),Vector2(.5,-3)]:
+				draw_colored_polygon(PackedVector2Array([c+j+Vector2(-7,3),c+j+Vector2(-4,-4),c+j+Vector2(4,-4),c+j+Vector2(7,3)]),Color("eda928"))
+				draw_line(c+j+Vector2(-4,-3),c+j+Vector2(4,-3),gold,3,true)
+		"wood":
+			for j in [Vector2(-5,-3),Vector2(3,3)]:
+				draw_line(c+j+Vector2(-6,5),c+j+Vector2(8,-6),Color("b96e33"),9,true)
+				draw_circle(c+j+Vector2(-6,5),5,Color("f7c884"))
+				draw_circle(c+j+Vector2(-6,5),2,Color("a4602a"))
+		"pop":
+			for x in [-6,6]:
+				draw_circle(c+Vector2(x,-5),4.5,gold)
+				ellipse(c+Vector2(x,5),Vector2(5.6,5),gold)
+		"move": paths=[[[-11,12],[10,-10]], [[-6,-10],[10,-10],[10,6]]]
+		"attack":
+			paths=[[[-12,12],[11,-11],[8,-4]],[[-12,3],[-3,12]],[[12,12],[-11,-11],[-8,-4]],[[3,12],[12,3]]]
+		"hold": paths=[[[-11,-9],[0,-13],[11,-9],[9,5],[0,13],[-9,5],[-11,-9]],[[0,-7],[0,7]]]
+		"stop": draw_rect(Rect2(c-Vector2(9,9),Vector2(18,18)),gold)
+		"build":
+			paths=[[[-10,12],[5,-5]],[[-3,-11],[11,1],[8,5],[-7,-7],[-2,-11]]]
+		"work":
+			paths=[[[-10,11],[6,-7]],[[-8,-12],[1,-11],[11,-2],[13,6]]]
+		"star":
+			var points:=PackedVector2Array()
+			for i in 8:
+				points.append(c+Vector2.from_angle(i*PI/4.0)*Vector2(13,16)*(1 if i%2==0 else .28))
+			draw_colored_polygon(points,CREAM)
+	for part in paths:
+		var line:=PackedVector2Array()
+		for pos in part: line.append(c+Vector2(pos[0],pos[1]))
+		draw_polyline(line,gold,3,true)
+
+func costs(k:int) -> String:
+	return "%d 金  %d 木"%Sim.COST[k]
+
+func building_btn(x:int,k:int,key:String) -> void:
+	var r:=Rect2(x,624,147,78)
+	button(r,"","site%d"%k,"選擇空地建造，右鍵取消",place==k)
+	house(k,Rect2(x+7,638,51,49))
+	text(Vector2(x+63,652),Sim.NAMES[k],16)
+	text(Vector2(x+62,678),costs(k),12,GOLD if g.afford(k) else RED)
+	text(Vector2(x+127,641),key,11,MUTED)
+
+func map_to_overview(p:Vector2) -> Vector2: return MAP.position+MAP.size*p/WORLD
+
+func hud_map() -> void:
+	panel(MAP.grow(5))
+	terrain(MAP)
+	draw_rect(MAP,Color("19251a64"))
+	for rect:Rect2i in g.land.ridges+g.land.cliffs:
+		draw_rect(Rect2(map_to_overview(Vector2(rect.position)*CELL),MAP.size*Vector2(rect.size)/Sim.W),Color("908579"))
+	if g.land.bridge.has_area():
+		draw_rect(Rect2(map_to_overview(loc(g.land.bridge.get_center()))-Vector2(5,2),Vector2(10,4)),GOLD)
+	for a:Sim.Piece in actors:
+		var pos:=map_to_overview(foot(a))
+		if a.kind==TREE: draw_circle(pos,3,Color("23572d"))
+		else:
+			var color:=Color("ff6543") if a.red else (Color("ffe465") if a.kind==MINE else Color("6dbfff"))
+			draw_circle(pos,4 if a.kind<WORKER else 2.6,INK)
+			draw_circle(pos,3 if a.kind<WORKER else 1.9,color)
+	draw_texture_rect(mist.paint(g.sight),MAP,false)
+	draw_rect(Rect2(map_to_overview(world(FIELD.position)),MAP.size*FIELD.size/WORLD/zoom),CREAM,false,1.5)
+	zones.append([MAP.grow(6),"map"])
+
+func hud_selection() -> void:
+	panel(Rect2(204,614,478,96),Color("0c1b2bf7"))
+	if selected.is_empty():
+		text(Vector2(224,652),"河谷守望",22,GOLD)
+		text(Vector2(224,685),"點選或框選部隊，右鍵下令",16,MUTED)
+		button(Rect2(700,635,146,54),"選擇農民  F","workers")
+		button(Rect2(854,635,146,54),"全體盾衛  G","guards")
+		return
+	var p:Sim.Piece=g.things[selected[0]]
+	var k:=p.kind
+	var work:=filtered(WORKER).size()
+	var guard:=filtered(GUARD).size()
+	var title:String=Sim.RED_NAMES[k] if p.red else Sim.NAMES[k]
+	if selected.size()>1:
+		title=("混合部隊" if work and guard else title)+" × %d"%selected.size()
+	panel(Rect2(215,624,77,76),SLATE)
+	var face_rect:=Rect2(219,628,69,68)
+	if k<=MINE: show_house(k,face_rect,p.red)
+	elif p.red:
+		var frames:SpriteFrames=PEON if k==WORKER else ENEMY
+		var a:=frames.get_frame_texture("idle_se",0) as AtlasTexture
+		draw_texture_rect_region(a.atlas,face_rect,a.region)
+	elif k==TREE: show_tree(p.variant,face_rect)
+	else: sprite(8 if k==WORKER else 1,face_rect)
+	var hp:=0
+	var total:=0
+	for id in selected:
+		hp+=g.things[id].hp
+		total+=g.things[id].total
+	text(Vector2(306,648),title,19,CREAM)
+	draw_rect(Rect2(306,659,150,16),Color("080f1b"))
+	draw_rect(Rect2(307,660,148.*hp/total,14),Color("289760") if not p.red else Color("b54a33"))
+	caption(Vector2(306,672),"%d / %d"%[hp,total],12,CREAM,150)
+	var desc: String={"idle":"待命","move":"移動","build":"施工或維修","return":"搬運資源",
+		"gather":"採集","attack":"攻擊","hold":"駐守","scout":"沿路偵察","assault":"進攻主堡"}.get(p.task,"")
+	if p.red:
+		if k<=BARRACKS:
+			desc=["敵方指揮中心","供應敵軍人口","訓練赤牙戰士"][k]
+			if p.queue: desc="訓練中"
+			if p.progress<1: desc="施工 %d%%"%floori(p.progress*100)
+		if k==RAIDER:
+			desc="進攻中" if p.deployed else ("駐防中 · 兵營加成" if g.count(BARRACKS,true,true)>0 else "駐防中")
+		text(Vector2(306,696),desc,13,RED)
+		text(Vector2(477,654),"赤牙氏族",17,RED)
+		text(Vector2(477,685),"視野內戰士  × %d"%visible_count(RAIDER),15,MUTED)
+		button(Rect2(702,632,215,62),"盾衛集火目標","focus","命令全軍進攻此目標")
+		button(Rect2(932,632,196,62),"進攻主堡  X" if g.keep_found else "偵察進軍  X","assault","盾衛沿路迎敵")
+		return
+	if k<=BARRACKS:
+		desc=["訓練農民","人口 +6","訓練盾衛"][k]
+		if p.progress<1: desc="施工 %d%%"%floori(p.progress*100)
+		elif p.queue: desc="訓練中 × %d"%p.queue if g.pop()<=g.cap() else "人口不足，訓練暫停"
+	elif k==MINE or k==TREE: desc="剩餘資源"
+	elif selected.size()>1: desc="農民 %d  ·  盾衛 %d"%[work,guard]
+	text(Vector2(306,696),desc,13,MUTED)
+	if k in [GUARD,WORKER]:
+		for i in mini(8,selected.size()):
+			var id:int=selected[i]
+			var a:Sim.Piece=g.things[id]
+			var r:=Rect2(475+47*(i%4),622+41*floori(i/4.0),42,39)
+			button(r,"","unit%d"%id,Sim.NAMES[a.kind]+"  ·  單獨選取")
+			sprite(8 if a.kind==WORKER else 1,r.grow(-3))
+			draw_rect(Rect2(r.position.x+2,r.end.y-4,38.*a.hp/a.total,3),MINT)
+	elif k<=BARRACKS:
+		text(Vector2(479,655),"右鍵設定集結點" if k!=FARM and p.progress>=1 else "選農民右鍵施工或維修",15,MUTED)
+		if p.queue: button(Rect2(479,665,174,32),"取消訓練並退款","refund")
+	if work:
+		building_btn(696,FARM,"1")
+		building_btn(851,BARRACKS,"2")
+		building_btn(1006,HALL,"3")
+		button(Rect2(1160,624,108,78),"採集  E","work","再點金礦或樹木，也可直接右鍵下令",action=="work")
+	elif guard:
+		panel(Rect2(699,618,202,90),Color("0c1b2be0"))
+		text(Vector2(710,643),"隊形",15,GOLD)
+		text(Vector2(758,643),["方陣","橫隊","楔形"][g.formations],15,CREAM)
+		for i in 3:
+			var r:=Rect2(704+i*66,655,59,46)
+			button(r,"","shape%d"%i,["方陣","橫隊","楔形"][i]+" · 下一次移動生效",i==g.formations)
+			for j in 6:
+				var delta:=Vector2((j%3-1)*12,(floori(j/3.0)-.5)*12)
+				if i==1: delta=Vector2((j-2.5)*7.8,0)
+				if i==2: delta=Vector2((j-2.5)*7.5,absf(j-2.5)*8-9)
+				draw_circle(r.get_center()+delta,2.9,CREAM)
+		button(Rect2(914,632,153,62),"守住前線  C","defend","在主城通往敵營的路上集結")
+		if not g.conquered:
+			button(Rect2(1078,632,179,62),"進攻主堡  X" if g.keep_found else "偵察進軍  X","assault","盾衛前往敵營，沿路迎敵")
+		else: button(Rect2(1078,632,179,62),"建造兵營  B","barracks")
+	elif k<=BARRACKS:
+		if k!=FARM and p.progress>=1:
+			var who:=WORKER if k==HALL else GUARD
+			button(Rect2(697,632,226,62),"訓練%s  T"%Sim.NAMES[who],"train",costs(who)+"  ·  %d 秒"%Sim.TIMES[who])
+			panel(Rect2(932,632,152,62),Color("0c1b2be0"))
+			text(Vector2(932,668),costs(who),16,GOLD,152)
+		elif p.progress<1 or p.hp<p.total:
+			button(Rect2(697,632,198,62),"派農民施工維修","assign")
+		button(Rect2(1094,632,159,62),"拆除建築","demolish","拆除後回收部分資源")
+	elif k in [TREE,MINE]:
+		button(Rect2(697,632,198,62),"派農民採集","assign")
+
+func visible_count(kind:int) -> int:
+	var n:=0
+	for p:Sim.Piece in actors:
+		if p.kind==kind: n+=1
+	return n
+
+func hud() -> void:
+	zones.clear()
+	hover=""
+	panel(Rect2(-3,-4,1286,54),Color("091726"),GOLD,0)
+	panel(Rect2(-3,558,1286,167),INK,Color("b9945d"),0)
+	button(Rect2(14,565,72,35),"我方","home","Home · 王國城鎮")
+	button(Rect2(94,565,72,35),"全圖","overview","V · 俯瞰地圖",zoom<=FULL)
+	if g.keep_found:
+		button(Rect2(174,565,72,35),"敵營","enemy_base","End · 赤牙營地")
+	else:
+		text(Vector2(170,588),"%d%%"%floori(g.sight.discovered*100./4096),15,MUTED,70)
+	if g.land.bridge.has_area():
+		button(Rect2(248,565,117,35),"只走陸路 J" if g.avoid_bridge else "允許過橋 J","detour","切換過橋或繞行，適用全體我軍",g.avoid_bridge,14)
+	text(Vector2(976,588),"地圖 %05d"%g.land.number,15,MUTED)
+	button(Rect2(1107,565,154,35),"隨機換圖  N","new_map","換圖會結束目前戰局")
+	icon("star",Vector2(29,24))
+	text(Vector2(54,33),"王國邊境",23,GOLD)
+	for i in 3:
+		var x:=205+i*111
+		icon(["gold","wood","pop"][i],Vector2(x,25))
+		text(Vector2(x+21,32),[str(g.gold),str(g.wood),"%d/%d"%[g.pop(),g.cap()]][i],19)
+		zones.append([Rect2(x-16,0,105,47),"info"])
+		if zones.back()[0].has_point(point): hover=["黃金","木材","人口含訓練佇列 / 上限"][i]
+	var attack_text:="第 %d / 3 波"%maxi(1,g.wave)
+	if g.wave==0: attack_text="整備中"
+	if g.remaining>0: attack_text="下波  %d 秒"%ceili(g.remaining*.2)
+	if g.wave>=3 and not g.attackers: attack_text="反攻時機"
+	if g.conquered: attack_text="河谷統一"
+	text(Vector2(521,31),attack_text,16,CREAM,126)
+	if g.conquered: text(Vector2(676,31),"已攻克",17,MINT)
+	elif g.attackers>0: text(Vector2(667,31),"看見敵軍 %d"%visible_count(RAIDER),17,RED)
+	elif g.wave<3:
+		var waiting:bool=g.wave>0 and g.remaining>0 and g.reserve()<Sim.WAVES[g.wave]
+		if waiting:
+			text(Vector2(652,31),"敵軍集結中",16,GOLD,115)
+		else:
+			button(Rect2(657,7,111,36),"迎戰  ▶","wave","立刻迎戰",true)
+	else: button(Rect2(657,7,111,36),"進攻  X" if g.keep_found else "偵察  X","assault","攻下赤牙主堡",true)
+	button(Rect2(798,7,75,36),"×%d"%int(speed),"speed","遊戲速度")
+	button(Rect2(881,7,84,36),"繼續" if paused else "暫停","pause","空白鍵")
+	button(Rect2(973,7,79,36),"靜音" if muted else "音效","sound","切換音效")
+	button(Rect2(1060,7,90,36),"玩法  ?","help")
+	button(Rect2(1158,7,107,36),"重新開始","restart")
+	for i in 6:
+		var key:String=["move","attack","hold","stop","build","work"][i]
+		var r:=Rect2(12,79+i*61,54,54)
+		button(r,"",key,["移動 M","集中攻擊 A","原地防禦 D","停止 S","建造 · 選取農民 F","採集或維修 E"][i],action==key)
+		icon(key,r.get_center())
+	button(Rect2(12,455,55,41),"農民","workers","F · 全選農民",false,14)
+	button(Rect2(12,504,55,41),"盾衛","guards","G · 全選盾衛",false,14)
+	hud_map()
+	hud_selection()
+	var tip:="按 X 沿路偵察　·　山崖會遮擋視野"
+	if g.wave>0 or g.alarm: tip="守住三波來敵　·　或攻下赤牙主堡"
+	if not selected.is_empty() and g.things[selected[0]].red:
+		tip="摧毀兵營可中斷補兵，並解除赤牙駐軍的加成"
+	if g.wave==3 and not g.attackers: tip="守住河谷　·　按 X 偵察或反攻"
+	if g.conquered: tip="全境平定　·　可繼續建造"
+	if filtered(WORKER).size()>0: tip="右鍵採集或維修　·　下方選擇建築，左鍵放置"
+	if g.count(HALL)==0: tip="城鎮中心被毀，按 3 派農民重建"
+	if g.tick<g.note_time: tip=g.note
+	if paused: tip="已暫停　·　按空白鍵繼續"
+	if action!="": tip={"move":"點地面移動","attack":"點敵人集火","work":"點金礦、樹木或待修建築"}.get(action,"")+"　·　右鍵取消"
+	if place>=0:
+		var reason:=g.site_problem(place,site())
+		tip="建造"+Sim.NAMES[place]+"　·　點綠點放置　·　右鍵取消"
+		if reason!="": tip=reason+"　·　點綠點放置"
+		if guides.is_empty(): tip="空地不足，請先移開部隊或伐木　·　右鍵取消"
+	if hover!="": tip=hover
+	var tw:=FACE.get_string_size(tip,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+39
+	panel(Rect2(640-tw*.5,563,tw,35),Color("0c1928e1"),Color("c49d60ca"))
+	text(Vector2(640-tw*.5,587),tip,15,CREAM,tw)
+	if help or confirm!="" or g.result!="": modal()
+
+func modal() -> void:
+	zones.clear()
+	draw_rect(Rect2(Vector2.ZERO,VIEW),Color("071323a1"))
+	var panel_rect:=Rect2(342,153,596,385) if help else Rect2(369,222,542,248)
+	panel(panel_rect,INK,GOLD,11)
+	if help:
+		text(Vector2(342,201),"河谷守望　·　山河遭遇戰",24,GOLD,596)
+		var lines:=["1    指揮藍軍，守住三波進攻或攻下赤牙主堡。",
+			"2    選農民後右鍵點樹木或金礦。按 F 可全選農民。",
+			"3    按 1 蓋農舍、2 蓋兵營。選兵營按 T 訓練盾衛。",
+			"4    按 G 選盾衛。C 守前線，X 沿路偵察並進攻主堡。",
+			"5    按「迎戰」或突襲敵營開戰。兩波之間可整備 60 秒。",
+			"6    山崖遮蔽視野。按 J 切換過橋或繞行，暗處只留地形記憶。",
+			"V 看全圖　·　點小地圖定位　·　滾輪縮放　·　方向鍵平移"]
+		for i in lines.size(): text(Vector2(368,239+32*i),lines[i],16,MUTED if i==6 else CREAM)
+		button(Rect2(535,468,210,45),"回到村莊","close","",true)
+	else:
+		var title:="重新開始？" if confirm=="restart" else "確定拆除這棟建築？"
+		var sub:="本局進度將清除" if confirm=="restart" else "工地退回 75% 資源，完工建築退回 35%"
+		if confirm=="new_map":
+			title="換一張隨機地圖？"
+			sub="本局進度會清除，雙方起始位置與地形將重新配置"
+		if g.result!="":
+			title=("攻下赤牙主堡！" if g.conquered else "河谷守住了！") if g.result=="won" else "村莊失守"
+			sub="擊敗 %d 名敵人　·　建成 %d 棟　·　訓練 %d 人"%[g.slain,g.built,g.recruited]
+		text(Vector2(369,284),title,30,GOLD,542)
+		text(Vector2(369,329),sub,17,CREAM,542)
+		if g.result!="lost":
+			button(Rect2(420,377,191,52),("繼續建造" if g.conquered else "繼續反攻") if g.result=="won" else "取消","close")
+		button(Rect2(666 if g.result!="lost" else 545,377,191,52),"再玩一局" if g.result!="" else "確認","yes","",true)
+
+func show_chart() -> void:
+	if atlas: return
+	previous_zoom=zoom
+	previous_offset=offset
+	atlas=true
+	down=false
+	pan=false
+	minimap_drag=false
+	zoom=ATLAS.size.x/WORLD.x
+	offset=ATLAS.position
+
+func leave_chart() -> void:
+	if not atlas: return
+	atlas=false
+	preview=false
+	started=true
+	zoom=previous_zoom
+	offset=previous_offset
+
+func focus_base(center:Vector2i) -> void:
+	zoom=.92
+	offset=FIELD.get_center()-loc(center)*zoom
+	clamp_pan()
+
+func compass(pos:Vector2i) -> String:
+	var y:="北" if pos.y<24 else ("南" if pos.y>39 else "")
+	var x:="西" if pos.x<24 else ("東" if pos.x>39 else "")
+	return (x+y+"方") if x+y!="" else "中央"
+
+func side_card(x:int, red:bool) -> void:
+	var base:Sim.Map.Village=g.land.red if red else g.land.blue
+	var accent:=Color("ff9a76") if red else Color("82c8ff")
+	var tint:=Color("371d21") if red else Color("122d45")
+	var r:=Rect2(x+10,84,188,318)
+	panel(r,tint,Color(accent,.65),9)
+	text(Vector2(x,118),"赤牙氏族" if red else "星鐵王國",22,accent,208)
+	if red and not g.keep_found:
+		text(Vector2(x,146),"敵軍   ·   位置未知",15,CREAM,208)
+		show_house(HALL,Rect2(x+27,163,154,142),true,Color(.52,.55,.61))
+		text(Vector2(x,334),"發現主堡後可定位",15,CREAM,208)
+		text(Vector2(x,374),"X   派盾衛偵察",16,accent,208)
+		return
+	text(Vector2(x,146),("敵軍" if red else "我方")+"   ·   "+compass(base.center),15,CREAM,208)
+	show_house(HALL,Rect2(x+27,163,154,142),red)
+	var coords:="起始地  ( %d , %d )"%[base.center.x,base.center.y]
+	text(Vector2(x,334),"主堡已陷落" if red and g.conquered else coords,15,CREAM,208)
+	button(Rect2(x+25,349,158,38),"查看敵營  End" if red else "前往主城  Home","enemy_base" if red else "home","",false,14)
+
+func chart() -> void:
+	zones.clear()
+	hover=""
+	draw_rect(Rect2(0,0,1280,64),INK)
+	draw_rect(Rect2(0,64,208,656),INK)
+	draw_rect(Rect2(1072,64,208,656),INK)
+	draw_rect(Rect2(208,712,864,8),INK)
+	draw_rect(ATLAS.grow(1),GOLD,false,2)
+	icon("star",Vector2(30,31))
+	text(Vector2(56,40),"王國邊境",23,GOLD)
+	text(Vector2(207,40),"山河遭遇戰",21,CREAM)
+	text(Vector2(358,39),"64 × 64",18,GOLD)
+	text(Vector2(484,39),"地圖編號  %05d"%g.land.number,16,MUTED)
+	if not started:
+		button(Rect2(642,12,118,40),"查看迷霧" if preview else "地形預覽","survey")
+	else:
+		text(Vector2(628,39),"探索  %d%%"%floori(g.sight.discovered*100./4096),16,MINT,140)
+	button(Rect2(772,12,153,40),"隨機換圖  N","new_map")
+	button(Rect2(940,12,211,40),"開始遊戲  ▶" if not started else "返回戰場  V","play","",true,17)
+	button(Rect2(1166,12,97,40),"玩法  ?","help")
+	side_card(0,false)
+	side_card(1072,true)
+	text(Vector2(24,454),"地形預覽" if preview else "已探索區域",19,GOLD)
+	draw_line(Vector2(24,468),Vector2(178,468),Color("60533e"),1)
+	house(MINE,Rect2(23,482,44,39))
+	text(Vector2(79,510),"金礦  × %d"%visible_count(MINE),15)
+	show_tree(0,Rect2(26,536,37,40))
+	text(Vector2(79,563),"樹木  × %d"%visible_count(TREE),15)
+	draw_circle(Vector2(44,611),14,Color("278797"))
+	draw_arc(Vector2(44,611),14,0,TAU,32,Color("7ae2df"),1.5,true)
+	text(Vector2(79,617),"河流與湖泊",15)
+	var crossing:String=["石橋","木橋"][g.land.bridge_variant] if g.land.bridge.has_area() else "無橋"
+	text(Vector2(24,658),crossing+"   ·   兩條陸路",15,MINT)
+	var mode:="J   只走陸路" if g.avoid_bridge else "J   允許過橋"
+	text(Vector2(24,687),mode if g.land.bridge.has_area() else "沿河岸繞行",15,GOLD if g.avoid_bridge else MUTED)
+	text(Vector2(1096,454),"勝利條件",19,GOLD)
+	draw_line(Vector2(1096,468),Vector2(1253,468),Color("60533e"),1)
+	text(Vector2(1096,505),"擊退三波進攻",16)
+	text(Vector2(1096,537),"或摧毀赤牙主堡",16)
+	text(Vector2(1096,598),"開戰後迷霧生效" if preview else "暗處保留地形記憶",15,MUTED)
+	text(Vector2(1096,626),"滾輪縮放",15,MUTED)
+	text(Vector2(1096,654),"方向鍵平移",15,MUTED)
+	text(Vector2(1096,682),"V  切換全圖",15,MUTED)
+	if help or confirm!="" or g.result!="": modal()
+
+func _draw() -> void:
+	draw_world()
+	if atlas: chart()
+	else: hud()
+
+
+func cancel() -> void:
+	action=""
+	place=-1
+	confirm=""
+	help=false
+
+func roll_map() -> void:
+	var number:=randi_range(10000,99999)
+	if number==g.land.number: number=10000+(number-9999)%90000
+	restart(number)
+
+func activate(key:String) -> void:
+	var primary:Sim.Piece=g.things.get(selected[0]) if not selected.is_empty() else null
+	if key=="yes":
+		if confirm=="demolish" and primary and g.result=="":
+			g.destroy(primary,true)
+			selected=[]
+		elif confirm=="new_map": roll_map()
+		else: restart(g.land.number)
+		cancel()
+		return
+	if key=="close":
+		if g.result=="won": g.result=""
+		cancel()
+		return
+	if help or confirm!="" or g.result!="": return
+	if key=="new_map":
+		if atlas and not started: roll_map()
+		else: confirm="new_map"
+		return
+	if key=="survey" and atlas and not started:
+		preview=not preview
+		return
+	if key=="detour":
+		if g.land.bridge.has_area():
+			g.avoid_bridge=not g.avoid_bridge
+			g.alert("我軍避開橋梁，沿陸路繞行" if g.avoid_bridge else "我軍可通過橋梁")
+		else: g.alert("這張地圖沒有橋梁")
+		return
+	if key=="enemy_base" and not g.keep_found:
+		g.alert("尚未發現敵營，按 X 派盾衛偵察")
+		return
+	if key=="overview":
+		if atlas: leave_chart()
+		else: show_chart()
+		return
+	if key=="help":
+		help=true
+		return
+	if atlas: leave_chart()
+	if key=="play": return
+	if key in ["map","enemy_base","home"]:
+		if key=="map":
+			minimap_drag=true
+			look_map()
+		else:
+			focus_base(g.land.blue.center if key=="home" else g.land.red.center)
+		return
+	cancel()
+	match key:
+		"restart": confirm="restart"
+		"wave":
+			g.start_wave()
+			paused=false
+		"pause": paused=not paused
+		"speed": speed=2 if speed==1 else 1
+		"sound": muted=not muted
+		"guards": selected=ids(GUARD)
+		"workers","build": selected=ids(WORKER)
+		"move","attack","work":
+			if key=="work" and filtered(WORKER).is_empty(): selected=ids(WORKER)
+			if selected.is_empty(): g.alert("請先選取部隊")
+			else: action=key
+		"hold","stop":
+			for id in selected:
+				var p:Sim.Piece=g.things[id]
+				if not p.red and p.kind in [GUARD,WORKER]:
+					p.stop()
+					if key=="hold": p.task="hold"
+			g.alert("原地防禦" if key=="hold" else "已停止")
+		"train","refund": g.recruit(primary,key=="refund")
+		"demolish":
+			if primary and not primary.red and primary.kind<=BARRACKS: confirm="demolish"
+		"defend":
+			if filtered(GUARD).is_empty(): selected=ids(GUARD)
+			g.order(filtered(GUARD),g.defense_point())
+			g.alert("盾衛在主城前方集結")
+		"assign":
+			if primary:
+				var a:=worker_for(primary.at)
+				if a:
+					selected=[a.id]
+					g.order(selected,primary.at,primary.id)
+		"assault","focus":
+			if filtered(GUARD).is_empty(): selected=ids(GUARD)
+			if filtered(GUARD).is_empty(): g.alert("請先訓練盾衛")
+			elif key=="focus" and primary and primary.red: g.order(filtered(GUARD),primary.at,primary.id)
+			else: g.assault(filtered(GUARD))
+		_:
+			if key.begins_with("shape"):
+				g.formations=int(key.right(1))
+			if key.begins_with("site") or key=="barracks":
+				var k:=BARRACKS if key=="barracks" else int(key.right(1))
+				if filtered(WORKER).is_empty():
+					var a:=worker_for(g.land.blue.gate)
+					if a: selected=[a.id]
+				if filtered(WORKER).is_empty(): g.alert("請先訓練農民")
+				elif not g.afford(k): g.alert("資源不足，需要 "+costs(k))
+				else: place=k
+			if key.begins_with("unit"): selected=[int(key.substr(4))]
+
+func worker_for(at:Vector2i) -> Sim.Piece:
+	var best:Sim.Piece
+	var best_dist:=100000
+	for id in ids(WORKER):
+		var p:Sim.Piece=g.things[id]
+		var d:=p.near(at)+(0 if p.task=="idle" else 40)
+		if d<best_dist:
+			best=p
+			best_dist=d
+	return best
+
+func clamp_pan() -> void:
+	var lower:=FIELD.end-WORLD*zoom
+	offset=offset.clamp(lower.min(FIELD.position),FIELD.position)
+
+func focus_at(where:Vector2) -> void:
+	zoom=maxf(zoom,1.0)
+	offset=FIELD.get_center()-where*zoom
+	clamp_pan()
+
+func look_map() -> void:
+	focus_at((point-MAP.position)/MAP.size*WORLD)
+
+func command() -> void:
+	var p:=world(point)
+	var target:=pick(p)
+	if action=="move": target=null
+	if action=="attack" and (not target or not target.red):
+		g.alert("請點選赤牙部隊或建築")
+		return
+	g.order(selected,tile(p),target.id if target else 0)
+	tag_pos=p
+	tag_time=.76
+	cancel()
+
+func click(additive:bool,twice:bool) -> void:
+	var p:=world(point)
+	if place>=0:
+		if g.build(place,site(),selected): cancel()
+		return
+	if action!="":
+		command()
+		return
+	var a:=pick(p)
+	if a and not a.red and twice and a.kind in [GUARD,WORKER]: selected=ids(a.kind)
+	elif a and not a.red and additive and a.kind in [GUARD,WORKER]:
+		selected=filtered(GUARD)+filtered(WORKER)
+		if selected.has(a.id): selected.erase(a.id)
+		else: selected.append(a.id)
+	elif a: selected=[a.id]
+	else: selected.clear()
+
+var double_press:=false
+func _input(e:InputEvent) -> void:
+	if not g: return
+	var locked:=help or confirm!="" or g.result!=""
+	if e is InputEventKey and e.pressed and not e.echo:
+		if e.keycode==KEY_ESCAPE:
+			if locked: activate("close")
+			elif atlas: leave_chart()
+			elif place>=0 or action!="": cancel()
+			else: selected=[]
+			return
+		if locked: return
+		if e.keycode>=KEY_4 and e.keycode<=KEY_9:
+			if e.ctrl_pressed:
+				groups[e.keycode]=selected.duplicate()
+				g.alert("已設定編隊 %d"%(e.keycode-KEY_0))
+			elif groups.has(e.keycode):
+				cancel()
+				selected=groups[e.keycode].filter(func(id):return g.things.has(id) and g.seen(g.things[id]))
+		var keys:={KEY_J:"detour",KEY_N:"new_map",KEY_ENTER:"play",KEY_V:"overview",KEY_HOME:"home",KEY_END:"enemy_base",KEY_X:"assault",KEY_SPACE:"pause",KEY_F:"workers",KEY_G:"guards",KEY_C:"defend",KEY_S:"stop",KEY_D:"hold",
+			KEY_A:"attack",KEY_E:"work",KEY_M:"move",KEY_1:"site1",KEY_2:"site2",KEY_3:"site0",
+			KEY_T:"train",KEY_B:"barracks",KEY_H:"help",KEY_R:"restart",KEY_DELETE:"demolish"}
+		if keys.has(e.keycode): activate(keys[e.keycode])
+	if e is InputEventMouseMotion:
+		point=e.position
+		if pan:
+			offset+=e.relative
+			clamp_pan()
+		if minimap_drag: look_map()
+	if not e is InputEventMouseButton: return
+	point=e.position
+	if atlas:
+		if not e.pressed: return
+		if e.button_index==MOUSE_BUTTON_LEFT:
+			for zone in zones:
+				if zone[0].has_point(point):
+					activate(zone[1])
+					return
+		if not locked and ATLAS.has_point(point) and e.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_WHEEL_UP]:
+			var pos:=world(point)
+			leave_chart()
+			focus_at(pos)
+		return
+	if e.button_index==MOUSE_BUTTON_MIDDLE:
+		pan=e.pressed
+		return
+	if e.button_index==MOUSE_BUTTON_LEFT and not e.pressed:
+		minimap_drag=false
+		if not down: return
+		down=false
+		if locked: return
+		if not FIELD.has_point(point) and (action!="" or place>=0): return
+		if start.distance_to(point)<7 or action!="" or place>=0:
+			click(e.shift_pressed,double_press)
+		else:
+			var area:=Rect2(world(start),world(point)-world(start)).abs()
+			selected=filtered(GUARD)+filtered(WORKER) if e.shift_pressed else []
+			for p:Sim.Piece in g.things.values():
+				if not p.red and p.kind in [GUARD,WORKER] and (area.has_point(avatar_bounds(p).get_center()) or area.has_point(foot(p))) and not selected.has(p.id):
+					selected.append(p.id)
+		return
+	if not e.pressed: return
+	if e.button_index==MOUSE_BUTTON_LEFT:
+		for zone in zones:
+			if zone[0].has_point(point):
+				activate(zone[1])
+				return
+		if not locked and FIELD.has_point(point):
+			down=true
+			start=point
+			double_press=e.double_click
+	elif not locked:
+		if e.button_index==MOUSE_BUTTON_RIGHT:
+			if action!="" or place>=0: cancel()
+			elif MAP.has_point(point): g.order(selected,tile((point-MAP.position)/MAP.size*WORLD))
+			elif FIELD.has_point(point): command()
+		elif e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			if not FIELD.has_point(point): return
+			var old:=world(point)
+			zoom=clampf(zoom+(.18 if e.button_index==MOUSE_BUTTON_WHEEL_UP else -.18),FULL,2.3)
+			offset=point-old*zoom
+			clamp_pan()

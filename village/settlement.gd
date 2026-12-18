@@ -1,0 +1,820 @@
+extends RefCounted
+## Grid simulation for a generated woodland. Rendering interpolates between committed steps.
+const Flow = preload("res://flow.gd")
+const STEP := 0.2
+const Map = preload("res://wilderness.gd")
+const W := Map.SIDE
+const H := Map.SIDE
+var land:Map
+const Vision=preload("res://vision.gd")
+var sight:Vision
+var known:Dictionary={}
+var keep_found:=false
+var avoid_bridge:=false
+var dry_graph:Flow
+var dry_fields:Dictionary={}
+const RED_NAMES := ["赤牙主堡","赤牙獸欄","赤牙兵營","金礦","樹木","赤牙苦工","盾衛","赤牙戰士"]
+const RED_COST := [55,10]
+const RED_TIME := 4
+const INVALID := Vector2i(-99,-99)
+enum { HALL, FARM, BARRACKS, MINE, TREE, WORKER, GUARD, RAIDER }
+const NAMES := ["城鎮中心","農舍","兵營","金礦","樹木","農民","王國盾衛","赤牙戰士"]
+const SIZE := [Vector2i(8,5),Vector2i(5,3),Vector2i(6,4),Vector2i(6,4),Vector2i(2,2)]
+const COST := [[200,160],[80,65],[140,90],[0,0],[0,0],[55,0],[80,10]]
+const TIMES := [18,9,13,0,0,6,8]
+const HEALTH := [1150,360,670,2200,100,74,160,116]
+const WAVES := [5,8,12]
+const GAME_LIMIT := 36
+
+class Piece:
+	var id: int
+	var red := false
+	var deployed := false
+	var kind: int
+	var area: Rect2i
+	var at: Vector2i
+	var prev: Vector2i
+	var hp: int
+	var total: int
+	var progress := 1.0
+	var variant := 0
+	var task := "idle"
+	var target := 0
+	var resource := 0
+	var cargo := 0
+	var cargo_kind := 0
+	var goal := INVALID
+	var facing := Vector2i(-1,1)
+	var wait := 0
+	var work := 0
+	var animation := 0
+	var flash := 0
+	var queue := 0
+	var trained := 0
+	var rally := INVALID
+	var home := INVALID
+
+	func _init(uid: int, type: int, pos: Vector2i, size: Vector2i) -> void:
+		id = uid
+		kind = type
+		at = pos
+		prev = pos
+		area = Rect2i(pos,size)
+		total = HEALTH[type]
+		hp = total
+		home = pos
+
+	func stop() -> void:
+		task = "idle"
+		target = 0
+		resource = 0
+		work = 0
+		goal = INVALID
+		home = at
+
+	func near(c: Vector2i) -> int:
+		return maxi(0,maxi(maxi(area.position.x-c.x,c.x-area.end.x+1),
+			maxi(area.position.y-c.y,c.y-area.end.y+1)))
+
+var things: Dictionary = {}
+var terrain: Array = []
+var revision:=0
+var graph: Flow
+var occupied := {}
+var fields := {}
+var effects: Array = []
+var uid := 0
+var gold := 280
+var wood := 210
+var tick := 0
+var wave := 0
+var attackers := 0
+var slain := 0
+var remaining := -1
+var result := ""
+var note := ""
+var note_time := 0
+var formations := 0
+var recruited := 0
+var built := 0
+var delivered := 0
+var event := ""
+var red_gold := 250
+var red_wood := 165
+var red_delivered := 0
+var red_trained := 0
+var conquered := false
+var alarm := false
+var rebuild_after := 0
+var garrison_index := 0
+
+func _init(number:=Map.DEMO) -> void:
+	land=Map.new(number)
+	sight=Vision.new(land)
+	terrain=land.terrain
+	add(HALL,land.blue.hall)
+	for m in land.mines: add(MINE,m)
+	add(HALL,land.red.hall,true)
+	add(BARRACKS,land.red.camp,true)
+	for i in land.trees.size(): add(TREE,land.trees[i]).variant=land.varieties[i]
+	for i in 3:
+		add(WORKER,land.blue.worker(i))
+		add(WORKER,land.red.worker(i),true)
+	for i in 6:
+		add(GUARD,land.blue.center+Vector2i(3*(i%3)-3,4+floori(i/3.0)*3))
+	for i in 7:
+		var a:=add(RAIDER,land.red.rank(i),true)
+		a.facing=land.blue.center-land.red.center
+	refresh_graph()
+	red_strategy()
+	update_sight()
+
+func seen(p:Piece) -> bool:
+	return (not p.red and not p.kind in [TREE,MINE]) or sight.sees(p.area)
+
+func update_sight() -> void:
+	var observers:={}
+	for p:Piece in things.values():
+		if p.red or p.kind in [TREE,MINE]: continue
+		var c:=p.area.get_center()
+		var radius:=10 if p.kind==GUARD else 8
+		if p.kind==HALL: radius=15
+		if p.progress<1: radius=3
+		observers[Vector3i(c.x,c.y,radius)]=true
+	sight.update(observers)
+	# Remember the appearance of stationary objects, never live data or enemy units.
+	for id in known.keys():
+		if (conquered and known[id].red) or (not things.has(id) and sight.sees(known[id].area)):
+			known.erase(id)
+	for p:Piece in things.values():
+		if p.kind>=WORKER or (not p.red and p.kind<=BARRACKS) or not seen(p): continue
+		if p.red and p.kind==HALL and not keep_found:
+			keep_found=true
+			alert("發現赤牙主堡！按 End 定位")
+		if not known.has(p.id):
+			var copy:=Piece.new(p.id,p.kind,p.at,p.area.size)
+			copy.red=p.red
+			copy.variant=p.variant
+			known[p.id]=copy
+		known[p.id].progress=p.progress
+
+func defense_point() -> Vector2i:
+	for c in land.main_path.slice(6,14):
+		if graph.open(c): return c
+	return land.blue.gate
+
+func add(kind: int, pos: Vector2i, red:=false) -> Piece:
+	uid += 1
+	var p := Piece.new(uid,kind,pos,SIZE[kind] if kind < WORKER else Vector2i.ONE)
+	p.red=red or kind==RAIDER
+	things[uid]=p
+	if kind >= WORKER: occupied[pos]=uid
+	return p
+
+func refresh_graph() -> void:
+	revision+=1
+	var map := terrain.duplicate(true)
+	for p: Piece in things.values():
+		if p.kind>=WORKER: continue
+		for tile in cells(p.area):
+			map[tile.y][tile.x]=1
+	graph = Flow.new(map)
+	dry_graph=graph
+	if land.bridge.has_area():
+		var dry:=map.duplicate(true)
+		for c in cells(land.bridge): dry[c.y][c.x]=1
+		dry_graph=Flow.new(dry)
+	fields.clear()
+	dry_fields.clear()
+
+func cells(rect: Rect2i) -> Array[Vector2i]:
+	var out: Array[Vector2i]=[]
+	for y in range(rect.position.y,rect.end.y):
+		for x in range(rect.position.x,rect.end.x): out.append(Vector2i(x,y))
+	return out
+
+func spaces(rect: Rect2i, vacant := false) -> Array[Vector2i]:
+	var out: Array[Vector2i]=[]
+	for c in cells(rect.grow(1)):
+		if not rect.has_point(c) and graph.open(c) and (not vacant or not occupied.has(c)):
+			out.append(c)
+	return out
+
+func detour(p:Piece) -> bool:
+	# A unit already on the deck may finish crossing before switching graphs.
+	return avoid_bridge and not p.red and not land.bridge.has_point(p.at)
+
+func route(rect: Rect2i, inside := false, dry:=false) -> Flow:
+	var cache:=dry_fields if dry else fields
+	var board:=dry_graph if dry else graph
+	var key := Rect2i(rect.position,-rect.size) if inside else rect
+	if not cache.has(key):
+		var f := Flow.new(board.terrain,board.edges)
+		var sources: Array[Vector2i] = []
+		if inside:
+			if board.open(rect.position): sources.append(rect.position)
+		else:
+			for c in spaces(rect):
+				if board.open(c): sources.append(c)
+		f.integrate(sources)
+		cache[key]=f
+	return cache[key]
+
+func alert(msg: String, sound := "") -> void:
+	note = msg
+	note_time = tick+17
+	if sound!="": event=sound
+
+func count(kind: int, complete := false, red:=false) -> int:
+	var n:=0
+	for p: Piece in things.values():
+		if p.kind==kind and p.red==red and (not complete or p.progress >= 1): n+=1
+	return n
+
+func pop(red:=false) -> int:
+	var n:=0
+	for p: Piece in things.values():
+		if p.red!=red: continue
+		if p.kind>=WORKER: n+=1
+		n+=p.queue
+	return n
+
+func cap(red:=false) -> int:
+	return mini(GAME_LIMIT,10*count(HALL,true,red)+6*count(FARM,true,red))
+
+func afford(k: int) -> bool:
+	return gold>=COST[k][0] and wood>=COST[k][1]
+
+func pay(k: int, sign_value:=1) -> void:
+	gold-=COST[k][0]*sign_value
+	wood-=COST[k][1]*sign_value
+
+func site_problem(k: int, corner: Vector2i, red:=false) -> String:
+	var site := Rect2i(corner,SIZE[k])
+	if not Map.BOUNDS.encloses(site): return "無法在地圖邊緣建造"
+	for y in range(site.position.y,site.end.y):
+		for x in range(site.position.x,site.end.x):
+			if not red and not sight.visible(Vector2i(x,y)): return "請先派人偵察整片工地"
+			if terrain[y][x]: return "山崖與水域無法建造"
+	if land.bridge.has_area() and land.bridge.grow(1).intersects(site): return "橋面與橋頭需保持暢通"
+	if not red and not conquered and site.intersects(Rect2i(land.red.hall,SIZE[HALL]).grow(4)):
+		return "離赤牙主堡太近"
+	for p: Piece in things.values():
+		if p.kind < WORKER:
+			if p.area.grow(1).intersects(site): return "與建築、樹木或金礦之間需留一格"
+		elif site.has_point(p.at) or site.has_point(p.prev):
+			return "有單位佔用，請先移開或選擇別處"
+	return ""
+
+func valid_site(k: int, corner: Vector2i) -> bool:
+	return site_problem(k,corner)==""
+
+func build(k: int, corner: Vector2i, ids: Array) -> bool:
+	var problem:=site_problem(k,corner)
+	if problem!="":
+		alert(problem)
+		return false
+	if not afford(k):
+		alert("資源不足，請先採金或伐木")
+		return false
+	var builders := []
+	var access := route(Rect2i(corner,SIZE[k]),false,avoid_bridge)
+	for id in ids:
+		var p: Piece=things.get(id)
+		if p and not p.red and p.kind==WORKER and access.distance_at(p.at)<Flow.INF_COST:
+			builders.append(id)
+	if builders.is_empty():
+		alert("請選擇能到達工地的農民")
+		return false
+	pay(k)
+	var target:=add(k,corner)
+	target.progress=0.0
+	target.hp=ceili(target.total*.1)
+	refresh_graph()
+	order(builders,corner,target.id)
+	alert("開始建造"+NAMES[k],"build")
+	return true
+
+func recruit(b: Piece, cancel:=false) -> void:
+	if not b or b.red or not b.kind in [HALL,BARRACKS] or b.progress<1: return
+	var k:=WORKER if b.kind==HALL else GUARD
+	if cancel:
+		if b.queue>0:
+			b.queue-=1
+			pay(k,-1)
+			if b.queue==0: b.trained=0
+			alert("已取消一名訓練並退還資源")
+		return
+	if pop()>=cap():
+		alert("人口已滿，請建造農舍" if cap()<GAME_LIMIT else "本關人口上限為 36")
+	elif not afford(k): alert("訓練資源不足")
+	elif b.queue>=5: alert("訓練佇列已滿")
+	else:
+		pay(k)
+		b.queue+=1
+		alert("訓練"+NAMES[k]+"中","build")
+
+func closest(p: Piece, kind: int, radius:=100) -> Piece:
+	var best: Piece
+	var dist:=radius+1
+	for q: Piece in things.values():
+		if kind<=BARRACKS and q.red!=p.red: continue
+		if q.kind!=kind or q.progress<1 or q.hp<=0: continue
+		if not p.red and not seen(q): continue
+		if p.red and kind in [TREE,MINE] and q.near(land.red.center)>q.near(land.blue.center): continue
+		var d:=q.near(p.at)
+		if d >= dist: continue
+		if kind<WORKER and route(q.area,false,detour(p)).distance_at(p.at)==Flow.INF_COST: continue
+		dist=d
+		best=q
+	return best
+
+func destination(c: Vector2i, reserved: Dictionary, dry:=false) -> Vector2i:
+	var board:=dry_graph if dry else graph
+	for r in range(0,13):
+		for j in range(-r,r+1):
+			for i in range(-r,r+1):
+				if maxi(absi(i),absi(j))!=r: continue
+				var d:=c+Vector2i(i,j)
+				if board.open(d) and not reserved.has(d) and not occupied.has(d): return d
+	return INVALID
+
+func move(p: Piece, cell: Vector2i) -> void:
+	p.stop()
+	p.task="move"
+	p.goal=cell
+
+func order(ids: Array, cell: Vector2i, target_id:=0) -> void:
+	var target: Piece=things.get(target_id)
+	if target and not seen(target): return
+	# Ground orders into fog should not reveal whether the clicked cell is occupied.
+	if not target and not sight.visible(cell) and not graph.open(cell):
+		cell=destination(cell,{},avoid_bridge)
+	var slots:={}
+	var troops: Array[Piece]=[]
+	for id in ids:
+		var p: Piece=things.get(id)
+		if not p or p.red: continue
+		if p.kind in [HALL,BARRACKS] and graph.open(cell):
+			p.rally=cell
+			alert("集結點已設定")
+		if not p.kind in [WORKER,GUARD]: continue
+		if target and target.red:
+			p.stop()
+			p.target=target.id
+			p.goal=target.at
+			p.task="attack"
+		elif target and p.kind==WORKER and target.kind in [TREE,MINE]:
+			p.stop()
+			p.resource=target.id
+			if not p.cargo: p.cargo_kind=target.kind
+			p.task="gather" if not p.cargo else "return"
+		elif target and p.kind==WORKER and target.kind<=BARRACKS and (target.hp<target.total or p.cargo and target.kind==HALL):
+			p.stop()
+			p.target=target.id
+			p.task="return" if p.cargo and target.kind==HALL and target.progress>=1 and target.hp==target.total else "build"
+		elif graph.open(cell) or target:
+			troops.append(p)
+	if troops.is_empty() and not target and not graph.open(cell):
+		alert("目的地無法通行")
+	var cols:=ceili(sqrt(troops.size()*1.5))
+	if formations==1: cols=troops.size()
+	if formations==2: cols=2
+	for i in troops.size():
+		var row:=floori(float(i)/cols)
+		var where:=cell+Vector2i(2*(i%cols)-mini(cols,troops.size()-row*cols)+1,row*2)
+		if formations==2: where=cell+Vector2i((1 if i%2 else -1)*ceili(i*.5),ceili(i*.5))
+		var d:=destination(where,slots,avoid_bridge)
+		if d!=INVALID:
+			slots[d]=true
+			move(troops[i],d)
+	event="order"
+
+func find_red(kind:int) -> Piece:
+	for p:Piece in things.values():
+		if p.red and p.kind==kind: return p
+	return null
+
+func assault(ids:Array) -> void:
+	var keep:=find_red(HALL)
+	if not keep: return
+	for id in ids:
+		var p:Piece=things.get(id)
+		if p and p.kind==GUARD and not p.red:
+			p.stop()
+			p.task="assault" if keep_found else "scout"
+			if keep_found: p.target=keep.id
+	alert("盾衛向赤牙主堡進軍，沿路迎敵" if keep_found else "盾衛沿路偵察，發現主堡後進攻","order")
+
+func scout(p:Piece) -> void:
+	# Follow the road in short stages without tracking unseen enemies.
+	var path:=land.main_path if detour(p) else land.scout_path
+	var i:=0
+	for j in path.size():
+		if p.at.distance_squared_to(path[j])<=p.at.distance_squared_to(path[i]): i=j
+	var c:=path[mini(i+7,path.size()-1)]
+	if not graph.open(c): c=destination(c,{},avoid_bridge)
+	if c!=INVALID: advance(p,route(Rect2i(c,Vector2i.ONE),true,detour(p)))
+
+func reserve() -> int:
+	return count(RAIDER,false,true)-attackers
+
+func start_wave() -> void:
+	if wave>=WAVES.size() or attackers>0 or result!="" or conquered: return
+	if wave>0 and remaining>0 and reserve()<WAVES[wave]:
+		alert("敵方仍在集結，可先出兵反攻")
+		return
+	# Only trained warriors take the field. Destroyed supply lines delay attacks.
+	for a:Piece in things.values():
+		if not a.red or a.kind!=RAIDER or a.deployed: continue
+		a.stop()
+		a.deployed=true
+		attackers+=1
+		if attackers>=WAVES[wave]: break
+	if attackers==0:
+		remaining=25
+		alert("赤牙援軍中斷，趁機攻下主堡")
+		return
+	wave+=1
+	remaining=-1
+	alert("第 %d 波來襲！請留意視野邊緣" % wave,"wave")
+
+func red_project(k:int, plan:Vector2i) -> Piece:
+	if red_gold<COST[k][0] or red_wood<COST[k][1] or tick<rebuild_after: return null
+	if site_problem(k,plan,true)!="": return null
+	red_gold-=COST[k][0]
+	red_wood-=COST[k][1]
+	var b:=add(k,plan,true)
+	b.progress=0
+	b.hp=ceili(.1*b.total)
+	refresh_graph()
+	return b
+
+func red_strategy() -> void:
+	var keep:=find_red(HALL)
+	if not keep or conquered: return
+	var camp:=find_red(BARRACKS)
+	var farm:=find_red(FARM)
+	var laborers:=count(WORKER,false,true)
+	# One builder, the others gather. Replacing a destroyed camp also costs resources.
+	if laborers>0:
+		if not camp: camp=red_project(BARRACKS,land.red.camp)
+		if not farm: farm=red_project(FARM,land.red.farm)
+	var project:Piece
+	for b:Piece in [camp,farm,keep]:
+		if b and b.progress<1:
+			project=b
+			break
+	if not project and red_wood>0:
+		for b:Piece in [keep,camp,farm]:
+			if b and b.hp<b.total:
+				project=b
+				break
+	var miners:=0
+	var loggers:=0
+	var builder:Piece
+	var best:=10000
+	for p:Piece in things.values():
+		if not p.red or p.kind!=WORKER: continue
+		if p.task in ["return","gather"]:
+			if p.cargo_kind==MINE: miners+=1
+			else: loggers+=1
+		if project and not p.cargo:
+			var d:=project.near(p.at) if p.task!="build" else -1
+			if d<best:
+				best=d
+				builder=p
+	if builder:
+		builder.task="build"
+		builder.target=project.id
+	for p:Piece in things.values():
+		if not p.red or p.kind!=WORKER or p.task!="idle": continue
+		if red_gold>=620 and red_wood>=300: continue
+		var wood_first:=red_gold>=620 or (red_wood<300 and loggers==0 and (miners>=2 or red_wood<50))
+		var node:=closest(p,TREE if wood_first else MINE)
+		if not node: node=closest(p,MINE if wood_first else TREE)
+		if node:
+			p.resource=node.id
+			p.cargo_kind=node.kind
+			p.task="gather"
+			if node.kind==MINE: miners+=1
+			else: loggers+=1
+	if pop(true)>=cap(true): return
+	if laborers<3 and keep.queue==0 and red_gold>=COST[WORKER][0]:
+		red_gold-=COST[WORKER][0]
+		keep.queue=1
+		return
+	if not camp or camp.progress<1 or camp.queue>0 or wave>=WAVES.size(): return
+	if reserve()>=WAVES[wave]+2: return
+	if red_gold>=RED_COST[0] and red_wood>=RED_COST[1]:
+		red_gold-=RED_COST[0]
+		red_wood-=RED_COST[1]
+		camp.queue=1
+
+func red_train(b:Piece) -> void:
+	if not b.queue or pop(true)>cap(true): return
+	b.trained+=1
+	var soldier:=b.kind==BARRACKS
+	if b.trained<(RED_TIME if soldier else TIMES[WORKER])*5: return
+	var exits:=spaces(b.area,true)
+	if exits.is_empty(): return
+	var a:=add(RAIDER if soldier else WORKER, exits.back(),true)
+	b.trained=0
+	b.queue=0
+	if soldier:
+		red_trained+=1
+		var goal:=destination(land.red.rank(garrison_index%12),{})
+		garrison_index+=1
+		if goal!=INVALID: move(a,goal)
+		a.facing=land.blue.center-land.red.center
+
+func effect(p: Piece, label: String, tint: Color, style := "value", duration:=6) -> void:
+	effects.append({"pos":p.at,"red":p.red,"kind":p.kind,"area":p.area,"label":label,"tint":tint,"style":style,
+		"age":tick,"life":duration,"facing":p.facing})
+
+func destroy(p: Piece, demolish:=false) -> void:
+	if not things.has(p.id) or (demolish and p.red): return
+	things.erase(p.id)
+	if p.kind>=WORKER:
+		occupied.erase(p.at)
+		effect(p,"",Color.WHITE,"fall",5)
+		if p.red: slain+=1
+		if p.deployed:
+			attackers-=1
+			if attackers==0:
+				for ally:Piece in things.values():
+					if not ally.red and ally.kind in [GUARD,WORKER]: ally.hp=ally.total
+				if wave==WAVES.size():
+					result="won"
+					event="won"
+				else:
+					remaining=300
+					gold+=55
+					wood+=35
+					alert("守住了！全軍治療，補給 55 金、35 木","won")
+		return
+	if p.kind==TREE:
+		effect(p,"",Color.WHITE,"stump",26)
+	else:
+		effect(p,"",Color.WHITE,"ruin",14)
+		if p.red:
+			if p.kind==HALL:
+				conquered=true
+				result="won"
+				event="won"
+				remaining=-1
+				attackers=0
+				for a:Piece in things.values():
+					if not a.red: continue
+					if a.kind>=WORKER: occupied.erase(a.at)
+					else: effect(a,"",Color.WHITE,"ruin",14)
+					things.erase(a.id)
+				note_time=0
+			else:
+				rebuild_after=tick+100
+				alert(RED_NAMES[p.kind]+"被攻破！","crash")
+		elif p.kind<=BARRACKS:
+			if demolish:
+				var fraction:=.75 if p.progress<1 else .35
+				gold+=floori(COST[p.kind][0]*fraction)
+				wood+=floori(COST[p.kind][1]*fraction)
+				for i in p.queue: pay(WORKER if p.kind==HALL else GUARD,-1)
+			alert(NAMES[p.kind]+("已拆除" if demolish else "遭到摧毀！"),"crash")
+	refresh_graph()
+
+func hit(p: Piece, amount: int) -> void:
+	if p.red and not alarm:
+		alarm=true
+		if wave==0 and remaining<0:
+			remaining=150
+			alert("赤牙營地響起警報，敵軍即將反擊","wave")
+	p.hp-=amount
+	p.flash=tick+1
+	effect(p,"−"+str(amount),Color("ffce9b"))
+	if p.hp<=0: destroy(p)
+
+func advance(p: Piece, f: Flow) -> void:
+	var before:=p.at
+	var dest:=f.downhill(before,occupied,crossings)
+	if before==dest and f.distance_at(before)>0 and f.distance_at(before)<Flow.INF_COST:
+		dest=f.detour(before,occupied,crossings,{},0)
+	if before==dest: return
+	p.facing=dest-before
+	crossings[p.at+dest]=true
+	occupied.erase(p.at)
+	occupied[dest]=p.id
+	p.at=dest
+	p.area.position=dest
+
+func approach(p: Piece, target: Piece) -> bool:
+	if target.near(p.at)<=1:
+		p.facing=target.area.get_center()-p.at
+		return true
+	advance(p,route(target.area,false,detour(p)))
+	return false
+
+func carry(p: Piece) -> void:
+	var hub:=closest(p,HALL)
+	if not hub:
+		if not p.red and tick%25==0: alert("需要完整的城鎮中心才能繳交資源")
+		return
+	if not approach(p,hub): return
+	if p.red:
+		if p.cargo_kind==TREE: red_wood+=p.cargo
+		else: red_gold+=p.cargo
+		red_delivered+=p.cargo
+		if (p.cargo_kind==MINE and red_gold>=620) or (p.cargo_kind==TREE and red_wood>=300):
+			p.resource=0
+	else:
+		if p.cargo_kind==TREE: wood+=p.cargo
+		else: gold+=p.cargo
+		delivered+=p.cargo
+	effect(p,"+%d %s"%[p.cargo,"木" if p.cargo_kind==TREE else "金"],Color("ffe68e"))
+	p.cargo=0
+	p.task="gather" if p.resource else "idle"
+	p.work=0
+	if not p.red: event="drop"
+
+func labor(p: Piece) -> void:
+	if p.task=="return":
+		carry(p)
+		return
+	if p.task=="gather":
+		var node: Piece=things.get(p.resource)
+		if not node:
+			node=closest(p,p.cargo_kind)
+			if not node:
+				p.stop()
+				return
+			p.resource=node.id
+			p.work=0
+		p.cargo_kind=node.kind
+		if not approach(p,node): return
+		p.work+=1
+		if p.work%5==1: p.animation=tick+2
+		if p.work>=12:
+			p.cargo=mini(20,node.hp)
+			node.hp-=p.cargo
+			if node.hp==0: destroy(node)
+			p.work=0
+			p.task="return"
+		return
+	var site: Piece=things.get(p.target)
+	if not site or site.red!=p.red or (site.hp==site.total and site.progress>=1):
+		p.stop()
+		return
+	if not approach(p,site): return
+	p.work+=1
+	if p.work%4==1: p.animation=tick+2
+	if site.progress<1:
+		var inc: float=STEP/TIMES[site.kind]
+		var before:=ceili(.9*site.total*site.progress)
+		site.progress=minf(1.0,site.progress+inc+.000001)
+		site.hp=mini(site.total,site.hp+ceili(.9*site.total*site.progress)-before)
+		if site.progress>=1.0 and not p.red:
+			built+=1
+			alert(NAMES[site.kind]+"完工！","done")
+	elif p.work%3==1:
+		if (red_wood if p.red else wood)==0:
+			p.stop()
+			if not p.red: alert("木材不足，無法維修")
+			return
+		if p.red: red_wood-=1
+		else: wood-=1
+		site.hp=mini(site.total,site.hp+24)
+	if site.hp>=site.total and site.progress>=1: p.stop()
+
+func train(b: Piece) -> void:
+	if b.queue==0 or b.progress<1 or pop()>cap(): return
+	var kind:=WORKER if b.kind==HALL else GUARD
+	b.trained+=1
+	if b.trained < TIMES[kind]*5: return
+	var exits:=spaces(b.area,true)
+	if exits.is_empty(): return
+	var pos: Vector2i=exits.back()
+	for c in exits:
+		if c.distance_squared_to(b.at+Vector2i(2,7))<pos.distance_squared_to(b.at+Vector2i(2,7)):
+			pos=c
+	var p:=add(kind,pos)
+	b.trained=0
+	b.queue-=1
+	recruited+=1
+	if b.rally!=INVALID and graph.open(b.rally):
+		move(p,b.rally)
+	alert(NAMES[kind]+"已就緒","done")
+
+func enemy_target(p: Piece) -> Piece:
+	var best: Piece
+	var score:=100000
+	var fallback: Piece
+	var far:=100000
+	for q: Piece in things.values():
+		if q.red or q.kind in [MINE,TREE]: continue
+		var d:=q.near(p.at)
+		if not p.deployed and d>1 and (q.near(land.red.center)>13 or d>8 or q.near(p.home)>7): continue
+		if q.kind>=WORKER and d>6:
+			if d<far:
+				far=d
+				fallback=q
+			continue
+		var weight:=d+(0 if q.kind>=WORKER else 5)
+		if weight<score:
+			score=weight
+			best=q
+	return best if best else fallback
+
+func return_to_post(p:Piece) -> void:
+	if p.at!=p.home and p.task=="idle" and graph.open(p.home) and not occupied.has(p.home):
+		advance(p,route(Rect2i(p.home,Vector2i.ONE),true,detour(p)))
+
+func fight(p: Piece) -> void:
+	var target: Piece
+	if p.task=="scout" and keep_found:
+		var keep:=find_red(HALL)
+		if keep:
+			p.task="assault"
+			p.target=keep.id
+		else: p.stop()
+	if p.kind==RAIDER:
+		target=enemy_target(p)
+		if not target and not p.deployed: return_to_post(p)
+	elif p.task=="scout":
+		target=closest(p,RAIDER,4)
+		if not target:
+			scout(p)
+			return
+	elif p.task in ["attack","assault"]:
+		target=things.get(p.target)
+		if not target or not target.red:
+			p.stop()
+			return
+		if p.task=="attack":
+			if not seen(target):
+				var last:=destination(p.goal,{},detour(p))
+				if last!=INVALID: move(p,last)
+				else: p.stop()
+				return
+			p.goal=target.at
+		if p.task=="assault":
+			var enemy:=closest(p,RAIDER,4)
+			if enemy: target=enemy
+	elif p.kind==GUARD:
+		target=closest(p,RAIDER,1 if p.task=="hold" else 9)
+		if target and target.near(p.at)>1 and target.near(p.home)>8: target=null
+		if not target: return_to_post(p)
+	elif p.kind==WORKER:
+		target=closest(p,GUARD if p.red else RAIDER,1)
+	if not target or not approach(p,target): return
+	if p.wait>tick: return
+	p.wait=tick+(5 if p.kind==GUARD else 6)
+	p.animation=tick+2
+	var damage:=24 if p.kind==GUARD else (11+wave*2 if p.kind==RAIDER else 6)
+	if target.kind<=BARRACKS: damage+=10
+	# Barracks support defenders near their home base. Deployed raiders lose that bonus.
+	if p.kind==RAIDER and not p.deployed and count(BARRACKS,true,true)>0: damage=22
+	if target.kind==RAIDER and not target.deployed and count(BARRACKS,true,true)>0:
+		damage=maxi(1,damage-6)
+	hit(target,damage)
+	event="strike"
+
+var crossings:={}
+func step() -> void:
+	if result!="": return
+	tick+=1
+	if fields.size()>40: fields.clear()
+	if dry_fields.size()>40: dry_fields.clear()
+	crossings.clear()
+	while not effects.is_empty() and effects[0].age+effects[0].life<tick:
+		effects.pop_front()
+	if remaining>0:
+		remaining-=1
+		if remaining==0: start_wave()
+	if tick%5==0: red_strategy()
+	for p: Piece in things.values():
+		if result!="": break
+		if not things.has(p.id): continue
+		p.prev=p.at
+		if p.kind<WORKER:
+			if p.red: red_train(p)
+			else: train(p)
+			continue
+		if p.task=="move":
+			if p.at==p.goal or not graph.open(p.goal) or (occupied.has(p.goal) and p.at.distance_squared_to(p.goal)<=2):
+				p.stop()
+			else:
+				var f:=route(Rect2i(p.goal,Vector2i.ONE),true,detour(p))
+				if f.distance_at(p.at)==Flow.INF_COST:
+					p.stop()
+					if not p.red: alert("目的地無法通行")
+				else:
+					advance(p,f)
+					continue
+		if p.kind==WORKER and p.task in ["return","gather","build"]:
+			labor(p)
+		else:
+			fight(p)
+	update_sight()
+	if result=="" and count(HALL)==0 and (count(WORKER)==0 or not afford(HALL)):
+		result="lost"
+		event="lost"
+

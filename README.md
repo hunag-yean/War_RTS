@@ -4,12 +4,20 @@
 
 ## 選擇版本
 
+### [河谷守望 · Godot 4 單人防守試玩版](village/README.md)
+
+用 Godot 4.7.2 開啟 `village/project.godot`，按 F5。預設的 60811 號地圖有一條曲折的河流和一座木橋。按 N 隨機產生 64 × 64 的新戰場。山脈與懸崖會阻擋行軍和視線，所有地圖都保留兩條陸路。按 X 偵察進軍、J 切換繞行、V 查看已探索範圍。守住三波敵軍或攻下赤牙主堡即可獲勝。這是獨立的 2D 關卡，保留原有網頁版和 3D 會戰。
+
+[![山河遭遇戰 60811 號地圖](docs/riverwatch.png)](docs/riverwatch.png)
+
+### 其他版本
+
 | [V24.4 網頁版](#執行網頁版) | [Godot 4 雙橋會戰](godot/README.md) |
 | --- | --- |
 | [![兩族在渡口交鋒](docs/ford-v24.4.png)](docs/ford-v24.4.png) | [![兩軍在雙橋交戰](docs/godot-crossing.png)](docs/godot-crossing.png) |
 | 遊玩戰役和遭遇戰，或查看[兩族 22 種造型與動作](docs/units-v24.4.png)。 | [框選、編隊](docs/godot-groups.png)並指揮最多 96 對 96 的陸戰。匯入 `godot/project.godot`，按 F5 啟動。 |
 
-後續開發以 [Godot 4 和 GDScript](godot/README.md#後續開發) 為主。兩版各自執行。Godot 版是獨立的單人會戰，尚未移植網頁版的戰役、經濟與存檔。
+後續開發以 [Godot 4 和 GDScript](godot/README.md#後續開發) 為主。各版本獨立執行。雙橋會戰尚未移植網頁版的戰役、經濟與存檔。
 
 ### Godot · 兩族 3D 兵種
 
