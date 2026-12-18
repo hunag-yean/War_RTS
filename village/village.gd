@@ -1321,6 +1321,12 @@ func field_order(cell:Vector2i,mode:String) -> void:
 		cancel()
 
 func activate(key:String) -> void:
+	if key=="allies":
+		for wing in g.wings:
+			if wing.side==1:
+				wing.directive=(wing.get("directive",0)+1)%3
+				Sim.Coalition.plan(g)
+		return
 	if key in ["mind","aim"] and selected:
 		var squad_ids:=filtered(GUARD)
 		if not squad_ids: return

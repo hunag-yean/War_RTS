@@ -344,6 +344,9 @@ func ledger(v):
 	v.button(Rect2(357,557,552,44),"返回戰場　Esc","close")
 
 func resources(v) -> void:
+	for wing in v.g.wings:
+		if wing.side==1:
+			keycap(v,Rect2(277,6,126,29),"盟軍 "+["自動","支援","進攻"][wing.get("directive",0)],"allies","切換盟軍命令，自動回應警報、保衛主城或進攻敵營")
 	keycap(v,Rect2(411,6,105,29),"經濟","ledger","查看收支、分派人手、維修與切換分城")
 	var g:S=v.g
 	var paid:=g.income()

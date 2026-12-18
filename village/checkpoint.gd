@@ -51,7 +51,7 @@ static func capture(v) -> Dictionary:
 	var tactics:={}
 	for p:S.Piece in g.forces.values():
 		if p.stance or p.priority or p.deployed: tactics[p.id]=Vector3i(p.stance,p.priority,p.deployed)
-	return {"tactics":tactics,"maintenance":g.maintenance,"exhausted":g.exhausted.duplicate(),"blocked":blocked,"flags":flags,"wings":g.wings.duplicate(true),"teams":g.rules.teams,"spawn":g.rules.spawn,"shots":g.shots.duplicate(true),"stumps":g.stumps.duplicate(),"tech":g.tech.duplicate(),"orders":extra,"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
+	return {"profile":g.rules.style,"counter":g.ai.counter,"tactics":tactics,"maintenance":g.maintenance,"exhausted":g.exhausted.duplicate(),"blocked":blocked,"flags":flags,"wings":g.wings.duplicate(true),"teams":g.rules.teams,"spawn":g.rules.spawn,"shots":g.shots.duplicate(true),"stumps":g.stumps.duplicate(),"tech":g.tech.duplicate(),"orders":extra,"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
 		"rules":fields(g.rules,S.Rules.SAVED),"control":g.front.control,
 		"delivered_gold":g.delivered_gold,"guards":g.guard_history.duplicate(),
 		"plans":g.plans.duplicate(true),"memory":memory,"explored":g.sight.explored,"front":fields(g.front,FRONT),
@@ -87,6 +87,8 @@ static func restore(data:Dictionary) -> S:
 	if data.version>=7 and not data.get("classic") is bool: return null
 	var rules:=S.Rules.new()
 	if not data.get("spawn",0) is int or not data.get("teams",0) is int: return null
+	if not data.get("profile",0) is int or data.get("counter",0) not in [0,2,3,4]: return null
+	rules.style=data.get("profile",0)
 	rules.spawn=data.get("spawn",0)
 	rules.teams=data.get("teams",0)
 	if not rules.valid(): return null
@@ -95,6 +97,7 @@ static func restore(data:Dictionary) -> S:
 		if not data.get("control") is int or data.control < -S.Rules.HOLD_SECONDS*5 or data.control>S.Rules.HOLD_SECONDS*5: return null
 		if not rules.beacons and data.control!=0: return null
 	var g:=S.new(data.seed,1,rules,side)
+	g.ai.counter=data.get("counter",0)
 	if data.has("shots"):
 		if not data.shots is Array or data.shots.size()>1024: return null
 		for shot in data.shots:
@@ -155,7 +158,7 @@ static func restore(data:Dictionary) -> S:
 		if not w is Dictionary: return null
 		for key in ["side","base","mine","money","trained","next"]:
 			if not w.get(key) is int: return null
-		if w.side not in [1,2]: return null
+		if w.side not in [1,2] or w.get("directive",0) not in [0,1,2]: return null
 	for id in data.get("flags",{}):
 		if not g.forces.has(id) or data.flags[id] not in [1,2]: return null
 		g.forces[id].banner=data.flags[id]

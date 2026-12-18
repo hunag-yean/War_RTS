@@ -127,7 +127,7 @@ static func panel(v):
 
 static func tower(g,p):
 	if p.variant not in [7,8] or p.wait>g.tick or p.progress<1: return
-	var foe=g.closest(p,g.RAIDER,9)
+	var foe=g.closest(p,g.GUARD if p.red else g.RAIDER,9)
 	if not foe: return
 	var cannon:bool=p.variant==8
 	p.wait=g.tick+(10 if cannon else 5)

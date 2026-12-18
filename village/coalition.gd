@@ -69,6 +69,9 @@ static func plan(g):
 			spawn(g,w,b,not miner)
 		for p in ranks:
 			if p.hp*3<p.total: p.goal=b.area.get_center()
+			elif not b.red and w.get("directive",0)==1: p.goal=g.land.blue.gate
+			elif not b.red and w.get("directive",0)==2: p.goal=g.land.red.gate
+			elif not b.red and g.incidents: p.goal=g.land.blue.gate
 			elif ranks.size()>=4 and g.tick>220:
 				p.goal=g.land.blue.gate if b.red else g.land.red.gate
 			else: p.goal=g.land.posts[b.banner-1]

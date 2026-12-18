@@ -166,6 +166,8 @@ func _init(number:=Map.DEMO,level:=1,options:Rules=null,dimension:=Map.SIDE) -> 
 	red_wood=wood-45
 	land=Map.new(number,dimension,rules.spawn)
 	ai=Opponent.new(land,level)
+	ai.profile=rules.style
+	ai.configure(level)
 	sight=Vision.new(land)
 	terrain=land.terrain
 	add(HALL,land.blue.hall)
@@ -803,8 +805,9 @@ func red_strategy() -> void:
 		if not farm: farm=red_project(FARM,land.red.farm)
 	var project:Piece
 	var outpost:Piece=ai.expansion(self) if laborers>0 and camp and farm else null
-	for b:Piece in [camp,farm,keep,outpost]:
-		if b and b.progress<1:
+	var fort:Piece=ai.fortify(self) if laborers and farm else null
+	for b:Piece in [camp,farm,keep,fort,outpost]:
+		if b and (b.progress<1 or b==fort):
 			project=b
 			break
 	if not project and red_wood>0:
@@ -844,12 +847,12 @@ func red_strategy() -> void:
 	ai.plan(self,camp)
 	var army:=count(RAIDER,false,true)
 	if pop(true)>=cap(true): return
-	if laborers<(4 if outpost else 3) and keep.queue==0 and red_gold>=COST[WORKER][0]:
+	if laborers<(5 if rules.style==1 else (4 if outpost else 3)) and keep.queue==0 and red_gold>=COST[WORKER][0]:
 		red_gold-=COST[WORKER][0]
 		keep.queue=1
 		return
 	if not camp or camp.progress<1 or camp.queue>0 or army>=RED_ARMY_LIMIT+(3 if outpost else 0): return
-	var role:int=[0,1,2,3,1,4,5,6][(red_trained+1)%8] if tick>=450 else 0
+	var role:int=ai.recruit_role(self)
 	var price:Array=Corps.PRICE[role] if role else RED_COST
 	if red_gold>=price[0] and red_wood>=price[1]:
 		camp.variant=role
@@ -1491,7 +1494,7 @@ func step() -> void:
 		p.prev=p.at
 		if not p.banner and p.red and p.kind==RAIDER and tick%10==0 and p.task=="idle" and p.at.distance_squared_to(land.red.gate)<64: p.hp=mini(p.total,p.hp+5)
 		if p.kind<WORKER:
-			if p.kind==FARM and not p.red: Industry.tower(self,p)
+			if p.kind==FARM: Industry.tower(self,p)
 			elif p.red: red_train(p)
 			else: train(p)
 			continue

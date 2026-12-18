@@ -12,6 +12,8 @@ var army:=1
 var beacons:=false
 const SIDES=["標準單挑","王國聯軍","孤軍迎敵","雙方聯軍"]
 const STARTS=["隨機","西北","東北","西南","東南"]
+const STYLES=["平衡","經濟","快攻","防守","科技","襲擾"]
+var style:=0
 var teams:=0
 var spawn:=0
 
@@ -25,13 +27,14 @@ static func parameters(query:String) -> Dictionary:
 	return settings
 
 func valid() -> bool:
-	return teams in [0,1,2,3] and spawn in [0,1,2,3,4] and stock>=0 and stock<STOCKS.size() and army>=0 and army<ARMIES.size()
+	return style>=0 and style<STYLES.size() and teams in [0,1,2,3] and spawn in [0,1,2,3,4] and stock>=0 and stock<STOCKS.size() and army>=0 and army<ARMIES.size()
 
 func copy():
 	var other=get_script().new()
 	other.stock=stock
 	other.army=army
 	other.beacons=beacons
+	other.style=style
 	other.teams=teams
 	other.spawn=spawn
 	return other

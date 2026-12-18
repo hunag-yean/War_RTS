@@ -58,6 +58,7 @@ func key(v,e:InputEventKey) -> void:
 
 func act(v,action:String) -> void:
 	match action:
+		"style": options.style=(options.style+1)%S.Rules.STYLES.size()
 		"close": v.cancel()
 		"focus":
 			replace_all=true
@@ -134,6 +135,7 @@ func draw(v) -> void:
 	v.panel(Rect2(188,40,904,640),v.INK,v.GOLD,12)
 	v.icon("attack",Vector2(238,83))
 	v.text(Vector2(273,94),"自訂遭遇戰",29,v.GOLD)
+	v.button(Rect2(479,62,218,40),"敵軍個性　"+S.Rules.STYLES[options.style]+"　▶","style","",options.style>0)
 	v.text(Vector2(845,90),"%d × %d    ·    單人對戰"%[S.W,S.H],17,v.MUTED,210)
 	v.draw_line(Vector2(221,114),Vector2(1058,114),RULE,1)
 	v.draw_line(Vector2(570,135),Vector2(570,579),RULE,1)
