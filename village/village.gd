@@ -21,6 +21,8 @@ const CELL:=Vector2(32,24)
 const VIEW:=Vector2(1280,720)
 var MAP:Rect2
 var classic:=true
+const Royal=preload("res://royal_art.gd")
+var royal_style:=true
 var deck:=preload("res://classic_hud.gd").new()
 const ATLAS:=Rect2(208,64,864,648)
 const GroundLayer=preload("res://landscape.gd")
@@ -367,6 +369,7 @@ func house(idx:int,rect:Rect2,mod:=Color.WHITE) -> void:
 
 func show_house(k:int,r:Rect2,red:bool,tint:=Color.WHITE) -> void:
 	if k!=MINE and red!=g.rules.clan: surface.draw_texture_rect_region(FORT,r,RED_RECT[k],tint)
+	elif royal_style and k in [HALL,FARM,BARRACKS]: Royal.building(self,k,r,tint)
 	else: house(k,r,tint)
 
 func faction_icon(red:bool,worker:bool,r:Rect2):
@@ -374,11 +377,17 @@ func faction_icon(red:bool,worker:bool,r:Rect2):
 		var tex:AtlasTexture=(PEON if worker else ENEMY).get_frame_texture("idle_se",0) as AtlasTexture
 		surface.draw_texture_rect_region(tex.atlas,r,tex.region)
 	else:
+		if royal_style and not worker:
+			Royal.bust(self,r)
+			return
 		var k:=int(worker)
 		var c:Array=Painted.CUTS[k][0][1]
 		surface.draw_texture_rect_region(Painted.SHEETS[k],r,Rect2(c[0],c[1],c[2],c[3]))
 
 func show_tree(v:int,r:Rect2,tint:=Color.WHITE) -> void:
+	if royal_style:
+		Royal.tree(self,v,r,tint)
+		return
 	tint*=Color(.59,.83,.74)
 	if v>=3: surface.draw_texture_rect_region(GROVE,r,TREE_RECT[v-3],tint)
 	else: sprite(12+v,r,false,tint)
@@ -391,6 +400,9 @@ func draw_man(p:Sim.Piece,b:Rect2,tint:Color) -> void:
 	var pt:=foot(p)
 	if p.kind>=GUARD and p.variant:
 		Sim.Corps.draw(self,p,pt,tint)
+		return
+	if royal_style and p.red==g.rules.clan and p.kind>=GUARD:
+		Royal.soldier(self,p,pt,tint)
 		return
 	if p.red==g.rules.clan and (enhanced or p.red):
 		Painted.troop(self,p,pt,tint)
@@ -456,19 +468,23 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 	var enemy:=p.red
 	var natural:=p.kind in [TREE,MINE]
 	var r:=Vector2(b.size.x*.42,b.size.y*(.145 if p.kind>=WORKER else .13))
-	shadow(pt-Vector2(0,r.y*.56),r)
+	if royal_style: Royal.ground(self,p,pt,b.size)
+	else: shadow(pt-Vector2(0,r.y*.56),r)
 	if p.shield_until>g.tick and not atlas:
 		ellipse(pt-Vector2(0,5),r*1.22,Color("78f9ff"),2)
 	if chosen or hot:
-		var c:=RED if enemy else (GOLD if natural else MINT)
+		var c:=RED if enemy else (GOLD if natural else (Color("a2ee76") if royal_style else MINT))
 		ellipse(pt-Vector2(0,r.y*.34),r*1.09,Color("1e302caa"),4.3)
-		ellipse(pt-Vector2(0,r.y*.34),r*1.09,c,2.0)
+		ellipse(pt-Vector2(0,r.y*.34),r*1.09,c,1.5 if royal_style else 2.0)
 	if p.kind>=WORKER: draw_man(p,b,tone)
 	elif p.kind==TREE:
 		var patch:=posmod(17*p.at.x+7*p.at.y+g.land.number,5)
 		var hue:Color=[Color("e2efe9"),Color("fff3cc"),Color("d3ede8"),Color.WHITE,Color("ebe8ca")][patch]
 		var scale_tree:=.84+patch*.076
 		show_tree(p.variant,Rect2(pt-Vector2(.5,1)*b.size*scale_tree,b.size*scale_tree),tone*hue)
+	elif p.progress<1 and royal_style and p.red==g.rules.clan and not (p.kind==FARM and p.variant):
+		Royal.construction(self,p,b,tone)
+		if not atlas: caption(Vector2(pt.x-65,pt.y-12),"施工 %d%%"%floori(p.progress*100),14,CREAM,130)
 	elif p.progress<1:
 		var h:=b.size.x*.7
 		var frame:=Rect2(b.position.x,b.end.y-h,b.size.x,h)
@@ -484,7 +500,7 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 		elif p.kind==FARM and p.variant: Sim.Industry.render(self,p.variant,b,tone)
 		elif p.kind==HALL and not p.red and g.tech[0]: Sim.Industry.render(self,-2 if g.tech[3] else -1,b,tone)
 		else: show_house(p.kind,b,enemy,tone*(Color(.95,.96,1.) if not enemy else Color.WHITE))
-		if enhanced and not atlas and not natural and p.hp>=p.total*.62 and (p.kind in [HALL,BARRACKS] or p.kind==FARM and p.variant in [1,4,9,10]):
+		if enhanced and not atlas and not natural and not (royal_style and enemy==g.rules.clan and p.kind in [HALL,BARRACKS]) and p.hp>=p.total*.62 and (p.kind in [HALL,BARRACKS] or p.kind==FARM and p.variant in [1,4,9,10]):
 			Painted.life(self,Vector2(b.get_center().x,b.position.y+b.size.y*.25),g.tick*Sim.STEP+elapsed,enemy!=g.rules.clan,p.kind)
 		if not natural and p.hp < p.total*.62: fire(b,12 if p.hp<p.total*.3 else 6)
 		if chosen and p.rally!=Sim.INVALID:
@@ -499,7 +515,9 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 		if not atlas and (hot or p.kind==FARM): caption(b.position-Vector2(0,18),Sim.Coalition.NAMES[p.banner],14,flag,b.size.x)
 	if enemy and p.kind==RAIDER and not atlas and p.task in Sim.Opponent.FIELD and (not classic or hot):
 		caption(Vector2(pt.x-28,b.position.y-13),Sim.Opponent.LABEL[p.task],14,Color("ffbc84"),56)
-	if not atlas and ((p.hp<p.total and not natural) or (chosen and not natural) or hot or p.queue or p.progress<1):
+	# In a close formation, full bars would overlap the boots of the preceding row.
+	var show_selected:=chosen and not natural and (not royal_style or selected.size()==1 or p.kind<WORKER)
+	if not atlas and ((p.hp<p.total and not natural) or show_selected or hot or p.queue or p.progress<1):
 		var small:=enhanced and p.kind>=WORKER
 		var w:=46 if small else (46 if p.kind>=WORKER else 86)
 		var bar:=Rect2(pt.x-w*.5,maxf(world(FIELD.position).y+6,b.position.y-6),w,4 if small else 6)
@@ -1892,6 +1910,10 @@ func _input(e:InputEvent) -> void:
 			return
 		if confirm=="setup":
 			setup.key(self,e)
+			return
+		if not locked and not atlas and e.keycode==KEY_F9:
+			royal_style=not royal_style
+			refresh_display(0.,[])
 			return
 		if not locked and not atlas and e.keycode==KEY_F4:
 			activate("tactics")

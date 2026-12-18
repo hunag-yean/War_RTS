@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>王國邊境 · V28.4 實機對照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0e171a;color:#f4ecd7;font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif}
+main{width:min(1280px,94%);margin:24px auto 36px}header,footer,nav,.tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px}header,footer{justify-content:space-between}h1{font:600 clamp(21px,2.3vw,30px) Georgia,"Noto Serif TC",serif;margin:0;letter-spacing:1px}h1 span{font-size:.7em;color:#cfad70;margin-left:.65em}
+a,button{border:1px solid #465254;background:#182327;color:inherit;text-decoration:none;font:inherit;font-size:15px;line-height:1.4;padding:8px 16px;cursor:pointer;border-radius:4px}
+a:hover,button:hover,button[aria-pressed=true]{background:#37423e;border-color:#d3b780;color:white}.play{background:#dcb773;color:#102024;border-color:#dcb773;font-weight:bold}nav{margin:18px 0 12px}.tools{margin:10px 0 0}small,p{color:#a9babd;font-size:14px;line-height:1.6}
+section{position:relative;width:100%;aspect-ratio:16/9;outline:1px solid #705f42;background:#091213;overflow:hidden;--x:34%;touch-action:pan-y}
+img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;user-select:none}#old{clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}section:focus-within{outline:2px solid #f5ca7e}
+i{pointer-events:none;position:absolute;background:#f9d385;left:var(--x);top:0;height:100%;width:2px;box-shadow:0 0 6px #161615}
+i:before{content:'‹  ›';display:grid;place-items:center;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#112123;color:#ffe3a5;border:2px solid #f9d385;width:38px;height:38px;border-radius:50%;font:24px Georgia}
+@media(max-width:650px){main{margin-top:14px}a,button{font-size:13px;padding:7px 9px}nav{gap:4px}h1 span{display:block;margin:4px 0}.tools{gap:4px}}
+</style>
+<main>
+<header><h1>王國邊境<span>V28.4 美術預覽</span></h1><a class="play" href="after/Town.png">村莊原圖　↗</a></header>
+<nav aria-label="選擇實機場景"></nav>
+<section aria-label="比較 Godot 實機畫面">
+<img id="next" alt="新版實機畫面" src="after/Town.png">
+<img id="old" alt="舊版實機畫面" src="before/Town.png">
+<i></i><input type="range" aria-label="左邊為 V28.3，右邊為 V28.4" min="0" max="100" value="34">
+</section>
+<footer><div class="tools"><button data-pos="100">只看 V28.3</button><button data-pos="50">左右對照</button><button data-pos="0">只看 V28.4</button><a id="full" href="after/Town.png">新版原圖 ↗</a></div><small id="meta"></small></footer>
+<p>拖曳分隔線，左側為 V28.3，右側為 V28.4。兩版均由 Godot 直接擷取，使用相同地圖與指令。進入遊戲後可按 F9 切換美術。</p>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const choose=([key,title,tick,scale])=>{
+ $('#next').src=$('#full').href='after/'+key+'.png';
+ $('#old').src='before/'+key+'.png';
+ $('#meta').textContent='種子 60811　·　'+tick+'　·　'+scale+' 倍　·　1280 × 720';
+ for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',b.textContent===title)
+}
+const scenes=[['Town','村莊全景','00:44',0.74],['Detail','盾衛近照','00:44',2.1],['Garrison','城鎮中心','00:44',1.26],['Build','農舍施工','00:07',0.74],['March','林間行軍','00:47',0.98],['Opening','開局','00:00',0.74]]
+for(const s of scenes){let b=document.createElement('button');b.textContent=s[1];b.onclick=()=>choose(s);$('nav').append(b)}
+choose(scenes[0]);
+const split=x=>{$('input').value=x;$('section').style.setProperty('--x',x+'%');$('i').hidden=Number(x)===100||Number(x)===0;for(const b of document.querySelectorAll('[data-pos]'))b.setAttribute('aria-pressed',b.dataset.pos===String(x))}
+$('input').oninput=e=>split(e.target.value);
+for(const b of document.querySelectorAll('[data-pos]'))b.onclick=()=>split(b.dataset.pos)
+split(34);
+</script>
+</html>

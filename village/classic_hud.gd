@@ -38,7 +38,15 @@ func rim(v,r:Rect2,metal:=STEEL) -> void:
 func boards(v) -> void:
 	if not grain: grain=timber()
 	v.draw_rect(Rect2(255,0,15,720),Color("0c080874"))
-	v.draw_texture_rect(grain,Rect2(0,0,264,720),true)
+	v.draw_texture_rect(grain,Rect2(0,0,264,720),true,Color(1.3,1.23,1.19) if v.royal_style else Color.WHITE)
+	if v.royal_style:
+		for y in [268,469]:
+			v.draw_rect(Rect2(13,y,238,6),Color("20130c"))
+			v.draw_line(Vector2(15,y),Vector2(248,y),Color("ab8247"),1.5)
+		for x in [3,255]:
+			v.draw_rect(Rect2(x,0,6,720),Color("996638"))
+			for y in range(16,720,65):
+				v.draw_line(Vector2(x,y),Vector2(x+5,y+18),Color("59341f"),1.4)
 	for x in [9,58,105,160,211,255]:
 		v.draw_line(Vector2(x,0),Vector2(x,720),Color("0f0908be"),3)
 		v.draw_line(Vector2(x+2,0),Vector2(x+2,720),Color("ad795548"))
@@ -67,6 +75,12 @@ func zone(v,r:Rect2,key:String,hint:="") -> void:
 func keycap(v,r:Rect2,label:String,key:String,hint:="",active:=false,size:=14) -> void:
 	var hot:=r.has_point(v.point)
 	v.draw_rect(r,Color("815031e9") if active or hot else Color("231714b5"))
+	if v.royal_style:
+		var fill:=Color("7e532c") if active or hot else Color("312620")
+		if r.position.y<35 and r.position.x>264: fill=Color("1e2628") if not (hot or active) else fill
+		v.draw_rect(r.grow(-2),fill.darkened(.18))
+		v.draw_rect(Rect2(r.position+Vector2(2,2),Vector2(r.size.x-4,r.size.y*.43)),fill.lightened(.075))
+		v.draw_line(r.position+Vector2(2,2),r.position+Vector2(r.size.x-2,2),Color("edce8a77"),1)
 	rim(v,r,BRASS if hot or active else Color("8b7c69"))
 	v.caption(r.position+Vector2(0,r.size.y*.5+size*.36),label,size,IVORY if not active else Color("ffe69b"),r.size.x)
 	zone(v,r,key,hint)
@@ -92,6 +106,10 @@ func menu(v) -> void:
 
 func portrait(v,p:S.Piece,r:Rect2) -> void:
 	v.draw_rect(r,Color("231612") if p.red else Color("1d282e"))
+	if v.royal_style:
+		var shade:=Color("7e3125") if p.red else Color("31568c")
+		for band in 9:
+			v.draw_rect(Rect2(r.position+Vector2(0,band*r.size.y/9.),Vector2(r.size.x,r.size.y/9.+1)),shade.darkened(.64-.07*band))
 	rim(v,r)
 	r=r.grow(-4)
 	if p.kind>=S.GUARD and p.variant: S.Corps.icon(v,p.variant,p.red!=v.g.rules.clan,r)
@@ -342,6 +360,10 @@ func commands(v,p:S.Piece) -> void:
 		var hot:=r.has_point(v.point)
 		v.draw_rect(r,Color("322419") if hot else Color("141618"))
 		v.draw_rect(Rect2(r.position+Vector2(3,3),Vector2(69,43)),Color("282729") if not active else Color("294621"))
+		if v.royal_style:
+			v.draw_rect(r.grow(-2),Color("172129") if not hot else Color("59422a"))
+			v.draw_rect(Rect2(r.position+Vector2(3,3),Vector2(69,42)),Color("263339") if not active else Color("365330"))
+			v.draw_line(r.position+Vector2(4,45),r.position+Vector2(71,45),Color("756344"),1)
 		rim(v,r,GREEN if active else (BRASS if hot else STEEL))
 		if key=="gate": S.Industry.render(v,p.variant,Rect2(r.position+Vector2(15,4),Vector2(46,40)))
 		elif key in ["industry","tower_7","tower_8"]: S.Industry.render(v,1 if key=="industry" else int(key.right(1)),Rect2(r.position+Vector2(15,4),Vector2(46,40)))
