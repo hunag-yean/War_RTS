@@ -40,6 +40,13 @@ void fragment() {
 	vec3 earth=mix(vec3(.72,.509,.286)*(.58+grit*1.24),road*vec3(1.26,1.17,1.02),.36);
 	// Keep open grass subdued so unit colours remain legible at tactical zoom.
 	turf=mix(vec3(.177,.364,.073),turf*vec3(.44,.75,.64),.72);
+	// Sunlit grass, shadow under the canopy and two broken ruts following the trail mask.
+	float meadow_light=smoothstep(.32,.73,f.b+.11*sin(q.y*.51+q.x*.17)+grit*.12);
+	turf*=mix(vec3(.87,.93,1.03),vec3(1.21,1.06,.94),meadow_light);
+	turf=mix(turf,turf*vec3(.66,.78,.91),smoothstep(.24,.9,f.a));
+	float grooves=1.-smoothstep(.018,.095,abs(f.g-.69+.11*(grit-.4)));
+	float tread=grooves*smoothstep(.13,.42,grit)*smoothstep(.55,.9,core.g);
+	earth*=1.-.21*tread;
 	vec3 col=mix(turf,earth*vec3(.84,.84,.76),dirt);
 	float water=f.r+.16*(grit-.36);
 	float edge=smoothstep(.04,.29,water);
@@ -53,6 +60,9 @@ void fragment() {
 	lake+=vec3(.19,.26,.32)*(swell.g-.30)+swell.r*.30+current.r*.30;
 	float surf=1.-smoothstep(.005,.092,abs(water-.503));
 	lake+=surf*(.06+grit*.39);
+	float sand=smoothstep(.19,.33,water)*(1.-smoothstep(.32,.45,water));
+	col=mix(col,earth*vec3(1.06,1.09,1.13),sand*.62);
+	lake+=vec3(.05,.14,.09)*(1.-depth);
 	col=mix(col,lake,smoothstep(.41,.505,water));
 	float border=min(min(q.x,q.y),min(extent.x-q.x,extent.y-q.y));
 	col*=.69+.31*smoothstep(0.,3.4,border);

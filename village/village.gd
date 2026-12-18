@@ -425,7 +425,11 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 		ellipse(pt-Vector2(0,r.y*.34),r*1.09,Color("1e302caa"),4.3)
 		ellipse(pt-Vector2(0,r.y*.34),r*1.09,c,2.0)
 	if p.kind>=WORKER: draw_man(p,b,tone)
-	elif p.kind==TREE: show_tree(p.variant,b,tone)
+	elif p.kind==TREE:
+		var patch:=posmod(17*p.at.x+7*p.at.y+g.land.number,5)
+		var hue:Color=[Color("e2efe9"),Color("fff3cc"),Color("d3ede8"),Color.WHITE,Color("ebe8ca")][patch]
+		var scale_tree:=.91+patch*.046
+		show_tree(p.variant,Rect2(pt-Vector2(.5,1)*b.size*scale_tree,b.size*scale_tree),tone*hue)
 	elif p.progress<1:
 		var h:=b.size.x*.7
 		var frame:=Rect2(b.position.x,b.end.y-h,b.size.x,h)
@@ -499,14 +503,25 @@ func scenery() -> void:
 		var bounds:=Rect2(loc(pos)-size*.5,size)
 		if pos.y%3: surface.draw_texture_rect_region(DETAILS,bounds,Rect2(945,647,303,269))
 		else: surface.draw_texture_rect_region(GROVE,bounds,Rect2(17,792,333,244))
+		if not atlas and posmod(pos.x*13+pos.y*7,4)==0:
+			for i in 6:
+				var bud:=loc(pos)+Vector2(sin(i*3.54+pos.y)*16,cos(i*2.7)*9)
+				surface.draw_line(bud+Vector2(-2,4),bud,Color("597826"),1.6)
+				surface.draw_circle(bud,1.7,Color("ffd57e") if i%2 else Color("fff6d2"))
 	for pos in g.land.rocks:
 		if not atlas and not view.has_point(loc(pos)): continue
-		var size:=Vector2(63,44)
+		var size:=Vector2(63,44)*(.73+posmod(pos.x*7+pos.y,7)*.076)
 		var r:=Rect2(loc(pos)-size*Vector2(.5,.8),size)
 		if pos.y%4==0: surface.draw_texture_rect_region(GROVE,Rect2(r.position-Vector2(0,34),Vector2(78,84)),Rect2(20,371,323,341))
 		elif pos.x%2: surface.draw_texture_rect_region(GROVE,r,Rect2(740,440,326,232))
 		else: surface.draw_texture_rect_region(DETAILS,r,Rect2(634,640,292,270))
 	for v:Vector2i in g.land.water:
+		if not atlas and (v.x+3*v.y)%4==0 and view.has_point(loc(v)) and not g.land.water.has(v+Vector2i.DOWN) and not g.land.bridge.grow(1).has_point(v):
+			for i in 7:
+				var root_pos:=loc(v)+Vector2(i*3-9,10+sin(i*2.8)*2)
+				var tip:=root_pos+Vector2(cos(i*1.6)*6,-10-5*sin(i*3.8))
+				surface.draw_line(root_pos,tip,Color("819329") if i%2 else Color("556c26"),2,true)
+				if i%3==0: surface.draw_line(tip,tip+Vector2(1,-5),Color("b48a45"),2.3,true)
 		if (v.x*31+v.y*23)%5==0 and (atlas or view.has_point(loc(v))) and not g.land.water.has(v+Vector2i.UP):
 			surface.draw_texture_rect_region(DETAILS,Rect2(loc(v)-Vector2(19,28),Vector2(38,26)),Rect2(634,640,292,270))
 	highlands()
@@ -1096,7 +1111,7 @@ func chart() -> void:
 	draw_rect(ATLAS.grow(1),GOLD,false,2)
 	icon("star",Vector2(30,31))
 	text(Vector2(56,40),"王國邊境",23,GOLD)
-	text(Vector2(184,39),"V26.3",18,CREAM)
+	text(Vector2(184,39),"V26.4",18,CREAM)
 	if not started:
 		button(Rect2(269,12,182,40),"自訂遭遇戰  O","setup","",true,17)
 		button(Rect2(459,12,171,40),"地圖種子  %05d"%g.land.number,"setup")

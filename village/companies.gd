@@ -29,7 +29,7 @@ const POWER=[24,18,22,30,35,9,28]
 const REACH=[1,6,2,1,8,4,5]
 const RATE=[5,6,5,5,12,7,8]
 const TIME=[8,8,7,11,15,10,12]
-const HEIGHT=[56,55,59,72,65,59,61,75,61]
+const HEIGHT=[56,69,71,88,78,71,73,88,73]
 static func sheet(role:int,red:bool)->int:
 	if not red: return role
 	return [0,2,8,7,4,6,6][role]

@@ -29,6 +29,8 @@ void fragment() {
 			float drift=sin(p.y*.30+sin(p.x*.1+t*.41)-3.8*t);
 			float gleam=smoothstep(1.52,1.99,mix(a,drift,river)+b)*(.5+.5*sin(q.x*.063+q.y*.047+t));
 			water=water*vec3(.88,1.1,1.1)+vec3(.53,.86,.87)*gleam*.17;
+			float foam=(1.-smoothstep(.02,.14,abs(flags.r-.53)))*smoothstep(.1,.9,a*.67+b*.34);
+			water+=foam*vec3(.26,.26,.19);
 			col=mix(col,water,wet);
 		}
 	}

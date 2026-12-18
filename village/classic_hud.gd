@@ -122,7 +122,7 @@ func info(v,p:S.Piece) -> void:
 		hp+=g.things[id].hp
 		total+=g.things[id].total
 	if v.selected.size()>1:
-		if not v.filtered(S.WORKER).is_empty() and not v.filtered(S.GUARD).is_empty(): title="混合部隊"
+		if v.selected.any(func(id):return g.things[id].kind!=k or g.things[id].variant!=p.variant): title="混合部隊"
 		title+=" × %d"%v.selected.size()
 	portrait(v,p,Rect2(18,276,80,76))
 	bar(v,Rect2(19,358,78,6),float(hp)/total,Color("ce5131") if p.red else Color("69ae28"))
@@ -342,7 +342,7 @@ func draw(v) -> void:
 	v.hud_map()
 	rim(v,v.MAP.grow(2),BRASS)
 	keycap(v,Rect2(15,237,73,27),"農民 F","workers","全選農民")
-	keycap(v,Rect2(95,237,73,27),"盾衛 G","guards","全選盾衛")
+	keycap(v,Rect2(95,237,73,27),"軍隊 G","guards","全選部隊")
 	keycap(v,Rect2(175,237,74,27),"閒置 %d"%v.g.jobs().idle.size(),"idle","I　定位閒置農民")
 	guide(v)
 	var p:S.Piece=v.g.things.get(v.selected[0]) if not v.selected.is_empty() else null
