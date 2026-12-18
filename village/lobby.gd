@@ -79,7 +79,7 @@ func draw(v):
 		for i in items.size():
 			var row:Array=items[i]
 			v.button(Rect2(457,top+60*i,366,49),row[0],"title_"+row[1],"",i==0,19)
-		v.caption(Vector2(0,681),"V27.8　·　單人即時戰略",15,v.CREAM,1280)
+		v.caption(Vector2(0,681),"V27.9　·　單人即時戰略",15,v.CREAM,1280)
 		return
 	v.draw_rect(Rect2(0,0,1280,720),Color("0611278a"))
 	v.panel(Rect2(282,91,716,538),Color("0c192af8"),v.GOLD,12)
@@ -112,7 +112,7 @@ func draw(v):
 			if data:
 				var g=data.simulation
 				label="種子 %d　·　%s　·　%s"%[g.land.number,g.rules.MODES[int(g.rules.beacons)],v.clock_text(g.tick)]
-				detail="%s　·　%s　·　%d × %d"%[g.ai.LEVELS[g.ai.level],g.rules.SIDES[g.rules.teams],g.land.side,g.land.side]
+				detail="%s　·　%s　·　%s　·　%s"%[("赤牙" if g.rules.clan else "王國"),g.ai.LEVELS[g.ai.level],g.rules.STYLES[g.rules.style],["單挑","有盟軍","孤軍","聯軍"][g.rules.teams]]
 			v.panel(Rect2(318,y,644,92),Color("12253a"),Color("48637b"))
 			v.text(Vector2(343,y+55),str(i+1),24,v.GOLD)
 			v.text(Vector2(383,y+37),label,16)

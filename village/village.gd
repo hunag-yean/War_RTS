@@ -264,6 +264,7 @@ func _process(dt: float) -> void:
 		if save_delay==0 or (not saves.problem and (saved_tick<0 or g.tick-saved_tick>=50 or (g.result!="" and saved_tick!=g.tick))):
 			save_game()
 	var voice:Sim.Piece=g.forces.get(selected[0]) if selected else null
+	audio.clan=g.rules.clan
 	audio.speaker=(7 if voice.kind==WORKER else voice.variant) if voice and not voice.red and voice.kind>=WORKER else -1
 	audio.mix(g,Rect2(world(FIELD.position),FIELD.size/zoom),dt,muted or atlas)
 	tag_time=maxf(0,tag_time-dt)
@@ -338,7 +339,14 @@ func ellipse(center:Vector2, radius:Vector2, color:Color, width:=0.0) -> void:
 	if width>0: surface.draw_polyline(pts,color,width,true)
 	else: surface.draw_colored_polygon(pts,color)
 
+# Simulation ownership always stays player-relative. Only presentation swaps banners.
+func clan_text(s:String)->String:
+	if not g or not g.rules.clan or lobby.page!="" or confirm=="setup" or s=="王國邊境": return s
+	if s in ["赤牙長槍","赤牙獸欄","赤牙兵營"]: return s.replace("赤牙","王國")
+	return s.replace("馬廄","狼欄").replace("修道院","祭壇").replace("法師塔","巫術塔").replace("赤牙","@enemy@").replace("星鐵王國","赤牙氏族").replace("王國盾衛","狂戰士").replace("盾衛","狂戰士").replace("農民","苦工").replace("@enemy@氏族","星鐵王國").replace("@enemy@戰士","王國衛兵").replace("@enemy@","王國")
+
 func caption(p:Vector2,s:String,size:int,color:Color,wide:=0.0) -> void:
+	s=clan_text(s)
 	var align:=HORIZONTAL_ALIGNMENT_CENTER if wide>0 else HORIZONTAL_ALIGNMENT_LEFT
 	var w:=wide if wide>0 else -1.0
 	surface.draw_string_outline(FACE,p,s,align,w,size,4,Color("121719c0"))
@@ -353,8 +361,17 @@ func house(idx:int,rect:Rect2,mod:=Color.WHITE) -> void:
 	surface.draw_texture_rect_region(HOUSES,rect,HREG[idx],mod)
 
 func show_house(k:int,r:Rect2,red:bool,tint:=Color.WHITE) -> void:
-	if red: surface.draw_texture_rect_region(FORT,r,RED_RECT[k],tint)
+	if k!=MINE and red!=g.rules.clan: surface.draw_texture_rect_region(FORT,r,RED_RECT[k],tint)
 	else: house(k,r,tint)
+
+func faction_icon(red:bool,worker:bool,r:Rect2):
+	if red!=g.rules.clan:
+		var tex:AtlasTexture=(PEON if worker else ENEMY).get_frame_texture("idle_se",0) as AtlasTexture
+		surface.draw_texture_rect_region(tex.atlas,r,tex.region)
+	else:
+		var k:=int(worker)
+		var c:Array=Painted.CUTS[k][0][1]
+		surface.draw_texture_rect_region(Painted.SHEETS[k],r,Rect2(c[0],c[1],c[2],c[3]))
 
 func show_tree(v:int,r:Rect2,tint:=Color.WHITE) -> void:
 	tint*=Color(.59,.83,.74)
@@ -370,7 +387,7 @@ func draw_man(p:Sim.Piece,b:Rect2,tint:Color) -> void:
 	if p.kind>=GUARD and p.variant:
 		Sim.Corps.draw(self,p,pt,tint)
 		return
-	if enhanced and not p.red:
+	if p.red==g.rules.clan and (enhanced or p.red):
 		Painted.troop(self,p,pt,tint)
 		return
 	var phase:=g.tick+elapsed/Sim.STEP
@@ -380,7 +397,7 @@ func draw_man(p:Sim.Piece,b:Rect2,tint:Color) -> void:
 	var bob:=sin(phase*.53+p.id)*1.2
 	if moving: bob=absf(sin(phase*PI))*3.0
 	b.position.y-=bob
-	if p.kind==GUARD:
+	if p.kind==GUARD and not g.rules.clan:
 		var row:=4 if p.facing.y<0 else 0
 		var index:=1
 		if moving: index=[0,1,2,1][g.tick%4]
@@ -388,7 +405,7 @@ func draw_man(p:Sim.Piece,b:Rect2,tint:Color) -> void:
 			index=3
 			b.position+=Vector2(p.facing).normalized()*3
 		sprite(row+index,b,left==(row==4),tint)
-	elif p.kind==WORKER and not p.red:
+	elif p.kind==WORKER and not p.red and not g.rules.clan:
 		var frame:=8
 		if p.cargo: frame=10 if p.cargo_kind==TREE else 11
 		elif strike: frame=9
@@ -450,7 +467,7 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 	elif p.progress<1:
 		var h:=b.size.x*.7
 		var frame:=Rect2(b.position.x,b.end.y-h,b.size.x,h)
-		if enemy: surface.draw_texture_rect_region(FORT,frame,Rect2(629,946,307,290))
+		if enemy!=g.rules.clan: surface.draw_texture_rect_region(FORT,frame,Rect2(629,946,307,290))
 		else: house(4,frame)
 		if p.progress>.3:
 			var stage:=Color(1,1,1,(p.progress-.3)*1.4)
@@ -458,12 +475,12 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 			else: show_house(p.kind,b,enemy,stage)
 		if not atlas: caption(Vector2(pt.x-65,pt.y-12),"施工 %d%%"%floori(p.progress*100),14,CREAM,130)
 	else:
-		if p.kind==FARM and p.variant and enemy: surface.draw_texture_rect_region(FORT,b,Rect2(318,938,300,297),tone)
+		if p.kind==FARM and p.variant and enemy: Sim.Industry.render(self,p.variant,b,tone,true)
 		elif p.kind==FARM and p.variant: Sim.Industry.render(self,p.variant,b,tone)
 		elif p.kind==HALL and not p.red and g.tech[0]: Sim.Industry.render(self,-2 if g.tech[3] else -1,b,tone)
 		else: show_house(p.kind,b,enemy,tone*(Color(.95,.96,1.) if not enemy else Color.WHITE))
 		if enhanced and not atlas and not natural and p.hp>=p.total*.62 and (p.kind in [HALL,BARRACKS] or p.kind==FARM and p.variant in [1,4,9,10]):
-			Painted.life(self,Vector2(b.get_center().x,b.position.y+b.size.y*.25),g.tick*Sim.STEP+elapsed,enemy,p.kind)
+			Painted.life(self,Vector2(b.get_center().x,b.position.y+b.size.y*.25),g.tick*Sim.STEP+elapsed,enemy!=g.rules.clan,p.kind)
 		if not natural and p.hp < p.total*.62: fire(b,12 if p.hp<p.total*.3 else 6)
 		if chosen and p.rally!=Sim.INVALID:
 			surface.draw_dashed_line(pt,loc(p.rally),MINT,2,7)
@@ -579,7 +596,7 @@ func scenery() -> void:
 		if red and (g.conquered or not g.keep_found): continue
 		var base:Sim.Map.Village=g.land.red if red else g.land.blue
 		var at:=loc(base.center+Vector2i(5*base.side,1))
-		var emblem:=Rect2(805,726,191,344) if red else Rect2(456,727,164,343)
+		var emblem:=Rect2(805,726,191,344) if red!=g.rules.clan else Rect2(456,727,164,343)
 		surface.draw_texture_rect_region(GROVE,Rect2(at-Vector2(18,85),Vector2(43,86)),emblem)
 
 func refresh_actors() -> void:
@@ -642,7 +659,7 @@ func draw_world() -> void:
 			var body:=Rect2(base-Vector2(30,28),Vector2(60,32))
 			if e.kind>=GUARD and e.get("variant",0):
 				Sim.Corps.draw(self,e,base,fade,true)
-			elif e.red:
+			elif e.red!=g.rules.clan:
 				var frames:SpriteFrames=PEON if e.kind==WORKER else ENEMY
 				var tex:=frames.get_frame_texture("fall_se",mini(3,int(t*9))) as AtlasTexture
 				surface.draw_texture_rect_region(tex.atlas,body,tex.region,fade)
@@ -711,7 +728,7 @@ func draw_overlay() -> void:
 		for c in g.cells(Rect2i(corner,Sim.SIZE[place])):
 			draw_rect(Rect2(Vector2(c)*CELL,CELL),Color(INK,.31),false)
 		if special: Sim.Industry.render(self,special,avatar_bounds(Sim.Piece.new(0,place,corner,Sim.SIZE[place])),Color(tint,.74))
-		else: house(place,avatar_bounds(Sim.Piece.new(0,place,corner,Sim.SIZE[place])),Color(tint,.74))
+		else: show_house(place,avatar_bounds(Sim.Piece.new(0,place,corner,Sim.SIZE[place])),false,Color(tint,.74))
 	draw_set_transform(Vector2.ZERO)
 	FrontView.overlay(self)
 	if not atlas and down and point.distance_to(start)>6:
@@ -732,7 +749,7 @@ func panel(rect:Rect2,bg:=INK,edge:=Color("b9945d"),rad:=6) -> void:
 	draw_style_box(style,rect)
 
 func text(pos:Vector2,s:String,size:int,c:=CREAM,w:=0.0) -> void:
-	draw_string(FACE,pos,s,HORIZONTAL_ALIGNMENT_CENTER if w>0 else HORIZONTAL_ALIGNMENT_LEFT,
+	draw_string(FACE,pos,clan_text(s),HORIZONTAL_ALIGNMENT_CENTER if w>0 else HORIZONTAL_ALIGNMENT_LEFT,
 		w if w>0 else -1.0,size,c)
 
 func button(rect:Rect2,title:String,key:String,hint:="",active:=false,sz:=16) -> void:
@@ -832,7 +849,7 @@ func hud_selection() -> void:
 	panel(Rect2(215,624,77,76),SLATE)
 	var face_rect:=Rect2(219,628,69,68)
 	if k<=MINE: show_house(k,face_rect,p.red)
-	elif p.red:
+	elif p.red!=g.rules.clan and k!=TREE:
 		var frames:SpriteFrames=PEON if k==WORKER else ENEMY
 		var a:=frames.get_frame_texture("idle_se",0) as AtlasTexture
 		draw_texture_rect_region(a.atlas,face_rect,a.region)
@@ -1321,6 +1338,9 @@ func field_order(cell:Vector2i,mode:String) -> void:
 		cancel()
 
 func activate(key:String) -> void:
+	if key=="power":
+		g.command_power()
+		return
 	if key=="allies":
 		for wing in g.wings:
 			if wing.side==1:
@@ -1616,7 +1636,7 @@ func activate(key:String) -> void:
 				primary.repeating=not primary.repeating
 				g.alert("連續訓練已開啟，資源足夠時自動補一名" if primary.repeating else "連續訓練已關閉")
 		"demolish":
-			if primary and not primary.red and primary.kind<=BARRACKS: confirm="demolish"
+			if primary and not primary.red and not primary.banner and primary.kind<=BARRACKS: confirm="demolish"
 		"defend":
 			if filtered(GUARD).is_empty(): selected=ids(GUARD)
 			g.order(filtered(GUARD),g.defense_point())

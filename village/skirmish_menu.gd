@@ -58,6 +58,7 @@ func key(v,e:InputEventKey) -> void:
 
 func act(v,action:String) -> void:
 	match action:
+		"faction": options.clan=not options.clan
 		"style": options.style=(options.style+1)%S.Rules.STYLES.size()
 		"close": v.cancel()
 		"focus":
@@ -121,7 +122,7 @@ func map_view(v) -> void:
 	var home:=r.position+Vector2(terrain.blue.center)*scale
 	v.draw_circle(home,15,Color("152941d9"))
 	v.draw_arc(home,15,0,TAU,48,SKY,2,true)
-	v.house(S.HALL,Rect2(home-Vector2(14,13),Vector2(28,26)))
+	v.show_house(S.HALL,Rect2(home-Vector2(14,13),Vector2(28,26)),options.clan!=v.g.rules.clan)
 
 
 func choices(v,y:int,title:String,hint:String,names:Array,selected:int,prefix:String) -> void:
@@ -136,7 +137,7 @@ func draw(v) -> void:
 	v.icon("attack",Vector2(238,83))
 	v.text(Vector2(273,94),"自訂遭遇戰",29,v.GOLD)
 	v.button(Rect2(479,62,218,40),"敵軍個性　"+S.Rules.STYLES[options.style]+"　▶","style","",options.style>0)
-	v.text(Vector2(845,90),"%d × %d    ·    單人對戰"%[S.W,S.H],17,v.MUTED,210)
+	v.button(Rect2(718,62,340,40),"我方　"+("赤牙氏族　·　戰吼" if options.clan else "星鐵王國　·　盾陣")+"　▶","faction","",options.clan)
 	v.draw_line(Vector2(221,114),Vector2(1058,114),RULE,1)
 	v.draw_line(Vector2(570,135),Vector2(570,579),RULE,1)
 	v.text(Vector2(222,150),"地圖種子",19,v.CREAM)
@@ -161,11 +162,11 @@ func draw(v) -> void:
 	var supply:Vector2i=S.Rules.RESOURCES[options.stock]
 	choices(v,220,"起始資源","我方 %d 金、%d 木，敵方同步調整"%[supply.x,supply.y],S.Rules.STOCKS,options.stock,"stock")
 	var size:int=S.Rules.GUARDS[options.army]
-	choices(v,296,"起始兵力","盾衛 %d 名   ·   赤牙戰士 %d 名"%[size,size+1],S.Rules.ARMIES,options.army,"army")
+	choices(v,296,"起始兵力","我軍 %d 名　 ·　 敵軍 %d 名"%[size,size+1],S.Rules.ARMIES,options.army,"army")
 	choices(v,372,"勝利條件","兩種模式都能攻下主堡獲勝",S.Rules.MODES,int(options.beacons),"mode")
-	choices(v,448,"陣營",["王國對赤牙","翠羽協助王國","赤牙聯合灰狼","翠羽與王國對抗灰狼與赤牙"][options.teams],S.Rules.SIDES,options.teams,"teams")
+	choices(v,448,"陣營",["一對一","翠羽協助我方","敵方聯合灰狼","雙方各有一支電腦盟軍"][options.teams],["單挑","我方聯軍","孤軍迎敵","雙方聯軍"],options.teams,"teams")
 	choices(v,524,"我方起點","改變方位會重新生成地形",S.Rules.STARTS,options.spawn,"spawn")
-	v.text(Vector2(392,644),"雙臺控制 60 秒也可勝利" if options.beacons else "摧毀赤牙主堡獲勝",15,v.GOLD,270)
+	v.text(Vector2(392,644),"雙臺控制 60 秒也可勝利" if options.beacons else "摧毀敵軍主堡獲勝",15,v.GOLD,270)
 	v.draw_line(Vector2(221,597),Vector2(1058,597),RULE,1)
 	v.button(Rect2(222,614,149,46),"還原預設","default")
 	v.button(Rect2(668,614,132,46),"取消","close")

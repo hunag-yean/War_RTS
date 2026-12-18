@@ -18,6 +18,7 @@ var cooldown:={}
 var cursor:={}
 var levels:=[80,75,80,85]
 var combat_time:=0.
+var clan:=false
 var speaker:=-1
 var last_line:=""
 const LINES=[
@@ -47,15 +48,17 @@ func respond(key:String) -> void:
 		var index:int=["select","order","attack"].find(key)*2
 		var coin:=randi_range(0,1)
 		reply=LINES[speaker][index+coin]
-		if reply==last_line: reply=LINES[speaker][index+1-coin]
+		if last_line.ends_with(reply): reply=LINES[speaker][index+1-coin]
 	if reply=="": return
+	if clan and key in ["attack","order","select"]:
+		reply=("赤牙！" if key=="attack" else "遵命，酋長！")+reply
 	last_line=reply
 	response_time=2.6
 	if DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
 		var voices:=DisplayServer.tts_get_voices_for_language("zh")
 		if voices.size()>0:
 			var k:=maxi(0,speaker)
-			DisplayServer.tts_speak(reply,voices[k%voices.size()],levels[2],[.86,1.14,.97,.92,.78,1.08,.89,1.03][k],1.)
+			DisplayServer.tts_speak(reply,voices[(k+int(clan))%voices.size()],levels[2],[.86,1.14,.97,.92,.78,1.08,.89,1.03][k]*(.8 if clan else 1.),1.)
 			answering=true
 
 func silence():

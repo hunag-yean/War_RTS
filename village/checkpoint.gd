@@ -2,8 +2,8 @@ extends RefCounted
 ## Two alternating local records. Verify the payload before decoding any values.
 ## The map is deterministic. Only data is stored, never scripts, resources or nodes.
 const S=preload("res://settlement.gd")
-const FORMAT:=9
-const CURRENT:="riverwatch_270_"
+const FORMAT:=10
+const CURRENT:="riverwatch_280_"
 const GAME:=["uid","gold","wood","tick","slain","losses","result","formations","recruited",
 	"built","delivered","red_gold","red_wood","red_delivered","red_trained","conquered",
 	"rebuild_after","garrison_index","keep_found","avoid_bridge","deliveries","incidents","warning_tick"]
@@ -51,7 +51,7 @@ static func capture(v) -> Dictionary:
 	var tactics:={}
 	for p:S.Piece in g.forces.values():
 		if p.stance or p.priority or p.deployed: tactics[p.id]=Vector3i(p.stance,p.priority,p.deployed)
-	return {"profile":g.rules.style,"counter":g.ai.counter,"tactics":tactics,"maintenance":g.maintenance,"exhausted":g.exhausted.duplicate(),"blocked":blocked,"flags":flags,"wings":g.wings.duplicate(true),"teams":g.rules.teams,"spawn":g.rules.spawn,"shots":g.shots.duplicate(true),"stumps":g.stumps.duplicate(),"tech":g.tech.duplicate(),"orders":extra,"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
+	return {"clan":g.rules.clan,"command_tick":g.command_tick,"profile":g.rules.style,"counter":g.ai.counter,"tactics":tactics,"maintenance":g.maintenance,"exhausted":g.exhausted.duplicate(),"blocked":blocked,"flags":flags,"wings":g.wings.duplicate(true),"teams":g.rules.teams,"spawn":g.rules.spawn,"shots":g.shots.duplicate(true),"stumps":g.stumps.duplicate(),"tech":g.tech.duplicate(),"orders":extra,"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
 		"rules":fields(g.rules,S.Rules.SAVED),"control":g.front.control,
 		"delivered_gold":g.delivered_gold,"guards":g.guard_history.duplicate(),
 		"plans":g.plans.duplicate(true),"memory":memory,"explored":g.sight.explored,"front":fields(g.front,FRONT),
@@ -88,6 +88,8 @@ static func restore(data:Dictionary) -> S:
 	var rules:=S.Rules.new()
 	if not data.get("spawn",0) is int or not data.get("teams",0) is int: return null
 	if not data.get("profile",0) is int or data.get("counter",0) not in [0,2,3,4]: return null
+	if not data.get("clan",false) is bool or not data.get("command_tick",-300) is int: return null
+	rules.clan=data.get("clan",false)
 	rules.style=data.get("profile",0)
 	rules.spawn=data.get("spawn",0)
 	rules.teams=data.get("teams",0)
@@ -97,6 +99,7 @@ static func restore(data:Dictionary) -> S:
 		if not data.get("control") is int or data.control < -S.Rules.HOLD_SECONDS*5 or data.control>S.Rules.HOLD_SECONDS*5: return null
 		if not rules.beacons and data.control!=0: return null
 	var g:=S.new(data.seed,1,rules,side)
+	g.command_tick=data.get("command_tick",-300)
 	g.ai.counter=data.get("counter",0)
 	if data.has("shots"):
 		if not data.shots is Array or data.shots.size()>1024: return null
@@ -132,7 +135,7 @@ static func restore(data:Dictionary) -> S:
 		if not apply_fields(g.ai,S.Opponent.SAVED,data.get("ai")): return null
 		if g.ai.level not in [0,1,2] or g.ai.lane not in [0,1]: return null
 	else: g.ai.next_scout=g.tick+S.Opponent.FIRST[1]
-	if g.tick<0 or g.front.lane not in [0,1] or g.front.supplies.size()!=2: return null
+	if g.command_tick>g.tick or g.tick<0 or g.front.lane not in [0,1] or g.front.supplies.size()!=2: return null
 	for i in 2:
 		if not apply_fields(g.front.posts[i],POST,data.posts[i]): return null
 	if g.front.control:
@@ -259,6 +262,12 @@ func latest(v) -> Dictionary:
 	if not enabled: return {}
 	var current:=load_pair(v)
 	# Import the newest compatible older game without ever writing into its slots.
+	if current.is_empty() and prefix.begins_with(CURRENT):
+		var active:=prefix
+		prefix=active.replace(CURRENT,"riverwatch_270_")
+		current=load_pair(v)
+		prefix=active
+		if current: current["legacy"]="V27"
 	if current.is_empty() and prefix==CURRENT:
 		for version in range(9,0,-1):
 			prefix="riverwatch_25%d_"%version

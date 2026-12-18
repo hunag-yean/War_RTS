@@ -13,6 +13,7 @@ var beacons:=false
 const SIDES=["標準單挑","王國聯軍","孤軍迎敵","雙方聯軍"]
 const STARTS=["隨機","西北","東北","西南","東南"]
 const STYLES=["平衡","經濟","快攻","防守","科技","襲擾"]
+var clan:=false
 var style:=0
 var teams:=0
 var spawn:=0
@@ -34,6 +35,7 @@ func copy():
 	other.stock=stock
 	other.army=army
 	other.beacons=beacons
+	other.clan=clan
 	other.style=style
 	other.teams=teams
 	other.spawn=spawn

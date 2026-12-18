@@ -3,6 +3,7 @@ extends RefCounted
 const Coalition=preload("res://coalition.gd")
 var wings:Array=[]
 const Industry=preload("res://industry.gd")
+var command_tick:=-300
 var maintenance:=false
 var exhausted:Array=[]
 var tech:=[false,false,false,false,false,false]
@@ -524,7 +525,7 @@ func recruit(b: Piece, cancel:=false, requested:=1, quiet:=false) -> void:
 		b.queue+=1
 		added+=1
 	if quiet: return
-	if added: alert("已排入 %d 名%s"%[added,NAMES[k] if k==WORKER else Corps.BLUE[b.variant]],"build")
+	if added: alert("已排入 %d 名%s"%[added,NAMES[k] if k==WORKER else (Corps.RED if rules.clan else Corps.BLUE)[b.variant]],"build")
 	elif pop()>=cap(): alert("人口已滿，請建造農舍" if cap()<GAME_LIMIT else "人口已達上限")
 	elif b.queue>=5: alert("訓練佇列已滿")
 	else: alert("訓練資源不足")
@@ -933,7 +934,15 @@ func destroy(p: Piece, demolish:=false) -> void:
 			alert(NAMES[p.kind]+("已拆除" if demolish else "遭到摧毀！"),"crash")
 	update_footprint(p.area,false)
 
+func command_power()->bool:
+	if conquered or tick-command_tick<225 or not count(GUARD): return false
+	command_tick=tick
+	alert("戰吼！八秒內攻擊提高" if rules.clan else "盾陣！八秒內承受傷害降低","flag")
+	return true
+
 func hit(p: Piece, amount: int) -> void:
+	if not p.red and not p.banner and p.kind==GUARD and not rules.clan and tick-command_tick<40:
+		amount=maxi(1,amount-8)
 	if not p.red and not p.banner and p.kind>=WORKER and tech[2]: amount=maxi(1,amount-3)
 	if p.shield_until>tick: amount=maxi(1,amount-4)
 	if not p.red and p.kind>=WORKER and p.hp*2>p.total and (p.hp-amount)*2<=p.total: cue("hurt",p.at)
@@ -1429,8 +1438,10 @@ func fight(p: Piece) -> void:
 		damage=Corps.adjust(damage,p.variant,target.variant)
 	if not p.red and not p.banner and tech[1]: damage+=4
 	if not p.red and not p.banner and p.kind==GUARD:
-		if p.variant==0 and tech[4]: damage+=6
-		elif p.variant in [1,4,6] and tech[5]: damage+=5
+		if rules.clan and tick-command_tick<40: damage+=8
+		if rules.clan and tech[4] and p.variant in [0,3] and p.hp*2<=p.total: damage+=12
+		if not rules.clan and p.variant==0 and tech[4]: damage+=6
+		elif tech[5] and p.variant in ([2,3,6] if rules.clan else [1,4,6]): damage+=5
 	if Corps.REACH[p.variant]>2:
 		launch(p,target,damage,p.variant)
 		return

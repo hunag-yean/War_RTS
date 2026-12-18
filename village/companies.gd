@@ -26,7 +26,7 @@ const REGIONS=[[],
 	[[[9, 11, 216, 209, 104], [235, 11, 215, 212, 102], [480, 12, 185, 213, 83], [711, 12, 184, 211, 83], [945, 11, 192, 210, 89]], [[11, 236, 210, 222, 102], [237, 235, 212, 223, 110], [479, 236, 184, 221, 87], [706, 236, 190, 222, 88], [940, 236, 191, 222, 93]], [[11, 468, 211, 212, 105], [237, 467, 214, 213, 103], [479, 471, 182, 199, 83], [708, 470, 188, 212, 87], [954, 467, 180, 214, 86]], [[24, 683, 177, 240, 87], [249, 682, 172, 242, 85], [481, 682, 148, 242, 73], [694, 682, 177, 242, 90], [937, 682, 168, 242, 83]], [[9, 931, 185, 214, 96], [214, 936, 233, 197, 107], [455, 941, 227, 182, 94], [685, 943, 228, 192, 96], [925, 944, 212, 192, 97]], [[10, 1189, 205, 158, 108], [231, 1196, 210, 151, 118], [445, 1200, 233, 147, 137], [681, 1200, 233, 149, 120], [917, 1197, 221, 153, 116]]],
 ]
 const BLUE=["盾衛","弓箭手","長槍兵","騎士","投石車","牧師","法師"]
-const RED=["赤牙戰士","投矛手","赤牙長槍","狼騎兵","攻城車","薩滿","咒術師"]
+const RED=["狂戰士","獵手","獠牙矛兵","狼騎兵","破城戰車","薩滿","巫術師"]
 const TIP=["前排重甲","遠距離掩護","對騎兵雙倍傷害","快速突擊後排","遠攻建築三倍傷害","自動治療友軍","範圍傷害"]
 const PRICE=[[80,10],[85,30],[70,25],[130,40],[160,95],[110,55],[145,70]]
 const LIFE=[160,85,135,220,185,90,95]
@@ -50,16 +50,17 @@ const TIME=[8,8,7,11,15,10,12]
 const HEIGHT=[56,69,71,88,78,71,73,88,73]
 static func sheet(role:int,red:bool)->int:
 	if not red: return role
-	return [0,2,8,7,4,6,6][role]
+	return [0,2,8,7,4,5,6][role]
 static func icon(v,role:int,red:bool,r:Rect2):
 	if red and role==3:
 		v.draw_texture_rect_region(WOLF,r,wolf_region(0,1))
 		return
 	var k:=sheet(role,red)
 	var c:Array=REGIONS[k][3 if red and k==4 else 0][1]
-	v.draw_texture_rect_region(SHEETS[k],r,Rect2(c[0],c[1],c[2],c[3]))
+	v.draw_texture_rect_region(SHEETS[k],r,Rect2(c[0],c[1],c[2],c[3]),Color(1.1,.67,.49) if red and k==5 else Color.WHITE)
 static func draw(v,p,pt:Vector2,tint:Color,fallen:=false):
-	var k:=sheet(p.variant,p.red)
+	var clan:bool=p.red!=v.g.rules.clan
+	var k:=sheet(p.variant,clan)
 	var h:=posmod(roundi(Vector2(p.facing).angle()*4/PI),8)
 	var phase:float=0.0 if fallen else v.g.tick+v.elapsed/.2-p.last_strike
 	var moving:bool=not fallen and p.at!=p.prev
@@ -67,7 +68,7 @@ static func draw(v,p,pt:Vector2,tint:Color,fallen:=false):
 	if fallen: pose=5
 	elif phase<2: pose=3 if phase<.7 else 4
 	elif moving: pose=[1,0,2,0][v.g.tick%4]
-	if p.red and p.variant==3:
+	if clan and p.variant==3:
 		var part:=wolf_region(2 if fallen else pose,[2,1,0,1,2,3,4,3][h])
 		var dim:=part.size*.32
 		var dst:=Rect2(pt-Vector2(dim.x*.5,dim.y),dim)
@@ -77,7 +78,7 @@ static func draw(v,p,pt:Vector2,tint:Color,fallen:=false):
 			dst.size.y*=.46
 		v.surface.draw_texture_rect_region(WOLF,dst,part,tint)
 		return
-	var base:=3 if k==4 and p.red else 0
+	var base:=3 if k==4 and clan else 0
 	if k==4: pose=base+(2 if fallen else int(pose==4))
 	var c:Array=REGIONS[k][pose][[2,1,0,1,2,3,4,3][h]]
 	var scale:=float(HEIGHT[k])/float(REGIONS[k][base][1][3])
@@ -89,7 +90,7 @@ static func draw(v,p,pt:Vector2,tint:Color,fallen:=false):
 	if moving and not fallen: pt.y-=2*absf(sin(v.elapsed*PI/.2))
 	var r:=Rect2(pt-Vector2(size.x-pivot if flip else pivot,size.y),size)
 	if flip: r.size.x*=-1
-	if p.red: tint*=Color(1,.8,.75)
+	if clan: tint*=Color(1.1,.67,.49) if k==5 else Color(1,.8,.75)
 	elif k in [2,6]: tint*=Color(.77,.93,1.25)
 	v.surface.draw_texture_rect_region(SHEETS[k],r,Rect2(c[0],c[1],c[2],c[3]),tint)
 	if not fallen: v.surface.draw_line(pt+Vector2(-9,0),pt+Vector2(9,0),v.RED if p.red else Color("6abeff"),2)
@@ -100,9 +101,9 @@ static func menu(v,b):
 	for i in BLUE.size():
 		var y:=137+i*60
 		v.button(Rect2(304,y,668,54),"","role_"+str(i),"",i==b.variant)
-		if i: icon(v,i,false,Rect2(319,y+3,49,48))
-		else: v.sprite(1,Rect2(319,y+3,49,48))
-		v.text(Vector2(390,y+34),BLUE[i],18,v.GOLD)
+		if i: icon(v,i,v.g.rules.clan,Rect2(319,y+3,49,48))
+		else: v.faction_icon(false,false,Rect2(319,y+3,49,48))
+		v.text(Vector2(390,y+34),(RED if v.g.rules.clan else BLUE)[i],18,v.GOLD)
 		var missing:String=v.g.Industry.need(v.g,i)
 		v.text(Vector2(497,y+34),TIP[i] if missing=="" else "需建造"+missing,16,v.CREAM if missing=="" else v.RED)
 		v.text(Vector2(751,y+34),"%d 金　%d 木　%d 秒"%[PRICE[i][0],PRICE[i][1],TIME[i]],15,v.MINT)

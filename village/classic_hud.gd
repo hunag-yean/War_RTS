@@ -94,15 +94,15 @@ func portrait(v,p:S.Piece,r:Rect2) -> void:
 	v.draw_rect(r,Color("231612") if p.red else Color("1d282e"))
 	rim(v,r)
 	r=r.grow(-4)
-	if p.kind>=S.GUARD and p.variant: S.Corps.icon(v,p.variant,p.red,r)
-	elif p.kind==S.FARM and p.variant: S.Industry.render(v,p.variant,r)
+	if p.kind>=S.GUARD and p.variant: S.Corps.icon(v,p.variant,p.red!=v.g.rules.clan,r)
+	elif p.kind==S.FARM and p.variant: S.Industry.render(v,p.variant,r,Color.WHITE,p.red)
 	elif p.kind<=S.MINE: v.show_house(p.kind,r,p.red)
 	elif p.kind==S.TREE: v.show_tree(p.variant,r)
-	elif p.red:
+	elif p.red!=v.g.rules.clan:
 		var frames:SpriteFrames=v.PEON if p.kind==S.WORKER else v.ENEMY
 		var a:=frames.get_frame_texture("idle_se",0) as AtlasTexture
 		v.draw_texture_rect_region(a.atlas,r,a.region)
-	else: v.sprite(8 if p.kind==S.WORKER else 1,r)
+	else: v.faction_icon(p.red,p.kind==S.WORKER,r)
 
 func bar(v,r:Rect2,f:float,color:Color) -> void:
 	v.draw_rect(r.grow(2),DARK)
@@ -121,7 +121,7 @@ func info(v,p:S.Piece) -> void:
 		return
 	var k:=p.kind
 	var title:String=S.RED_NAMES[k] if p.red else S.NAMES[k]
-	if k>=S.GUARD: title=S.Corps.RED[p.variant] if p.red else S.Corps.BLUE[p.variant]
+	if k>=S.GUARD: title=S.Corps.RED[p.variant] if p.red!=g.rules.clan else S.Corps.BLUE[p.variant]
 	if k==S.FARM: title=S.Industry.NAMES[p.variant]
 	var hp:=0
 	var total:=0
@@ -140,7 +140,7 @@ func info(v,p:S.Piece) -> void:
 	if k<=S.BARRACKS:
 		status=["訓練農民","人口 +6","訓練盾衛"][k]
 		if k==S.FARM and p.variant: status="王國設施"
-		if k==S.BARRACKS: status="訓練"+S.Corps.BLUE[p.variant]
+		if k==S.BARRACKS: status="訓練"+(S.Corps.RED if g.rules.clan else S.Corps.BLUE)[p.variant]
 		if p.queue: status="訓練中 × %d"%p.queue
 		if p.progress<1: status="施工 %d%%"%int(p.progress*100.)
 	if k in [S.MINE,S.TREE]: status="剩餘資源"
@@ -192,10 +192,10 @@ func info(v,p:S.Piece) -> void:
 func glyph(v,key:String,at:Vector2,p:S.Piece) -> void:
 	var dest:=Rect2(at-Vector2(20,19),Vector2(40,38))
 	match key:
-		"site0","site1","site2","home","defend": v.house(int(key.right(1)) if key.begins_with("site") else S.HALL,dest)
+		"site0","site1","site2","home","defend": v.show_house(int(key.right(1)) if key.begins_with("site") else S.HALL,dest,false)
 		"guards","workers","idle","train","batch":
 			var soldier:bool=key=="guards" or (key in ["train","batch"] and p and p.kind==S.BARRACKS)
-			v.sprite(1 if soldier else 8,dest)
+			v.faction_icon(false,not soldier,dest)
 			if key=="batch": v.caption(at+Vector2(7,16),"×5",13,IVORY)
 		"gather_all":
 			v.icon("wood",at+Vector2(6,-6))
@@ -206,8 +206,8 @@ func glyph(v,key:String,at:Vector2,p:S.Piece) -> void:
 			if key=="supply": v.draw_texture_rect_region(v.DETAILS,dest,Front.WAGON)
 			else: v.draw_texture_rect_region(v.GROVE,dest,Front.STONE)
 		"pair":
-			v.house(1,Rect2(dest.position+Vector2(4,4)+Vector2(-7,-4),dest.size-Vector2(8,8)))
-			v.house(2,Rect2(dest.position+Vector2(4,4)+Vector2(6,6),dest.size-Vector2(8,8)))
+			v.show_house(1,Rect2(dest.position+Vector2(4,4)+Vector2(-7,-4),dest.size-Vector2(8,8)),false)
+			v.show_house(2,Rect2(dest.position+Vector2(4,4)+Vector2(6,6),dest.size-Vector2(8,8)),false)
 		"stop":
 			var corners:=PackedVector2Array()
 			for i in 8: corners.append(at+Vector2.from_angle(PI*(i+.5)/4.)*16)
@@ -244,7 +244,7 @@ func glyph(v,key:String,at:Vector2,p:S.Piece) -> void:
 				v.draw_line(at-b*6,at+b*15,Color.WHITE,1.5,true)
 				v.draw_line(at-b*7-b.orthogonal()*6,at-b*7+b.orthogonal()*6,BRASS,4,true)
 		"demolish":
-			v.house(1,dest)
+			v.show_house(1,dest,false)
 			for d in [-1,1]:
 				v.draw_line(at-Vector2(d,1)*14,at+Vector2(d,1)*14,v.RED,4,true)
 		"plan_mode": v.icon("build",at)
@@ -317,7 +317,7 @@ func commands(v,p:S.Piece) -> void:
 		rim(v,r,GREEN if active else (BRASS if hot else STEEL))
 		if key=="gate": S.Industry.render(v,p.variant,Rect2(r.position+Vector2(15,4),Vector2(46,40)))
 		elif key in ["industry","tower_7","tower_8"]: S.Industry.render(v,1 if key=="industry" else int(key.right(1)),Rect2(r.position+Vector2(15,4),Vector2(46,40)))
-		elif key=="corps": S.Corps.icon(v,1,false,Rect2(r.position+Vector2(22,4),Vector2(35,40)))
+		elif key=="corps": S.Corps.icon(v,1,v.g.rules.clan,Rect2(r.position+Vector2(22,4),Vector2(35,40)))
 		else: glyph(v,key,r.position+Vector2(38,24),p)
 		if short: v.caption(r.position+Vector2(5,17),short,12,BRASS)
 		v.caption(r.position+Vector2(0,62),spec[0],15,IVORY,75)
@@ -351,15 +351,20 @@ func resources(v) -> void:
 	var g:S=v.g
 	var paid:=g.income()
 	for i in 3:
-		var pos:=Vector2(551+133*i,19)
+		var pos:=Vector2(551+123*i,19)
 		var value:String=[str(g.gold),str(g.wood),"%d / %d"%[g.pop(),g.cap()]][i]
 		v.draw_rect(Rect2(pos-Vector2(14,14),Vector2(28,28)),Color("181713de"))
 		rim(v,Rect2(pos-Vector2(14,14),Vector2(28,28)),BRASS)
 		v.icon(["gold","wood","pop"][i],pos)
-		v.caption(pos+Vector2(23,7),value,19,IVORY)
+		v.caption(pos+Vector2(21,7),value,16 if i==2 else 19,IVORY)
 		var tip:String=["黃金　+%d / 分"%paid.x,"木材　+%d / 分"%paid.y,"人口含訓練中的單位"][i]
 		zone(v,Rect2(pos-Vector2(15,17),Vector2(116,34)),"info",tip)
-	v.caption(Vector2(966,26),v.clock_text(g.tick),16,IVORY)
+	var remaining:=maxi(0,225-(g.tick-g.command_tick))
+	var effect:=maxi(0,40-(g.tick-g.command_tick))
+	var title:="戰吼" if g.rules.clan else "盾陣"
+	if remaining: title+=" %d"%ceili((effect if effect else remaining)*.2)
+	keycap(v,Rect2(895,6,72,29),title,"power","全軍持續 8 秒，冷卻 45 秒　"+("攻擊 +8" if g.rules.clan else "減傷 8"),effect>0)
+	v.caption(Vector2(976,26),v.clock_text(g.tick),16,IVORY)
 	keycap(v,Rect2(1051,6,66,29),"戰報","report","Tab　查看這一局的戰報")
 	keycap(v,Rect2(1126,6,66,29),"× 2" if v.speed>1 else "× 1","speed","切換速度",v.speed>1)
 	keycap(v,Rect2(1201,6,67,29),"靜音" if v.muted else "音效","sound","切換遊戲音效",v.muted)

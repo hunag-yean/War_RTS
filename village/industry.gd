@@ -10,7 +10,12 @@ const RESEARCH=["主城升級要塞","鍛造武器　攻擊 +4","鍛造護甲　
 const FEES=[[240,160],[160,75],[145,90],[350,220],[220,120],[230,130]]
 const BUILD=[9,10,1,2,3,4,5,6,11,12]
 
-static func render(v,id:int,r:Rect2,tint:=Color.WHITE):
+const CLAN=[Rect2(17,43,290,243),Rect2(326,10,291,287),Rect2(627,0,312,302),Rect2(946,15,305,290),Rect2(17,354,293,252),Rect2(360,306,222,319),Rect2(626,345,309,259),Rect2(944,320,307,288),Rect2(3,626,307,299),Rect2(318,627,301,296),Rect2(624,623,314,309),Rect2(944,626,308,304),Rect2(3,951,306,287),Rect2(318,938,300,297)]
+const CLAN_TECH=["氏族要塞","磨刃　攻擊 +4","硬皮　減傷 3","氏族堡壘","嗜血　半血近戰 +12","戰獵　矛、狼、巫 +5"]
+static func render(v,id:int,r:Rect2,tint:=Color.WHITE,enemy:=false):
+	var clan:bool=v.g.rules.clan!=enemy
+	var atlas:Texture2D=v.FORT if clan else ART
+	var regions:Array=CLAN if clan else CUTS
 	if id>=11:
 		var cell:=Vector2(r.size.x/12,r.size.y*.077)
 		var base:=r.end.y-cell.y*.4
@@ -41,12 +46,12 @@ static func render(v,id:int,r:Rect2,tint:=Color.WHITE):
 				v.surface.draw_line(point-Vector2(cell.x,0),point+Vector2(cell.x,0),Color("c59653")*tint,1.6)
 		if id!=11:
 			for x in [0,5]:
-				v.surface.draw_texture_rect_region(ART,Rect2(r.position+Vector2(cell.x*x,r.size.y*.09),Vector2(cell.x*3,r.size.y*.88)),CUTS[5],tint)
+				v.surface.draw_texture_rect_region(atlas,Rect2(r.position+Vector2(cell.x*x,r.size.y*.09),Vector2(cell.x*3,r.size.y*.88)),regions[5],tint)
 		return
-	var src:Rect2=CUTS[0 if id==-2 else (1 if id==-1 else ART_ID[id])]
+	var src:Rect2=regions[2 if id==-2 else (1 if id==-1 else ART_ID[id])]
 	var dim:=src.size*minf(r.size.x/src.size.x,r.size.y/src.size.y)
 	var rect:=Rect2(Vector2(r.get_center().x-dim.x*.5,r.end.y-dim.y),dim)
-	v.surface.draw_texture_rect_region(ART,rect,src,tint)
+	v.surface.draw_texture_rect_region(atlas,rect,src,tint)
 	if id in [7,8]:
 		v.surface.draw_circle(rect.get_center(),10,v.INK)
 		v.surface.draw_circle(rect.get_center(),6,v.GOLD if id==7 else v.RED)
@@ -95,7 +100,7 @@ static func act(v,key:String):
 			g.alert("需要城鎮中心與鐵匠鋪" if id else "需要城鎮中心")
 		elif buy(g,FEES[id]):
 			g.tech[id]=true
-			g.alert(RESEARCH[id]+"　完成","done")
+			g.alert((CLAN_TECH if g.rules.clan else RESEARCH)[id]+"　完成","done")
 	elif key.begins_with("tower_") and id in [7,8] and p and not p.red and p.kind==g.FARM and p.variant==2 and p.progress>=1:
 		if buy(g,PRICE[id]):
 			p.variant=id
@@ -121,7 +126,7 @@ static func panel(v):
 		var req:="需鐵匠鋪" if i and not has_site(g,1) else ""
 		if i>=3 and not g.tech[0 if i==3 else 3]: req="需先升要塞" if i==3 else "需城堡"
 		v.button(Rect2(779,y,340,64),"","research_"+str(i),"",g.tech[i])
-		v.text(Vector2(779,y+26),RESEARCH[i],17,v.CREAM,340)
+		v.text(Vector2(779,y+26),(CLAN_TECH if g.rules.clan else RESEARCH)[i],17,v.CREAM,340)
 		v.text(Vector2(779,y+49),"已完成" if g.tech[i] else ("%d 金　%d 木"%FEES[i])+"　"+req,14,v.MINT if g.tech[i] else v.GOLD,340)
 	v.button(Rect2(155,592,964,48),"返回戰場　Esc","close")
 
