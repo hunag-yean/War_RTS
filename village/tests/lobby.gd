@@ -10,6 +10,10 @@ func run():
 	var l=v.lobby
 	assert(l.page=="title")
 	l.act(v,"title_preferences")
+	l.act(v,"open_mix")
+	l.act(v,"quieter_2")
+	l.act(v,"title_back")
+	assert(v.audio.levels[2]==75 and l.page=="prefs")
 	l.act(v,"pref_music")
 	assert(not v.audio.music)
 	l.act(v,"title_back")

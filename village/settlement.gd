@@ -646,6 +646,7 @@ func order(ids: Array, cell: Vector2i, target_id:=0) -> void:
 			alert("集結點已設定")
 		if not p.kind in [WORKER,GUARD]: continue
 		if target and target.red:
+			cue("attack")
 			p.stop()
 			p.target=target.id
 			p.goal=target.at
@@ -932,6 +933,7 @@ func destroy(p: Piece, demolish:=false) -> void:
 func hit(p: Piece, amount: int) -> void:
 	if not p.red and not p.banner and p.kind>=WORKER and tech[2]: amount=maxi(1,amount-3)
 	if p.shield_until>tick: amount=maxi(1,amount-4)
+	if not p.red and p.kind>=WORKER and p.hp*2>p.total and (p.hp-amount)*2<=p.total: cue("hurt",p.at)
 	p.hp-=amount
 	p.flash=tick+1
 	effect(p,"−"+str(amount),Color("ffce9b"))
@@ -985,7 +987,8 @@ func stride_to(p:Piece,dest:Vector2i):
 	occupied.erase(p.at)
 	occupied[dest]=p.id
 	p.at=dest
-	if p.kind==GUARD and not p.red and tick%3==1: cue("march",dest)
+	if p.kind>=GUARD and p.variant==3 and tick%3==1: cue("hooves",dest)
+	elif p.kind==GUARD and not p.red and tick%3==1: cue("march",dest)
 	p.area.position=dest
 
 func approach(p: Piece, target: Piece) -> bool:
@@ -1442,6 +1445,7 @@ func launch(p:Piece,target:Piece,amount:int,style:int):
 	var ticks:=clampi(ceili(start.distance_to(finish)/(2. if style==4 else 3.5)),2,6)
 	shots.append([start,finish,tick,ticks,p.red,target.id,amount,style])
 	if style==4: cue("siege",start)
+	if style==1: cue("arrow",start)
 
 func resolve_shots():
 	for i in range(shots.size()-1,-1,-1):

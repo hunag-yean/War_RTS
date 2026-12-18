@@ -263,6 +263,8 @@ func _process(dt: float) -> void:
 		if save_delay>=0: save_delay=maxf(0.,save_delay-dt)
 		if save_delay==0 or (not saves.problem and (saved_tick<0 or g.tick-saved_tick>=50 or (g.result!="" and saved_tick!=g.tick))):
 			save_game()
+	var voice:Sim.Piece=g.forces.get(selected[0]) if selected else null
+	audio.speaker=(7 if voice.kind==WORKER else voice.variant) if voice and not voice.red and voice.kind>=WORKER else -1
 	audio.mix(g,Rect2(world(FIELD.position),FIELD.size/zoom),dt,muted or atlas)
 	tag_time=maxf(0,tag_time-dt)
 	refresh_display(delta,impacts)

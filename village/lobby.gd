@@ -21,6 +21,12 @@ func prefs(v,write:=false) -> void:
 		else:
 			var value=f.get_value("game",key,holder.get(key))
 			if value is bool: holder.set(key,value)
+	if write: f.set_value("game","volumes",v.audio.levels)
+	else:
+		var levels=f.get_value("game","volumes",[])
+		if levels is Array and levels.size()==4:
+			for i in 4:
+				if levels[i] is int: v.audio.levels[i]=clampi(levels[i],0,100)
 	if write:
 		if f.save(config)!=OK: note="無法寫入偏好設定"
 	else: v.layout(v.classic)
@@ -73,11 +79,22 @@ func draw(v):
 		for i in items.size():
 			var row:Array=items[i]
 			v.button(Rect2(457,top+60*i,366,49),row[0],"title_"+row[1],"",i==0,19)
-		v.caption(Vector2(0,681),"V27.6　·　單人即時戰略",15,v.CREAM,1280)
+		v.caption(Vector2(0,681),"V27.7　·　單人即時戰略",15,v.CREAM,1280)
 		return
 	v.draw_rect(Rect2(0,0,1280,720),Color("0611278a"))
 	v.panel(Rect2(282,91,716,538),Color("0c192af8"),v.GOLD,12)
-	if page=="prefs":
+	if page=="volume":
+		v.text(Vector2(282,150),"音量設定",27,v.GOLD,716)
+		for i in 4:
+			var y:=196+i*77
+			v.text(Vector2(352,y+28),["背景音樂","自然環境","角色語音","遊戲音效"][i],18)
+			v.button(Rect2(485,y,54,42),"－","quieter_"+str(i))
+			v.draw_rect(Rect2(558,y+16,194,9),v.INK)
+			v.draw_rect(Rect2(558,y+16,194*v.audio.levels[i]*.01,9),v.GOLD)
+			v.text(Vector2(756,y+28),str(v.audio.levels[i])+"%",16,v.CREAM,70)
+			v.button(Rect2(831,y,54,42),"＋","louder_"+str(i))
+		v.text(Vector2(282,527),"戰鬥時配樂會自動切換，角色說話時降低音樂音量。",15,v.MUTED,716)
+	elif page=="prefs":
 		v.text(Vector2(282,148),"遊戲設定",27,v.GOLD,716)
 		for i in OPTIONS.size():
 			var k:String=OPTIONS[i]
@@ -105,9 +122,23 @@ func draw(v):
 			if data: v.button(Rect2(841,y+23,99,46),"讀取","load_"+str(i))
 		v.text(Vector2(282,521),"自動存檔另行保留，讀取後按空白鍵繼續。",15,v.MUTED,716)
 	if note: v.text(Vector2(282,548),note,16,v.MINT,716)
-	v.button(Rect2(403,564,474,42),"返回　Esc","title_back")
+	if page=="prefs":
+		v.button(Rect2(368,564,265,42),"音量設定","open_mix")
+		v.button(Rect2(647,564,265,42),"返回　Esc","title_back")
+	else: v.button(Rect2(403,564,474,42),"返回　Esc","title_back")
 
 func act(v,key:String):
+	if key=="open_mix":
+		page="volume"
+		return
+	if key=="title_back" and page=="volume":
+		page="prefs"
+		return
+	if key.begins_with("louder_") or key.begins_with("quieter_"):
+		var i:=int(key.right(1))
+		v.audio.levels[i]=clampi(v.audio.levels[i]+(5 if key.begins_with("louder") else -5),0,100)
+		prefs(v,true)
+		return
 	if key.begins_with("pref_"):
 		var k:=key.trim_prefix("pref_")
 		var holder=v.audio if k in ["music","ambience","speech"] else v

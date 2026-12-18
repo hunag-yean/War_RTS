@@ -84,7 +84,7 @@ func verify() -> void:
 		for stream in v.audio.samples[key]:
 			check(stream is AudioStreamOggVorbis and stream.get_length()>.1,"load "+key)
 			count+=1
-	check(count==43,"all samples")
+	check(count==49,"all samples")
 	var view:=Rect2(Vector2(g.land.blue.center)*v.CELL-Vector2(260,250),Vector2(520,500))
 	v.audio.stop_all()
 	g.cue("block",g.land.red.center)
