@@ -65,9 +65,9 @@ static func badge(v,pt:Vector2,label:String,tint:Color,progress:float,raised:flo
 	var target:Vector2=v.display_origin+pt*v.zoom
 	var pos:=target-Vector2(0,raised*v.zoom+15)
 	var width:=float(v.FACE.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)+22
-	pos.y=clampf(pos.y,83 if v.atlas else 70,694 if v.atlas else 540)
+	pos.y=clampf(pos.y,83 if v.atlas else v.FIELD.position.y+45,694 if v.atlas else v.FIELD.end.y-18)
 	if not v.atlas and not v.FIELD.grow_individual(0,0,0,30).has_point(target): return
-	pos.x=clampf(pos.x,(214 if v.atlas else 4)+width*.5,(1066 if v.atlas else 1276)-width*.5)
+	pos.x=clampf(pos.x,(214 if v.atlas else v.FIELD.position.x+4)+width*.5,(1066 if v.atlas else 1276)-width*.5)
 	var box:=Rect2((pos-Vector2(width*.5,13)).round(),Vector2(width,26))
 	v.panel(box,Color("0b1829ed"),tint,5)
 	v.text(box.position+Vector2(0,18),label,14,tint,box.size.x)

@@ -90,7 +90,7 @@ func release(g,who:int) -> void:
 			p.hp+=gain
 			p.shield_until=g.tick+75
 			g.effect(p,"回血 %d"%gain if gain else "護甲",Color("99ffcb"))
-	g.alert(last,"order")
+	g.alert(last,"supply")
 	phase=AWAY
 	until=g.tick+REST
 	collector=0
@@ -110,7 +110,7 @@ func update(g) -> void:
 			DUE:
 				phase=HERE
 				until=g.tick+WINDOW
-				g.alert(ROUTES[lane]+"補給抵達，靠近補給車 2 秒領取","order")
+				g.alert(ROUTES[lane]+"補給抵達，靠近補給車 2 秒領取","supply")
 			HERE: release(g,0)
 			AWAY:
 				lane=1-lane
@@ -129,7 +129,7 @@ func update(g) -> void:
 				if p.red: cart_red=true
 				else: cart_blue=true
 		if posts[i].update(blue,red):
-			g.alert(ROUTES[i]+("烽火臺已點亮，視野擴大" if blue else "烽火臺被赤牙佔領"),"order")
+			g.alert(ROUTES[i]+("烽火臺已點亮，視野擴大" if blue else "烽火臺被赤牙佔領"),"flag")
 	if phase!=HERE: return
 	blocked=cart_blue and cart_red
 	if blocked: return

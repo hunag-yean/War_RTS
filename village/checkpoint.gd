@@ -2,8 +2,8 @@ extends RefCounted
 ## Two alternating local records. Verify the payload before decoding any values.
 ## The map is deterministic. Only data is stored, never scripts, resources or nodes.
 const S=preload("res://settlement.gd")
-const FORMAT:=6
-const CURRENT:="riverwatch_256_"
+const FORMAT:=7
+const CURRENT:="riverwatch_257_"
 const GAME:=["uid","gold","wood","tick","slain","losses","result","formations","recruited",
 	"built","delivered","red_gold","red_wood","red_delivered","red_trained","conquered",
 	"rebuild_after","garrison_index","keep_found","avoid_bridge","deliveries","incidents","warning_tick"]
@@ -43,7 +43,7 @@ static func capture(v) -> Dictionary:
 		"delivered_gold":g.delivered_gold,"guards":g.guard_history.duplicate(),
 		"plans":g.plans.duplicate(true),"memory":memory,"explored":g.sight.explored,"front":fields(g.front,FRONT),
 		"posts":[fields(g.front.posts[0],POST),fields(g.front.posts[1],POST)],
-		"ui":fields(v,UI),"shake":v.fx.shake_enabled,"camera":v.previous_offset if v.atlas else v.offset,
+		"ui":fields(v,UI),"classic":v.classic,"camera":v.previous_offset if v.atlas else v.offset,
 		"zoom":v.previous_zoom if v.atlas else v.zoom}
 
 static func unpack_piece(row:Variant,version:int) -> S.Piece:
@@ -59,12 +59,13 @@ static func unpack_piece(row:Variant,version:int) -> S.Piece:
 	return unit
 
 static func restore(data:Dictionary) -> S:
-	if not data.has_all(["version","seed","game","units","memory","explored","front","posts","ui","camera","zoom","shake"]): return null
+	if not data.has_all(["version","seed","game","units","memory","explored","front","posts","ui","camera","zoom"]): return null
 	if not data.version is int or data.version<1 or data.version>FORMAT or not data.seed is int or data.seed<S.Map.MIN_SEED or data.seed>S.Map.MAX_SEED: return null
 	if not data.explored is PackedByteArray or data.explored.size()!=S.W*S.H: return null
 	if not data.units is Array or data.units.is_empty() or data.units.size()>4096: return null
 	if not data.memory is Array or not data.posts is Array or data.posts.size()!=2: return null
-	if not data.camera is Vector2 or not data.zoom is float or not data.shake is bool: return null
+	if not data.camera is Vector2 or not data.zoom is float: return null
+	if data.version>=7 and not data.get("classic") is bool: return null
 	var rules:=S.Rules.new()
 	if data.version>=6:
 		if not apply_fields(rules,S.Rules.SAVED,data.get("rules")) or not rules.valid(): return null

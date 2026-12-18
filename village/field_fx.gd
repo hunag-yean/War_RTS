@@ -6,9 +6,6 @@ const BURSTS:=12
 var sparks:Array[GPUParticles2D]=[]
 var lights:Array[PointLight2D]=[]
 var emitted:=0
-var pulse:=0.0
-var wobble:=Vector2.ZERO
-var shake_enabled:=true
 var heat:Array=[]
 var clock:=0.0
 var glow:GradientTexture2D
@@ -66,8 +63,6 @@ func _ready() -> void:
 		sparks.append(puff)
 
 func clear() -> void:
-	pulse=0
-	wobble=Vector2.ZERO
 	heat.clear()
 	for puff in sparks:
 		puff.emitting=false
@@ -85,19 +80,16 @@ func impact(e:Dictionary,view:Rect2,age:float) -> void:
 	puff.restart()
 	puff.emitting=true
 	heat.append({"at":pt,"age":age,"heading":Vector2(e.facing).angle(),"red":e.red})
-	pulse=maxf(pulse,.17 if e.kind>=Sim.WORKER else .22)
 
 func illuminate(i:int,where:Vector2,energy:float,radius:float) -> void:
 	var light:=lights[i]
 	light.position=where
-	light.energy=energy
+	light.energy=energy*.52
 	light.texture_scale=radius/64.0
 	light.enabled=true
 
 func update(g:Sim,dt:float,now:float,view:Rect2,speed:float) -> void:
 	clock=now
-	pulse=maxf(0,pulse-dt)
-	wobble=Vector2(sin(now*111),cos(now*146))*minf(2.6,pulse*14) if shake_enabled and dt>0 else Vector2.ZERO
 	for puff in sparks: puff.speed_scale=speed
 	for light in lights: light.enabled=false
 	var i:=0

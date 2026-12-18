@@ -114,7 +114,7 @@ var delivered := 0
 var delivered_gold:=0
 const HISTORY_LIMIT:=256
 var guard_history:Array=[]
-var event := ""
+var cues:={}
 var red_gold:int
 var red_wood:int
 var red_delivered := 0
@@ -268,10 +268,15 @@ func route(rect: Rect2i, inside := false, dry:=false) -> Flow:
 		cache[key]=f
 	return cache[key]
 
+# Transient, grouped by sound so simultaneous impacts cannot suppress a warning.
+func cue(key:String,at:=INVALID) -> void:
+	if not cues.has(key): cues[key]=[]
+	if cues[key].size()<32: cues[key].append(at)
+
 func alert(msg: String, sound := "") -> void:
 	note = msg
 	note_time = tick+17
-	if sound!="": event=sound
+	if sound!="": cue(sound)
 
 func count(kind: int, complete := false, red:=false) -> int:
 	var n:=0
@@ -501,7 +506,9 @@ func report_attack(target:Piece) -> void:
 			break
 	incidents.push_front({"pos":pos,"kind":target.kind,"tick":tick,"lost":target.hp<=0})
 	if incidents.size()>3: incidents.pop_back()
-	if fresh and tick-warning_tick>=15: warning_tick=tick
+	if fresh and tick-warning_tick>=15:
+		warning_tick=tick
+		cue("warning")
 
 func closest(p: Piece, kind: int, radius:=100) -> Piece:
 	var best: Piece
@@ -568,7 +575,7 @@ func order(ids: Array, cell: Vector2i, target_id:=0) -> void:
 	if troops.is_empty() and not target and not graph.open(cell):
 		alert("目的地無法通行")
 	arrange(troops,cell,"move")
-	event="order"
+	cue("order")
 
 # A ground attack, a patrol and a relief force all use the current formation.
 # Never redirect a worker, even if the selection contains both unit types.
@@ -627,6 +634,7 @@ func secure(ids:Array,cell:Vector2i) -> void:
 		p.task="secure"
 		p.goal=cell
 		p.home=station(p,cell)
+		cue("order")
 
 # Assign a clear position beside the objective, without blocking or revealing hidden troops.
 func station(p:Piece,cell:Vector2i) -> Vector2i:
@@ -641,7 +649,6 @@ func station(p:Piece,cell:Vector2i) -> Vector2i:
 		var slot:=cell+offset
 		if f.distance_at(slot)<=3 and not used.has(slot) and not land.bridge.has_point(slot): return slot
 	return cell
-	event="order"
 
 func assault(ids:Array) -> void:
 	var keep:=find_red(HALL)
@@ -766,7 +773,7 @@ func victory() -> void:
 	conquered=true
 	front.finish()
 	result="won"
-	event="won"
+	cue("won")
 	for a:Piece in things.values():
 		if not a.red: continue
 		if a.kind>=WORKER: occupied.erase(a.at)
@@ -823,6 +830,7 @@ func advance(p: Piece, f: Flow) -> void:
 	occupied.erase(p.at)
 	occupied[dest]=p.id
 	p.at=dest
+	if p.kind==GUARD and not p.red and tick%3==1: cue("march",dest)
 	p.area.position=dest
 
 func approach(p: Piece, target: Piece) -> bool:
@@ -854,7 +862,7 @@ func carry(p: Piece) -> void:
 	p.cargo=0
 	p.task="gather" if p.resource else "idle"
 	p.work=0
-	if not p.red: event="drop"
+	if not p.red: cue("logs" if p.cargo_kind==TREE else "coins",p.at)
 
 func labor(p: Piece) -> void:
 	if p.task=="return":
@@ -873,7 +881,9 @@ func labor(p: Piece) -> void:
 		p.cargo_kind=node.kind
 		if not approach(p,node): return
 		p.work+=1
-		if p.work%5==1: p.animation=tick+2
+		if p.work%5==1:
+			p.animation=tick+2
+			if not p.red: cue("axe" if node.kind==TREE else "pick",p.at)
 		if p.work>=12:
 			p.cargo=mini(20,node.hp)
 			node.hp-=p.cargo
@@ -887,7 +897,9 @@ func labor(p: Piece) -> void:
 		return
 	if not approach(p,site): return
 	p.work+=1
-	if p.work%4==1: p.animation=tick+2
+	if p.work%4==1:
+		p.animation=tick+2
+		if not p.red: cue("mallet",p.at)
 	if site.progress<1:
 		var inc: float=STEP/TIMES[site.kind]
 		var before:=ceili(.9*site.total*site.progress)
@@ -930,7 +942,7 @@ func train(b: Piece) -> void:
 	recruited+=1
 	if b.rally!=INVALID and graph.open(b.rally):
 		move(p,b.rally)
-	alert(NAMES[kind]+"已就緒","done")
+	alert(NAMES[kind]+"已就緒","ready")
 
 func enemy_target(p: Piece) -> Piece:
 	var best: Piece
@@ -1092,7 +1104,7 @@ func fight(p: Piece) -> void:
 		"age":tick,"life":2,"red":p.red,"facing":p.facing,"kind":target.kind})
 	hit(target,damage)
 	if result!="": return
-	event="strike"
+	cue("siege" if target.kind<=BARRACKS else ("block" if p.red else "blade"),contact)
 	if p.red: report_attack(target)
 
 var crossings:={}
@@ -1141,6 +1153,6 @@ func step() -> void:
 			Front.BLUE: victory()
 			Front.RED: result="lost"
 	if result=="lost":
-		event="lost"
+		cue("lost")
 		front.finish()
 	update_sight()

@@ -33,19 +33,19 @@ func verify() -> void:
 	check(not game.guide_open,"toggle optional field controls")
 	var guard:Sim.Piece=g.things[game.ids(Sim.GUARD)[0]]
 	var foe:=g.add(Sim.RAIDER,guard.at+Vector2i.RIGHT,true)
+	var fixed:Vector2=game.offset
 	game._process(.21)
 	check(foe.hp<foe.total and guard.last_strike==1,"guard strike")
 	check(game.fx.emitted>=1 and not game.fx.heat.is_empty(),"visible particle contact")
-	check(game.channels[0].stream is AudioStreamOggVorbis,"impact sample")
-	check(game.alarm_player.playing and game.alarm_player.stream==game.sounds.warning,"alarm alongside impact")
+	check(game.audio.channels[0].stream is AudioStreamOggVorbis,"impact sample")
+	check(game.audio.channels[10].playing and game.audio.channels[10].stream==game.audio.samples.warning[0],"alarm alongside impact")
 	game._process(.038)
-	check(game.fx.wobble.length()>0 and game.fx.lights.any(func(l):return l.enabled),"camera and lights")
+	check(game.display_origin==fixed and game.fx.position==fixed and game.fx.lights.any(func(l):return l.enabled),"camera and lights")
 	# Let the audio mixer process the impact before the next synchronous simulation.
 	await create_timer(.35).timeout
 	game.activate("sound")
-	game.activate("shake")
 	game._process(.04)
-	check(game.fx.wobble==Vector2.ZERO and game.enhanced,"independent camera setting")
+	check(game.display_origin==fixed and game.enhanced and game.audio.channels.all(func(c): return not c.playing),"mute all channels and keep camera steady")
 	var count:int=game.fx.emitted
 	game.fx.impact({"pos":g.land.red.center},Rect2(0,0,32,24),0)
 	check(game.fx.emitted==count,"offscreen impact")

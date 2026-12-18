@@ -14,7 +14,7 @@ func _init() -> void:
 	for y in SIDE:
 		for x in SIDE:
 			var v:=clampf(.48+clouds.get_noise_2d(x,y)*.87,0,1)
-			colors.append(Color("060d18").lerp(Color("253f50"),v))
+			colors.append(Color("04080a").lerp(Color("101b1b"),v))
 
 func paint(sight:Vision) -> ImageTexture:
 	if revision==sight.revision: return texture

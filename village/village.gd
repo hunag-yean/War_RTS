@@ -14,11 +14,13 @@ const GUARD=Sim.GUARD
 const RAIDER=Sim.RAIDER
 const CELL:=Vector2(32,24)
 const VIEW:=Vector2(1280,720)
-const MAP:=Rect2(34,609,128,96)
+var MAP:Rect2
+var classic:=true
+var deck:=preload("res://classic_hud.gd").new()
 const ATLAS:=Rect2(208,64,864,648)
 const GroundLayer=preload("res://landscape.gd")
 const DETAILS=preload("res://art/details.webp")
-const FIELD:=Rect2(0,50,1280,508)
+var FIELD:Rect2
 const WORLD:=Vector2(Sim.W*32,Sim.H*24)
 const FULL:=1280.0/WORLD.x
 const PEON:=preload("res://art/red_worker.tres")
@@ -63,7 +65,7 @@ var pending_save:Dictionary={}
 var saved_tick:=-1
 var save_delay:=-1.
 var workers_open:=true
-var alarm_player:=AudioStreamPlayer.new()
+var audio:=preload("res://soundscape.gd").new()
 var guide_open:=true
 var following:=false
 var g: Sim
@@ -92,10 +94,6 @@ var hover:=""
 var actors: Array=[]
 var tag_pos:=Vector2.ZERO
 var tag_time:=0.0
-var sounds:={}
-var channels: Array[AudioStreamPlayer]=[]
-var audio_index:=0
-
 const TerrainTiles=preload("res://terrain_tiles.gd")
 const Effects=preload("res://field_fx.gd")
 const Guard=preload("res://guard_rig.tscn")
@@ -104,21 +102,20 @@ var field:=Node2D.new()
 var fx:=Effects.new()
 var rig:=Guard.instantiate()
 var surface:Node2D
-const METAL:=[preload("res://art/impact_metal_medium_000.ogg"),
-	preload("res://art/impact_metal_medium_002.ogg"),preload("res://art/impact_metal_heavy_002.ogg")]
-const WOOD_HIT:=preload("res://art/impact_wood_heavy_000.ogg")
 var enhanced:=true
 var display_origin:=Vector2.ZERO
 
 func _ready() -> void:
 	light_mask=0
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	field.z_index=-2
 	field.draw.connect(draw_world)
 	add_child(field)
 	fx.z_index=-1
 	add_child(fx)
 	add_child(rig)
-	setup_sound()
+	add_child(audio)
+	layout(true)
 	var query=""
 	if OS.has_feature("web"):
 		query=JavaScriptBridge.eval("window.location.search")
@@ -153,19 +150,21 @@ func resume_game() -> void:
 	pending_save={}
 	restart(data.seed,data.simulation)
 	Checkpoint.apply_fields(self,Checkpoint.UI,data.ui)
-	fx.shake_enabled=data.shake
+	layout(data.get("classic",true))
 	atlas=false
 	preview=false
 	started=true
 	paused=g.result==""
 	zoom=clampf(data.zoom,FULL,2.3)
 	offset=data.camera
+	if data.version<7: offset+=FIELD.get_center()-Vector2(640,304)
 	clamp_pan()
 	selected=selected.filter(func(id):return g.things.has(id) and g.seen(g.things[id]))
 	saved_tick=g.tick
 	refresh_display(0,[])
 
 func restart(number:=Sim.Map.DEMO,restored:Sim=null,options:Sim.Rules=null,level:=-1) -> void:
+	audio.stop_all()
 	if level<0: level=g.ai.level if g else 1
 	if not options and g: options=g.rules
 	g=restored if restored else Sim.new(number,level,options)
@@ -194,7 +193,7 @@ func restart(number:=Sim.Map.DEMO,restored:Sim=null,options:Sim.Rules=null,level
 	elapsed=0
 	paused=false
 	help=false
-	zoom=.92
+	zoom=.74 if classic else .92
 	speed=1
 	atlas=false
 	focus_base(g.land.blue.center)
@@ -205,36 +204,13 @@ func restart(number:=Sim.Map.DEMO,restored:Sim=null,options:Sim.Rules=null,level
 	cancel()
 	queue_redraw()
 
-func setup_sound() -> void:
-	for i in 4:
-		var ch:=AudioStreamPlayer.new()
-		ch.volume_db=-17
-		add_child(ch)
-		channels.append(ch)
-	for k in ["build","done","strike","warning","drop","order","crash","won","lost"]:
-		var freq:float={"build":290,"done":690,"strike":190,"warning":136,"drop":820,"order":440,"crash":88,"won":525,"lost":149}[k]
-		var len:float=.7 if k in ["warning","won","lost"] else (.08 if k in ["strike","order"] else .28)
-		var bytes:=PackedByteArray()
-		bytes.resize(int(len*22050)*2)
-		for i in bytes.size()/2:
-			var t:=float(i)/22050
-			var note:=sin(t*TAU*freq)+.45*sin(t*TAU*freq*1.507)
-			if k in ["strike","crash","build"]: note+=randf_range(-.75,.75)
-			if k in ["won","done","drop"]: note+=.6*sin(t*TAU*freq*2)
-			bytes.encode_s16(i*2,int(9500*note*pow(1.0-t/len,2)))
-		var wav:=AudioStreamWAV.new()
-		wav.mix_rate=22050
-		wav.format=AudioStreamWAV.FORMAT_16_BITS
-		wav.data=bytes
-		sounds[k]=wav
-	# Warnings must not displace battle audio, even when several ticks share a frame.
-	alarm_player.stream=sounds.warning
-	alarm_player.volume_db=-15
-	add_child(alarm_player)
+func layout(use_deck:bool) -> void:
+	classic=use_deck
+	FIELD=Rect2(264,0,1016,720) if classic else Rect2(0,50,1280,508)
+	MAP=Rect2(20,48,224,168) if classic else Rect2(34,609,128,96)
 
 func _process(dt: float) -> void:
 	var impacts:=[]
-	var previous_warning:=g.warning_tick
 	var delta:=0.0
 	if not atlas and not help and confirm=="" and g.result=="" and not pan and not minimap_drag:
 		var direction:=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
@@ -269,30 +245,9 @@ func _process(dt: float) -> void:
 		if save_delay>=0: save_delay=maxf(0.,save_delay-dt)
 		if save_delay==0 or (not saves.problem and (saved_tick<0 or g.tick-saved_tick>=50 or (g.result!="" and saved_tick!=g.tick))):
 			save_game()
-	if g.event!="":
-		if not muted: play_event(impacts)
-		g.event=""
-	if not muted and g.result=="" and g.warning_tick>previous_warning: alarm_player.play()
+	audio.mix(g,Rect2(world(FIELD.position),FIELD.size/zoom),dt,muted or atlas)
 	tag_time=maxf(0,tag_time-dt)
 	refresh_display(delta,impacts)
-
-func play_event(impacts:Array) -> void:
-	# Mix at most one contact sample per rendered step, even for a full squad.
-	var channel:=channels[audio_index%channels.size()]
-	if enhanced and g.event=="strike":
-		var view:=Rect2(world(FIELD.position),FIELD.size/zoom)
-		var audible:=impacts.filter(func(e):return view.has_point(loc(e.pos)))
-		if audible.is_empty(): return
-		var structure:bool=audible.any(func(e):return e.kind<=BARRACKS)
-		channel.stream=WOOD_HIT if structure else METAL[audio_index%METAL.size()]
-		channel.volume_db=-9
-		channel.pitch_scale=.95+.025*(audio_index%5)
-	else:
-		channel.stream=sounds[g.event]
-		channel.pitch_scale=1
-		channel.volume_db=-17
-	channel.play()
-	audio_index+=1
 
 func refresh_display(dt:float,impacts:Array) -> void:
 	var now:=g.tick*Sim.STEP+elapsed
@@ -302,9 +257,6 @@ func refresh_display(dt:float,impacts:Array) -> void:
 		fx.update(g,dt,now,view,speed if dt>0 else 0.0)
 		for e in impacts: fx.impact(e,view,0)
 	display_origin=offset
-	if fx.visible:
-		display_origin+=fx.wobble
-		display_origin=display_origin.clamp((FIELD.end-WORLD*zoom).min(FIELD.position),FIELD.position)
 	fx.position=display_origin
 	fx.scale=Vector2.ONE*zoom
 	tiles.update_view(display_origin,zoom,now,enhanced)
@@ -327,13 +279,14 @@ func foot(p:Sim.Piece) -> Vector2:
 func avatar_bounds(p:Sim.Piece) -> Rect2:
 	var size:=Vector2(62,65)
 	match p.kind:
-		HALL: size=Vector2(292,265) if p.red else Vector2(303,273)
-		FARM: size=Vector2(164,143)
-		BARRACKS: size=Vector2(206,161)
+		HALL: size=Vector2(273,260) if p.red else Vector2(280,254)
+		FARM: size=Vector2(148,132)
+		BARRACKS: size=Vector2(211,188)
 		MINE: size=Vector2(172,148)
 		TREE: size=Vector2(113,122) if p.variant!=1 else Vector2(99,143)
-		WORKER: size=Vector2(49,64) if p.red else Vector2(47,59)
-		GUARD: size=Vector2(80,79)
+		WORKER: size=Vector2(49,59) if p.red else Vector2(47,58)
+		GUARD: size=Vector2(77,76)
+		RAIDER: size=Vector2(68,77)
 	return Rect2(foot(p)-Vector2(size.x*.5,size.y),size)
 
 func pick(p:Vector2) -> Sim.Piece:
@@ -384,12 +337,13 @@ func show_house(k:int,r:Rect2,red:bool,tint:=Color.WHITE) -> void:
 	else: house(k,r,tint)
 
 func show_tree(v:int,r:Rect2,tint:=Color.WHITE) -> void:
+	tint*=Color(.59,.83,.74)
 	if v>=3: surface.draw_texture_rect_region(GROVE,r,TREE_RECT[v-3],tint)
 	else: sprite(12+v,r,false,tint)
 
 func shadow(pt:Vector2,scale:Vector2) -> void:
-	ellipse(pt+Vector2(3,-2),scale,Color("25170b45"))
-	ellipse(pt+Vector2(2,-2),scale*.77,Color("26140852"))
+	ellipse(pt+Vector2(3,-2),scale,Color("151b1140"))
+	ellipse(pt+Vector2(2,-2),scale*.77,Color("18200f39"))
 
 func draw_man(p:Sim.Piece,b:Rect2,tint:Color) -> void:
 	var pt:=foot(p)
@@ -428,7 +382,7 @@ func draw_man(p:Sim.Piece,b:Rect2,tint:Color) -> void:
 		var clip:=state+"_"+dir
 		var i:=floori(phase*1.6)%animation.get_frame_count(clip)
 		var tex:=animation.get_frame_texture(clip,i) as AtlasTexture
-		var dim:=tex.region.size*(.29 if p.kind==WORKER else .34)
+		var dim:=tex.region.size*(.265 if p.kind==WORKER else .36)
 		var rect:=Rect2(pt-Vector2(dim.x*.5,dim.y),dim)
 		if left:
 			rect.size.x*=-1
@@ -471,16 +425,16 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 		if p.progress>.3: show_house(p.kind,b,enemy,Color(1,1,1,(p.progress-.3)*1.4))
 		if not atlas: caption(Vector2(pt.x-65,pt.y-12),"施工 %d%%"%floori(p.progress*100),14,CREAM,130)
 	else:
-		show_house(p.kind,b,enemy,tone)
+		show_house(p.kind,b,enemy,tone*(Color(.95,.96,1.) if not enemy else Color.WHITE))
 		if not natural and p.hp < p.total*.62: fire(b,12 if p.hp<p.total*.3 else 6)
 		if chosen and p.rally!=Sim.INVALID:
 			surface.draw_dashed_line(pt,loc(p.rally),MINT,2,7)
 			surface.draw_circle(loc(p.rally),5,MINT)
-	if enemy and p.kind==RAIDER and not atlas and p.task in Sim.Opponent.FIELD:
+	if enemy and p.kind==RAIDER and not atlas and p.task in Sim.Opponent.FIELD and (not classic or hot):
 		caption(Vector2(pt.x-28,b.position.y-13),Sim.Opponent.LABEL[p.task],14,Color("ffbc84"),56)
-	if not atlas and ((p.hp<p.total and not natural) or hot or p.queue or p.progress<1):
+	if not atlas and ((p.hp<p.total and not natural) or (chosen and not natural) or hot or p.queue or p.progress<1):
 		var small:=enhanced and p.kind>=WORKER
-		var w:=30 if small else (46 if p.kind>=WORKER else 86)
+		var w:=46 if small else (46 if p.kind>=WORKER else 86)
 		var bar:=Rect2(pt.x-w*.5,maxf(world(FIELD.position).y+6,b.position.y-6),w,4 if small else 6)
 		surface.draw_rect(bar.grow(1.5),INK)
 		var f:=float(p.hp)/p.total
@@ -489,7 +443,7 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 			f=float(p.trained)/(5*delay)
 		elif p.progress<1: f=p.progress
 		bar.size.x*=clampf(f,0,1)
-		surface.draw_rect(bar,GOLD if p.progress<1 or p.queue or natural else (RED if enemy else MINT))
+		surface.draw_rect(bar,GOLD if p.progress<1 or p.queue or natural else (RED if enemy else Color("7edc40")))
 
 # Mark valid cursor centers so players can find enough room without guessing.
 func draw_sites() -> void:
@@ -881,6 +835,9 @@ func opening_card() -> void:
 func hud() -> void:
 	zones.clear()
 	hover=""
+	if classic:
+		deck.draw(self)
+		return
 	panel(Rect2(-3,-4,1286,54),Color("091726"),GOLD,0)
 	panel(Rect2(-3,558,1286,167),INK,Color("b9945d"),0)
 	button(Rect2(14,565,72,35),"我方","home","Home · 王國城鎮")
@@ -892,7 +849,7 @@ func hud() -> void:
 	if g.land.bridge.has_area():
 		button(Rect2(248,565,117,35),"只走陸路 J" if g.avoid_bridge else "允許過橋 J","detour","切換過橋或繞行，適用全體我軍",g.avoid_bridge,14)
 	button(Rect2(910,565,91,35),"特效 P","effects","切換動態水面、燈光、骨骼與命中特效",enhanced,15)
-	button(Rect2(1009,565,90,35),"震動 K","shake","獨立切換命中時的鏡頭震動",enhanced and fx.shake_enabled,15)
+	button(Rect2(1009,565,90,35),"左欄 F2","layout","切換左側指令欄",false,15)
 	button(Rect2(1107,565,154,35),"隨機換圖  N","new_map","目前地圖 %05d　·　換圖會結束本局"%g.land.number)
 	icon("star",Vector2(29,24))
 	text(Vector2(53,33),"王國邊境",21,GOLD)
@@ -974,6 +931,9 @@ func hud() -> void:
 func modal() -> void:
 	zones.clear()
 	draw_rect(Rect2(Vector2.ZERO,VIEW),Color("071323a1"))
+	if confirm=="options":
+		deck.menu(self)
+		return
 	if confirm=="setup":
 		setup.draw(self)
 		return
@@ -996,16 +956,17 @@ func modal() -> void:
 		return
 	if help:
 		text(Vector2(342,151),"河谷守望　·　"+Sim.Rules.MODES[int(g.rules.beacons)],24,GOLD,596)
-		var lines:=["1    摧毀赤牙主堡就能獲勝。右上角的按鈕會帶你完成開局。",
+		var lines:=["1    摧毀赤牙主堡就能獲勝。照開局指引就能發展村莊。",
 			"2    點「派農民採集」，也可以選農民後右鍵點金礦或樹木。",
-			"3    按 F 可預排農舍＋兵營，完工後選兵營按 T 訓練盾衛。",
+			"3    按 F 點「村莊」預排農舍和兵營，完工後選兵營按 T 訓練。",
 			"4    按 G 選全部盾衛，X 尋找並攻擊敵營，C 返回主城前線。",
-			"5    按 I 找閒置農民，右側 + 或 − 可調派採集人手。",
+			"5    按 I 找閒置農民，選農民後點 + 或 − 可調派人手。",
 			"6    點警報或按 L 看受襲處。每 10 秒自動存檔，可於本機續玩。",
 			"7    選盾衛後按 A 點空地，沿路迎敵。點敵人可集火。",
 			"8    按 U 點巡邏終點，按 S 停止。點警報旁「支援」派兵。",
-			"9    點空白編隊建立小隊，再點選取，連點定位。右鍵改編。",
+			"9    Shift + 4 至 9 編隊，按數字選取，再按定位。F2 切換介面。",
 			"空白鍵暫停　·　V 全圖　·　J 繞橋　·　Z 分兵　·　Y 搶補給"]
+		if not classic: lines[2]="3    按 F 可預排農舍＋兵營，完工後選兵營按 T 訓練盾衛。"
 		if g.rules.beacons: lines[0]="1    Z 分兵，控制雙臺 60 秒或攻下主堡即勝。失去一臺重新計時。"
 		for i in lines.size(): text(Vector2(368,192+33*i),lines[i],16,MUTED if i==9 else CREAM)
 		button(Rect2(535,516,210,45),"回到村莊","close","",true)
@@ -1040,7 +1001,7 @@ func leave_chart() -> void:
 	offset=previous_offset
 
 func focus_base(center:Vector2i) -> void:
-	zoom=.92
+	zoom=.74 if classic else .92
 	offset=FIELD.get_center()-loc(center)*zoom
 	clamp_pan()
 
@@ -1078,7 +1039,7 @@ func chart() -> void:
 	draw_rect(ATLAS.grow(1),GOLD,false,2)
 	icon("star",Vector2(30,31))
 	text(Vector2(56,40),"王國邊境",23,GOLD)
-	text(Vector2(184,39),"V25.6",18,CREAM)
+	text(Vector2(184,39),"V25.7",18,CREAM)
 	if not started:
 		button(Rect2(269,12,182,40),"自訂遭遇戰  O","setup","",true,17)
 		button(Rect2(459,12,171,40),"地圖種子  %05d"%g.land.number,"setup")
@@ -1211,6 +1172,11 @@ func field_order(cell:Vector2i,mode:String) -> void:
 		cancel()
 
 func activate(key:String) -> void:
+	if confirm=="options":
+		if key=="info": return
+		confirm=""
+	if key in ["guards","workers","idle","train","select_gold","select_wood"] or key.begins_with("unit"):
+		g.cue("select")
 	if confirm=="setup":
 		setup.act(self,key)
 		return
@@ -1254,10 +1220,17 @@ func activate(key:String) -> void:
 		fx.clear()
 		g.alert("動態光影、骨骼與命中特效已開啟" if enhanced else "原版畫面")
 		return
-	if key=="shake":
-		fx.shake_enabled=not fx.shake_enabled
-		fx.pulse=0
-		g.alert("震動已關閉" if not fx.shake_enabled else ("震動已開啟" if enhanced else "按 P 開啟特效後套用震動"))
+	if key=="layout":
+		if atlas: return
+		var center:=world(FIELD.get_center())
+		layout(not classic)
+		offset=FIELD.get_center()-center*zoom
+		clamp_pan()
+		down=false
+		minimap_drag=false
+		return
+	if key=="menu":
+		confirm="options"
 		return
 	if key=="new_map":
 		if atlas and not started: roll_map()
@@ -1338,7 +1311,7 @@ func activate(key:String) -> void:
 		"pair": Opening.schedule_village(g,selected)
 		"restart": confirm="restart"
 		"toggle_guide": guide_open=not guide_open
-		"quick_gather": Opening.gather(g)
+		"quick_gather","gather_all": Opening.gather(g)
 		"quick_0","quick_1","quick_2","quick_hall":
 			Opening.construct(g,HALL if key=="quick_hall" else int(key.right(1)))
 		"quick_train","quick_worker":
@@ -1360,9 +1333,7 @@ func activate(key:String) -> void:
 		"speed": speed=2 if speed==1 else 1
 		"sound":
 			muted=not muted
-			if muted:
-				for ch in channels: ch.stop()
-			alarm_player.stop()
+			if muted: audio.stop_all()
 		"split": split_force()
 		"main","flank","supply","look_main","look_flank","look_supply": visit_front(key)
 		"guards": selected=ids(GUARD)
@@ -1451,7 +1422,7 @@ func clamp_pan() -> void:
 
 func focus_at(where:Vector2) -> void:
 	following=false
-	zoom=maxf(zoom,1.0)
+	if not classic: zoom=maxf(zoom,1.0)
 	offset=FIELD.get_center()-where*zoom
 	clamp_pan()
 
@@ -1497,6 +1468,7 @@ func click(additive:bool,twice:bool) -> void:
 		else: selected.append(a.id)
 	elif a: selected=[a.id]
 	else: selected.clear()
+	if a: g.cue("select")
 
 var double_press:=false
 func _input(e:InputEvent) -> void:
@@ -1523,7 +1495,7 @@ func _input(e:InputEvent) -> void:
 			if atlas: leave_chart()
 			squad(e.keycode,e.ctrl_pressed or e.shift_pressed)
 			return
-		var keys:={KEY_O:"setup",KEY_I:"idle",KEY_L:"alert_0",KEY_Q:"main",KEY_W:"flank",KEY_Y:"supply",KEY_Z:"split",KEY_P:"effects",KEY_K:"shake",KEY_J:"detour",KEY_N:"new_map",KEY_ENTER:"play",KEY_V:"overview",KEY_HOME:"home",KEY_END:"enemy_base",KEY_X:"assault",KEY_SPACE:"pause",KEY_F:"workers",KEY_G:"guards",KEY_C:"defend",KEY_S:"stop",KEY_D:"hold",
+		var keys:={KEY_O:"setup",KEY_I:"idle",KEY_L:"alert_0",KEY_Q:"main",KEY_W:"flank",KEY_Y:"supply",KEY_Z:"split",KEY_P:"effects",KEY_F2:"layout",KEY_J:"detour",KEY_N:"new_map",KEY_ENTER:"play",KEY_V:"overview",KEY_HOME:"home",KEY_END:"enemy_base",KEY_X:"assault",KEY_SPACE:"pause",KEY_F:"workers",KEY_G:"guards",KEY_C:"defend",KEY_S:"stop",KEY_D:"hold",
 			KEY_A:"attack",KEY_U:"patrol",KEY_E:"work",KEY_M:"move",KEY_1:"site1",KEY_2:"site2",KEY_3:"site0",
 			KEY_T:"train",KEY_B:"barracks",KEY_H:"help",KEY_R:"restart",KEY_DELETE:"demolish"}
 		if keys.has(e.keycode): activate(keys[e.keycode])

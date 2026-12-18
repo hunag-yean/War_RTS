@@ -121,7 +121,7 @@ static func alarms(v) -> void:
 	var g:S=v.g
 	for i in g.incidents.size():
 		var report:Dictionary=g.incidents[i]
-		var r:=Rect2(81,66+47*i,236,41)
+		var r:=Rect2(278 if v.classic else 81,61+47*i,236,41)
 		var hot:=r.has_point(v.point)
 		v.panel(r,Color("713628f8") if hot else Color("361e21ee"),HOT)
 		v.draw_circle(r.position+Vector2(20,20),11,Color("c8442a"))

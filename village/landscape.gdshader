@@ -37,7 +37,9 @@ void fragment() {
 	float dirt=smoothstep(.14,.47,f.g+(grit-.4)*.24);
 	vec3 road=patch(detail, q*vec2(.18,.92),vec4(.22,.486,.154,.032));
 	vec3 earth=mix(vec3(.72,.509,.286)*(.58+grit*1.24),road*vec3(1.26,1.17,1.02),.36);
-	vec3 col=mix(turf, earth, dirt);
+	// Keep open grass subdued so unit colours remain legible at tactical zoom.
+	turf=mix(vec3(.177,.364,.073),turf*vec3(.44,.75,.64),.72);
+	vec3 col=mix(turf,earth*vec3(.84,.84,.76),dirt);
 	float water=f.r+.16*(grit-.36);
 	float edge=smoothstep(.04,.29,water);
 	vec3 rock=patch(detail, (q+ripple*.19)*vec2(.34,.82),vec4(.111,.009,.083,.048));
