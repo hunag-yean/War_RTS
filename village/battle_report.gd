@@ -72,6 +72,7 @@ static func draw(v) -> void:
 	var won:=g.result=="won"
 	var title:="攻下赤牙主堡" if won else ("村莊失守" if ended else "即時戰報")
 	if ended and g.front.objective_won(): title="王國守住雙臺" if won else "赤牙控制雙臺"
+	if g.rules.mission: title=g.chapter.NAMES[g.rules.mission]+("　"+("★".repeat(g.chapter.stars) if won else "失守") if ended else "")
 	v.panel(Rect2(267,89,746,542),v.INK,v.GOLD,13)
 	v.sprite(1,Rect2(296,102,68,69))
 	v.text(Vector2(379,148),title,30,v.RED if ended and not won else v.GOLD)
@@ -92,7 +93,17 @@ static func draw(v) -> void:
 	if ended or g.conquered: extra="赤牙突襲 %d 次"%g.ai.attacks
 	v.text(Vector2(302,440),"%s      ·      取得補給 %d 次      ·      %s"%[economy,g.front.supplies[0],extra],17,v.GOLD,677)
 	v.draw_line(Vector2(302,463),Vector2(979,463),RULE,1)
-	v.text(Vector2(300,505),advice(g),17,v.CREAM,680)
+	var review:=advice(g)
+	if g.rules.mission:
+		var n:int=g.rules.mission
+		review="支線　%s %s　　　速戰　%d 分鐘 %s"%[g.chapter.BONUS[n],"✓" if g.chapter.bonus(g) else "—",g.chapter.LIMIT[n],"✓" if g.tick<=g.chapter.LIMIT[n]*300 else "—"]
+		if ended:
+			v.text(Vector2(300,505),review,17,v.CREAM,680)
+			v.button(Rect2(305,545,209,53),"戰役地圖","story_map")
+			v.button(Rect2(532,545,209,53),"重玩本關","rematch")
+			if won and n<5: v.button(Rect2(759,545,209,53),"下一關","story_next","",true)
+			return
+	v.text(Vector2(300,505),review,17,v.CREAM,680)
 	if not ended:
 		v.button(Rect2(516,545,248,53),"返回戰場    Tab","close","",true,18)
 		return

@@ -167,6 +167,7 @@ var garrison_index := 0
 
 const Opponent=preload("res://red_command.gd")
 var ai:Opponent
+var chapter=preload("res://chapter.gd").new()
 
 func _init(number:=Map.DEMO,level:=1,options:Rules=null,dimension:=Map.SIDE) -> void:
 	rules=options.copy() if options else Rules.new()
@@ -200,8 +201,9 @@ func _init(number:=Map.DEMO,level:=1,options:Rules=null,dimension:=Map.SIDE) -> 
 	refresh_graph()
 	if rules.teams in [1,3]: Coalition.found(self,1)
 	if rules.teams in [2,3]: Coalition.found(self,2)
+	chapter.setup(self)
 	front.begin(tick)
-	if not rules.practice: front.dispatch(self)
+	if not rules.practice and rules.mission not in [1,2,3]: front.dispatch(self)
 	red_strategy()
 	update_sight()
 
@@ -482,7 +484,7 @@ func destination_for_building(k:int,plan:Vector2i) -> Vector2i:
 	return INVALID
 
 func build(k: int, corner: Vector2i, ids: Array, special:=0) -> bool:
-	if special and (k!=FARM or special not in Industry.BUILD or (special in [3,4,5] and not tech[0]) or (special in [6,11,12] and not tech[3])): return false
+	if special and (k!=FARM or special not in Industry.BUILD or (special in [3,4,5] and not tech[0]) or (special in [6,11,12,15] and not tech[3])): return false
 	var problem:=site_problem(k,corner,false,-1,special)
 	if problem!="":
 		alert(problem)
@@ -807,7 +809,7 @@ func red_project(k:int, plan:Vector2i) -> Piece:
 
 func red_strategy() -> void:
 	var keep:=find_red(HALL)
-	if not keep or conquered or rules.practice: return
+	if not keep or conquered or rules.practice or rules.mission in [1,2,3]: return
 	var camp:=find_red(BARRACKS)
 	var farm:=find_red(FARM)
 	var laborers:=count(WORKER,false,true)
@@ -895,10 +897,14 @@ func effect(p: Piece, label: String, tint: Color, style := "value", duration:=6)
 		"age":tick,"life":duration,"facing":p.facing})
 
 func victory() -> void:
+	if rules.mission in [1,2,3,4]:
+		alert("主堡已摧毀，請完成本關任務","done")
+		return
 	conquered=true
 	shots.clear()
 	front.finish()
 	result="won"
+	chapter.update(self)
 	cue("won")
 	for a:Piece in forces.values():
 		if not a.red: continue
@@ -1628,7 +1634,7 @@ func step() -> void:
 		idle_repairs()
 		if wings: Coalition.plan(self)
 		red_strategy()
-		if not rules.practice: front.dispatch(self)
+		if not rules.practice and rules.mission not in [1,2,3]: front.dispatch(self)
 	for p: Piece in forces.values():
 		if result!="": break
 		if not things.has(p.id): continue
@@ -1694,6 +1700,7 @@ func step() -> void:
 		match front.advance_control(self):
 			Front.BLUE: victory()
 			Front.RED: result="lost"
+	chapter.update(self)
 	if result=="lost":
 		cue("lost")
 		front.finish()

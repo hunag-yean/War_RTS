@@ -51,7 +51,7 @@ static func capture(v) -> Dictionary:
 	var tactics:={}
 	for p:S.Piece in g.forces.values():
 		if p.stance or p.priority or p.deployed: tactics[p.id]=Vector3i(p.stance,p.priority,p.deployed)
-	return {"biome":g.rules.biome,"deck":[g.broken,g.bridge_job,g.deck_progress],"ruins":g.claimed.duplicate(),"field_orders":g.field_orders.capture(g),"works":g.works.capture(g),"clan":g.rules.clan,"command_tick":g.command_tick,"profile":g.rules.style,"counter":g.ai.counter,"tactics":tactics,"maintenance":g.maintenance,"exhausted":g.exhausted.duplicate(),"blocked":blocked,"flags":flags,"wings":g.wings.duplicate(true),"teams":g.rules.teams,"spawn":g.rules.spawn,"shots":g.shots.duplicate(true),"stumps":g.stumps.duplicate(),"tech":g.tech.duplicate(),"orders":extra,"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
+	return {"mission":g.rules.mission,"chapter":[g.chapter.stage,g.chapter.marked.duplicate(),g.chapter.rescued.duplicate(),g.chapter.stars],"biome":g.rules.biome,"deck":[g.broken,g.bridge_job,g.deck_progress],"ruins":g.claimed.duplicate(),"field_orders":g.field_orders.capture(g),"works":g.works.capture(g),"clan":g.rules.clan,"command_tick":g.command_tick,"profile":g.rules.style,"counter":g.ai.counter,"tactics":tactics,"maintenance":g.maintenance,"exhausted":g.exhausted.duplicate(),"blocked":blocked,"flags":flags,"wings":g.wings.duplicate(true),"teams":g.rules.teams,"spawn":g.rules.spawn,"shots":g.shots.duplicate(true),"stumps":g.stumps.duplicate(),"tech":g.tech.duplicate(),"orders":extra,"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
 		"rules":fields(g.rules,S.Rules.SAVED),"control":g.front.control,
 		"delivered_gold":g.delivered_gold,"guards":g.guard_history.duplicate(),
 		"plans":g.plans.duplicate(true),"memory":memory,"explored":g.sight.explored,"front":fields(g.front,FRONT),
@@ -93,6 +93,8 @@ static func restore(data:Dictionary) -> S:
 	rules.clan=data.get("clan",false)
 	rules.style=data.get("profile",0)
 	if not data.get("biome",0) is int: return null
+	if not data.get("mission",0) is int or data.get("mission",0) not in range(6): return null
+	rules.mission=data.get("mission",0)
 	rules.biome=data.get("biome",0)
 	rules.spawn=data.get("spawn",0)
 	rules.teams=data.get("teams",0)
@@ -231,6 +233,7 @@ static func restore(data:Dictionary) -> S:
 	for c in data.get("ruins",[]):
 		if not c in g.land.ruins or c in g.claimed: return null
 		g.claimed.append(c)
+	if not g.chapter.restore(g,data.get("chapter",[0,[],[],0])): return null
 	g.sight=S.Vision.new(g.land)
 	g.refresh_woods()
 	g.sight.explored=data.explored.duplicate()

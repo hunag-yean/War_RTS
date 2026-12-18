@@ -68,6 +68,9 @@ func draw(v):
 	v.hover=""
 	v.draw_texture_rect(BG,Rect2(0,0,1280,720),false)
 	v.draw_rect(Rect2(0,0,1280,720),Color("0d132626"))
+	if page=="campaign":
+		v.story.draw(v)
+		return
 	if page=="title":
 		for side in [-1,1]:
 			v.draw_line(Vector2(640+side*96,176),Vector2(640+side*228,176),v.GOLD,1.4,true)
@@ -76,15 +79,15 @@ func draw(v):
 		v.text(Vector2(0,137),"王 國 邊 境",69,Color("fff0c0"),1280)
 		v.caption(Vector2(0,186),"河 谷 守 望",27,v.GOLD,1280)
 		v.panel(Rect2(433,220,414,426),Color("0a1423ed"),Color("d9ac67"),9)
-		var items:=[["開始新局","start"],["新手教學","learn"],["自訂遭遇戰","custom"],["地圖選擇","atlas"],["讀取存檔","records"],["遊戲設定","preferences"]]
+		var items:=[["開始新局","start"],["河谷戰役","campaign"],["新手教學","learn"],["自訂遭遇戰","custom"],["地圖選擇","atlas"],["讀取存檔","records"],["遊戲設定","preferences"]]
 		if v.pending_save:
 			var sim=v.pending_save.simulation
 			items.push_front(["繼續上次　"+v.clock_text(sim.tick),"continue"])
 		var top:=235 if v.pending_save else 252
 		for i in items.size():
 			var row:Array=items[i]
-			v.button(Rect2(457,top+(57 if v.pending_save else 62)*i,366,47),row[0],"title_"+row[1],"",i==0,19)
-		v.caption(Vector2(0,681),"V28.8　·　單人即時戰略",15,v.CREAM,1280)
+			v.button(Rect2(457,top+(51 if v.pending_save else 54)*i,366,44),row[0],"title_"+row[1],"",i==0,19)
+		v.caption(Vector2(0,681),"V28.9　·　單人即時戰略",15,v.CREAM,1280)
 		return
 	v.draw_rect(Rect2(0,0,1280,720),Color("0611278a"))
 	v.panel(Rect2(282,91,716,538),Color("0c192af8"),v.GOLD,12)
@@ -145,6 +148,12 @@ func draw(v):
 	else: v.button(Rect2(403,564,474,42),"返回　Esc","title_back")
 
 func act(v,key:String):
+	if key=="title_campaign":
+		v.story.open(v)
+		return
+	if page=="campaign":
+		v.story.act(v,key)
+		return
 	if key=="open_camera":
 		page="camera"
 		return
@@ -226,5 +235,6 @@ func input(v,e:InputEvent):
 				break
 	elif e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode==KEY_ESCAPE and page!="title": act(v,"title_back")
+		elif page=="campaign" and e.keycode==KEY_ENTER: act(v,"story_start")
 		elif page=="title" and e.keycode==KEY_ENTER: act(v,"title_continue" if v.pending_save else "title_start")
 		elif page=="title" and e.keycode==KEY_O: act(v,"title_custom")

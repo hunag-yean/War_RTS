@@ -2,6 +2,7 @@ extends Node2D
 @export var show_title:=false
 var controls:=preload("res://bindings.gd").new()
 var roster:=0
+var story:=preload("res://campaign.gd").new()
 var lobby:=preload("res://lobby.gd").new()
 const SkirmishMenu=preload("res://skirmish_menu.gd")
 var setup:=SkirmishMenu.new()
@@ -144,7 +145,7 @@ func _ready() -> void:
 func open_skirmish(query:String) -> void:
 	var params:=Sim.Rules.parameters(query)
 	var seed_text:String=params.get("seed","")
-	var level:=["easy","normal","hard"].find(params.get("level","normal"))
+	var level:=["easy","normal","hard","expert","master"].find(params.get("level","normal"))
 	var options:=Sim.Rules.new()
 	options.beacons=params.get("mode")=="beacons"
 	if params.get("army")=="small": options.army=0
@@ -155,7 +156,8 @@ func open_skirmish(query:String) -> void:
 func save_game() -> void:
 	if not started or not saves.enabled or g.rules.practice: return
 	save_delay=-1.
-	if saves.write(self): saved_tick=g.tick
+	var store=story.archive if g.rules.mission else saves
+	if store.write(self): saved_tick=g.tick
 	else: save_delay=10.
 
 func _notification(what:int) -> void:
@@ -187,6 +189,7 @@ func restart(number:=Sim.Map.DEMO,restored:Sim=null,options:Sim.Rules=null,level
 	if level<0: level=g.ai.level if g else 1
 	if not options and g: options=g.rules
 	g=restored if restored else Sim.new(number,level,options)
+	story.saved=false
 	plan_mode=false
 	saved_tick=-1
 	save_delay=-1.
@@ -250,6 +253,7 @@ func _process(dt: float) -> void:
 		while elapsed>=Sim.STEP:
 			elapsed-=Sim.STEP
 			g.step()
+			story.record(self)
 			if enhanced:
 				for e in g.effects:
 					if e.age==g.tick and e.style=="impact" and g.sight.sees(e.area): impacts.append(e)
@@ -878,6 +882,9 @@ func hud_map() -> void:
 			draw_circle(pos,3 if a.kind<WORKER else 1.9,color)
 	draw_texture_rect(mist.paint(g.sight),MAP,false)
 	FrontView.minimap(self)
+	if g.rules.mission:
+		var objective:=map_to_overview(loc(g.chapter.point(g)))
+		draw_arc(objective,6+sin(g.tick*.65),0,TAU,24,GOLD,2,true)
 	draw_rect(Rect2(map_to_overview(world(FIELD.position)),MAP.size*FIELD.size/WORLD/zoom),CREAM,false,1.5)
 	CommandHud.pulses(self,true)
 	zones.append([MAP.grow(6),"map"])
@@ -1310,6 +1317,8 @@ func _draw() -> void:
 	draw_overlay()
 	if atlas: chart()
 	else: hud()
+	if g.rules.mission and not classic and not atlas and not help and confirm=="" and g.result=="":
+		button(Rect2(365,55,545,38),g.chapter.goal(g)+"　◎ 定位","mission_focus")
 	if g.rules.practice and not atlas and not help and confirm=="" and g.result=="": Opening.lesson(self)
 	if audio.response_time>1 and not atlas and not muted and not help and confirm=="":
 		panel(Rect2(547,55,260,33),Color("13231cee"),MINT)
@@ -1433,6 +1442,20 @@ func filter_role(role:int):
 	by_role=false
 
 func activate(key:String) -> void:
+	if g.rules.mission:
+		if key=="mission_focus":
+			focus_at(loc(g.chapter.point(g)))
+			g.alert(g.chapter.goal(g))
+			return
+		if key=="records" or key=="new_map" or key=="story_map" or (key=="close" and g.result!=""):
+			story.record(self)
+			save_game()
+			story.open(self)
+			return
+		if key=="story_next" or key=="rematch" or (key=="yes" and confirm=="restart"):
+			story.record(self)
+			story.start(self,g.rules.mission+int(key=="story_next"))
+			return
 	if key.begins_with("filter_"):
 		filter_role(int(key.substr(7)))
 		return

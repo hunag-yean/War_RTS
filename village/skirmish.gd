@@ -18,6 +18,7 @@ var clan:=false
 var style:=0
 var teams:=0
 const BIOMES=["河谷","黑松林","赤岩高地","霜雪荒原","開闊平原"]
+var mission:=0
 var biome:=0
 var spawn:=0
 
@@ -44,6 +45,7 @@ func copy():
 	other.teams=teams
 	other.spawn=spawn
 	other.biome=biome
+	other.mission=mission
 	return other
 
 func label() -> String:
