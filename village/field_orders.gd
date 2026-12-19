@@ -85,6 +85,27 @@ const BENEFITS=[["全軍減傷 8","弓兵、弩兵和法師攻擊 +12"],["全軍
 func name_for(g)->String:
 	return POWERS[int(g.rules.clan)][int(alternate)]
 
+# The passive and the command never add to the same damage calculation.
+func cover_value(g,p)->int:
+	if p.banner or p.kind<g.GUARD or p.red!=g.rules.clan or p.variant not in [1,5,6,8]: return 0
+	if not p.red and g.tick-g.command_tick<40: return 0
+	for ally in g.nearby(p,2,p.red):
+		if ally.kind>=g.GUARD and ally.red==p.red and not ally.banner and ally.hp>0 and ally.variant==0 and ally.near(p.at)<=2: return 3
+	return 0
+
+func formation_bonus(g,p,foe)->int:
+	if p.kind<g.GUARD or p.banner or (not p.red and g.tick-g.command_tick<40): return 0
+	if p.red==g.rules.clan:
+		return 6 if p.variant==8 and cover_value(g,p)>0 else 0
+	if p.variant==10 and foe.kind==g.FARM and foe.variant in [11,12]: return 36
+	if p.variant!=3 or foe.kind<g.GUARD or foe.variant==2: return 0
+	# A flanking rider needs a second attacker on a different side of the target.
+	var approach:Vector2i=p.at-foe.at
+	for ally in g.nearby(p,3,p.red):
+		if ally==p or ally.red!=p.red or ally.kind<g.GUARD or ally.hp<=0 or ally.banner: continue
+		if foe.near(ally.at)<=1 and Vector2(approach).dot(Vector2(ally.at-foe.at))<=0: return 12
+	return 0
+
 func power_bonus(g,p,target)->int:
 	if g.tick-g.command_tick>=40: return 0
 	if not alternate: return 8 if g.rules.clan else 0
@@ -225,7 +246,10 @@ func menu(v):
 	v.text(Vector2(238,585),"發動中" if locked else "全軍號令",17,v.GOLD)
 	for i in 2:
 		v.button(Rect2(330+i*360,554,353,48),POWERS[clan][i]+"　"+BENEFITS[clan][i],"doctrine_"+str(i),"",i==int(alternate))
-	v.button(Rect2(236,616,806,46),"返回戰場　·　Esc","close")
+	var detail:="距盾衛 2 格內，後排減傷 3、弩兵攻擊 +6。繞過盾衛分開兩軍。" if not clan else "狼騎與近戰夾擊 +12，長槍免疫。巨獸打牆、閉門 +36。"
+	v.text(Vector2(204,632),detail,16,v.CREAM,872)
+	v.text(Vector2(204,662),"條件成立時生效，F4 號令期間暫停 8 秒。",15,v.MUTED,872)
+	v.button(Rect2(907,638,124,34),"返回 Esc","close")
 
 func control(v,key:String):
 	var ids:Array=v.filtered(v.GUARD)

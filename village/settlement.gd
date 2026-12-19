@@ -1046,6 +1046,7 @@ func command_power()->bool:
 	return true
 
 func hit(p: Piece, amount: int) -> void:
+	if p.kind>=GUARD: amount=maxi(1,amount-field_orders.cover_value(self,p))
 	if not p.red and not p.banner and p.kind==GUARD and not rules.clan and not field_orders.alternate and tick-command_tick<40:
 		amount=maxi(1,amount-8)
 	if not p.red and not p.banner and p.kind>=WORKER and tech[2]: amount=maxi(1,amount-3)
@@ -1655,6 +1656,7 @@ func fight(p: Piece) -> void:
 
 	if p.kind>=GUARD and target.kind>=GUARD:
 		damage=Corps.adjust(damage,p.variant,target.variant)
+	damage+=field_orders.formation_bonus(self,p,target)
 	if not p.red and not p.banner and tech[1]: damage+=4
 	if not p.red and not p.banner and p.kind==GUARD:
 		damage+=field_orders.power_bonus(self,p,target)
