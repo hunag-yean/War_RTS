@@ -191,6 +191,7 @@ var garrison_index := 0
 
 const Opponent=preload("res://red_command.gd")
 var ai:Opponent
+var arena=preload("res://arena.gd").new()
 var chapter=preload("res://chapter.gd").new()
 
 func _init(number:=Map.DEMO,level:=1,options:Rules=null,dimension:=Map.SIDE) -> void:
@@ -900,8 +901,9 @@ func red_strategy() -> void:
 	var outpost:Piece=ai.expansion(self) if laborers>0 and camp and farm else null
 	var fort:Piece=ai.fortify(self) if laborers and farm else null
 	var limit:=ai.army_goal(self,outpost!=null and outpost.progress>=1)
+	var workshop:Piece=arena.red_invest(self) if laborers and camp and farm else null
 	var extra:Piece=ai.expand_housing(self,limit) if laborers and farm and not rules.mission else null
-	for b:Piece in [camp,farm,keep,fort,outpost,extra]:
+	for b:Piece in [camp,farm,keep,fort,outpost,extra,workshop]:
 		if b and (b.progress<1 or b==fort):
 			project=b
 			break
@@ -948,6 +950,7 @@ func red_strategy() -> void:
 		return
 	if not camp or camp.progress<1 or camp.queue>0 or army>=limit: return
 	var role:int=ai.recruit_role(self)
+	if arena.scene>=0: role=arena.red_pick(self,role)
 	var price:Array=Corps.PRICE[role] if role else RED_COST
 	if red_gold>=price[0] and red_wood>=price[1]:
 		camp.variant=role

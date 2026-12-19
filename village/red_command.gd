@@ -80,7 +80,7 @@ func expansion(g):
 	if g.tick%75 or g.red_gold<300 or g.red_wood<100 or g.tick<g.rebuild_after: return null
 	var mines:=[]
 	for m in g.things.values():
-		if m.kind==g.MINE and m.near(g.land.red.center)>12 and m.near(g.land.red.center)<m.near(g.land.blue.center):
+		if m.kind==g.MINE and g.arena.observed(g,m) and m.near(g.land.red.center)>12 and m.near(g.land.red.center)<m.near(g.land.blue.center):
 			mines.append(m)
 	mines.sort_custom(func(a,b):return a.near(g.land.red.gate)<b.near(g.land.red.gate))
 	for m in mines:
