@@ -51,7 +51,10 @@ static func capture(v) -> Dictionary:
 	var tactics:={}
 	for p:S.Piece in g.forces.values():
 		if p.stance or p.priority or p.deployed: tactics[p.id]=Vector3i(p.stance,p.priority,p.deployed)
-	return {"patrol":Vector3i(g.ai.scout_start,g.ai.search_step,g.ai.last_attack),"journal":g.journal.duplicate(),"auto_transfer":g.auto_transfer,"income_history":g.income_history.duplicate(),"mission":g.rules.mission,"chapter":[g.chapter.stage,g.chapter.marked.duplicate(),g.chapter.rescued.duplicate(),g.chapter.stars],"biome":g.rules.biome,"deck":[g.broken,g.bridge_job,g.deck_progress],"ruins":g.claimed.duplicate(),"field_orders":g.field_orders.capture(g),"works":g.works.capture(g),"clan":g.rules.clan,"command_tick":g.command_tick,"profile":g.rules.style,"counter":g.ai.counter,"tactics":tactics,"maintenance":g.maintenance,"exhausted":g.exhausted.duplicate(),"blocked":blocked,"flags":flags,"wings":g.wings.duplicate(true),"teams":g.rules.teams,"spawn":g.rules.spawn,"shots":g.shots.duplicate(true),"stumps":g.stumps.duplicate(),"tech":g.tech.duplicate(),"orders":extra,"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
+	var loads:={}
+	for p:S.Piece in g.forces.values():
+		if p.source_mine or p.trip_started>=0: loads[p.id]=Vector2i(p.source_mine,p.trip_started)
+	return {"receipts":g.receipts.duplicate(),"loads":loads,"patrol":Vector3i(g.ai.scout_start,g.ai.search_step,g.ai.last_attack),"journal":g.journal.duplicate(),"auto_transfer":g.auto_transfer,"income_history":g.income_history.duplicate(),"mission":g.rules.mission,"chapter":[g.chapter.stage,g.chapter.marked.duplicate(),g.chapter.rescued.duplicate(),g.chapter.stars],"biome":g.rules.biome,"deck":[g.broken,g.bridge_job,g.deck_progress],"ruins":g.claimed.duplicate(),"field_orders":g.field_orders.capture(g),"works":g.works.capture(g),"clan":g.rules.clan,"command_tick":g.command_tick,"profile":g.rules.style,"counter":g.ai.counter,"tactics":tactics,"maintenance":g.maintenance,"exhausted":g.exhausted.duplicate(),"blocked":blocked,"flags":flags,"wings":g.wings.duplicate(true),"teams":g.rules.teams,"spawn":g.rules.spawn,"shots":g.shots.duplicate(true),"stumps":g.stumps.duplicate(),"tech":g.tech.duplicate(),"orders":extra,"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
 		"rules":fields(g.rules,S.Rules.SAVED),"control":g.front.control,
 		"delivered_gold":g.delivered_gold,"guards":g.guard_history.duplicate(),
 		"plans":g.plans.duplicate(true),"memory":memory,"explored":g.sight.explored,"front":fields(g.front,FRONT),
@@ -185,6 +188,23 @@ static func restore(data:Dictionary) -> S:
 	for id in data.get("flags",{}):
 		if not g.forces.has(id) or data.flags[id] not in [1,2]: return null
 		g.forces[id].banner=data.flags[id]
+	var records=data.get("receipts",[])
+	if not records is Array or records.size()>S.GAME_LIMIT*S.INCOME_WINDOW: return null
+	var prev_tick:=-1
+	for row in records:
+		if not row is Vector4i or row.x<0 or row.x<prev_tick or row.x>g.tick or row.x<=g.tick-S.INCOME_WINDOW: return null
+		if row.y<=0 or row.y>g.uid or row.z<1 or row.z>20 or row.w< -1 or row.w>row.x: return null
+		g.receipts.append(row)
+		prev_tick=row.x
+	if not data.get("loads",{}) is Dictionary: return null
+	for id in data.get("loads",{}):
+		var p:S.Piece=g.forces.get(id)
+		var pair=data.loads[id]
+		if not p or p.kind!=S.WORKER or p.red or p.banner or not pair is Vector2i: return null
+		if pair.x<0 or pair.x>g.uid or pair.y< -1 or pair.y>g.tick: return null
+		if pair.x and (not p.cargo or p.cargo_kind!=S.MINE): return null
+		p.source_mine=pair.x
+		p.trip_started=pair.y
 	if data.version>=9:
 		if not data.get("orders") is Dictionary: return null
 		for id in data.orders:

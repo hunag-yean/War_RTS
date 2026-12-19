@@ -89,6 +89,7 @@ var show_guide:=true
 var drag_speed:=100
 var wheel_speed:=100
 var by_role:=true
+var dispatch=preload("res://dispatch.gd").new()
 var production_page:=0
 var down_line:=false
 var groups:={}
@@ -1260,6 +1261,9 @@ func modal() -> void:
 	if confirm=="production":
 		g.works.dashboard(self)
 		return
+	if confirm=="mines":
+		dispatch.draw(self)
+		return
 	if confirm=="ledger":
 		deck.ledger(self)
 		return
@@ -1650,6 +1654,12 @@ func activate(key:String) -> void:
 		return
 	if key=="gate" and selected:
 		g.toggle_gate(g.forces.get(selected[0]))
+		return
+	if confirm=="mines":
+		dispatch.act(self,key)
+		return
+	if key=="mines" and confirm=="ledger":
+		dispatch.open(self)
 		return
 	if key=="ledger" and confirm=="":
 		confirm="ledger"
@@ -2140,6 +2150,9 @@ func _input(e:InputEvent) -> void:
 		if not locked and not atlas and e.keycode==KEY_F9:
 			royal_style=not royal_style
 			refresh_display(0.,[])
+			return
+		if not locked and not atlas and e.shift_pressed and e.keycode==KEY_I:
+			activate("ledger")
 			return
 		if not locked and not atlas and e.keycode==KEY_F4:
 			activate("tactics")

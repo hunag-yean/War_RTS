@@ -55,6 +55,9 @@ class Piece:
 	var resume_gather:=0
 	var cargo := 0
 	var cargo_kind := 0
+	# A new order can change resource while this load is still in transit.
+	var source_mine:=0
+	var trip_started:=-1
 	var goal := INVALID
 	var facing := Vector2i(-1,1)
 	var wait := 0
@@ -97,6 +100,7 @@ class Piece:
 		home = pos
 
 	func stop() -> void:
+		trip_started=-1
 		waypoints.clear()
 		escort=0
 		pace=0
@@ -144,6 +148,8 @@ var note_time := 0
 var incidents:Array=[]
 var warning_tick:=-100
 var deliveries:Array=[]
+# tick, source mine, paid gold, ticks from the previous deposit (-1 for a first trip).
+var receipts:Array=[]
 var losses:=0
 const REPORT_TIME:=50
 const INCOME_WINDOW:=300
@@ -1161,6 +1167,10 @@ func carry(p: Piece) -> void:
 		else: gold+=p.cargo
 		if p.cargo_kind==MINE and delivered_gold>=0: delivered_gold+=p.cargo
 		delivered+=p.cargo
+		if p.cargo_kind==MINE and p.source_mine>0:
+			receipts.append(Vector4i(tick,p.source_mine,p.cargo,tick-p.trip_started if p.trip_started>=0 else -1))
+		p.source_mine=0
+		p.trip_started=tick if p.resource and p.cargo_kind==MINE else -1
 		deliveries.append(Vector3i(tick,p.cargo if p.cargo_kind==MINE else 0,p.cargo if p.cargo_kind==TREE else 0))
 	effect(p,"+%d %s"%[p.cargo,"木" if p.cargo_kind==TREE else "金"],Color("ffe68e"))
 	p.cargo=0
@@ -1270,6 +1280,7 @@ func labor(p: Piece) -> void:
 			p.cargo=mini(20,node.hp)
 			node.hp-=p.cargo
 			if node.kind==MINE and not p.red and not p.banner:
+				p.source_mine=node.id
 				if node.hp==200: alert("金礦僅剩 200 金，請準備分礦","warning")
 				if node.hp==0:
 					for w:Piece in forces.values():
@@ -1824,6 +1835,7 @@ func step() -> void:
 	resolve_shots()
 	if result!="": return
 	while not deliveries.is_empty() and tick-deliveries.front().x>=INCOME_WINDOW: deliveries.pop_front()
+	while receipts and tick-receipts.front().x>=INCOME_WINDOW: receipts.pop_front()
 	while not incidents.is_empty() and tick-incidents.back().tick>=REPORT_TIME: incidents.pop_back()
 	landmarks()
 	crossings.clear()

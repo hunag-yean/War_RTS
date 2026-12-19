@@ -395,7 +395,7 @@ func ledger(v):
 	v.button(Rect2(357,405,272,45),"耗盡自動轉派　"+("開啟" if g.auto_transfer else "關閉"),"auto_transfer","",g.auto_transfer)
 	v.button(Rect2(637,405,272,45),"立即轉派礦工　%d 人"%g.exhausted.size(),"transfer")
 	v.button(Rect2(357,460,552,45),"切換城鎮中心　·　共 %d 座"%g.count(S.HALL,true),"next_hall")
-	v.text(Vector2(310,544),"只轉派至可見且能抵達的金礦。估時未計塞車及交戰。",15,IVORY,660)
+	v.button(Rect2(357,515,552,45),"礦區調度　·　入庫、往返與轉派預覽","mines")
 	v.button(Rect2(357,572,552,44),"返回戰場　Esc","close")
 
 func resources(v) -> void:

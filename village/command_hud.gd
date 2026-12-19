@@ -18,9 +18,9 @@ static func resources(v) -> void:
 		var sub:="人口" if i==2 else "+%d / 分"%paid[i]
 		v.text(Vector2(x+19,40),sub,12,SOFT if i==2 else MINT)
 		var r:=Rect2(x-15,0,106,48)
-		v.zones.append([r,"info"])
+		v.zones.append([r,"ledger" if i<2 else "info"])
 		if r.has_point(v.point):
-			v.hover=["黃金　·　最近 60 秒實際送回的金額","木材　·　最近 60 秒實際送回的木材","人口包含排隊中的新兵"][i]
+			v.hover=["黃金　·　近 60 秒入庫　·　點擊查看經濟","木材　·　近 60 秒入庫　·　點擊查看經濟","人口包含排隊中的新兵"][i]
 
 static func projects(v) -> void:
 	var g:S=v.g
