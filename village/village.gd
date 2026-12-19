@@ -436,7 +436,10 @@ func shadow(pt:Vector2,scale:Vector2) -> void:
 
 func draw_man(p:Sim.Piece,b:Rect2,tint:Color) -> void:
 	var pt:=foot(p)
-	if p.at!=p.prev and gait.active(self) and preload("res://march.gd").walk(self,p,pt,tint): return
+	if gait.active(self):
+		if p.kind>=GUARD and p.variant in [3,4,7,10]:
+			if preload("res://mounts.gd").draw(self,p,pt,tint): return
+		elif p.at!=p.prev and preload("res://march.gd").walk(self,p,pt,tint): return
 	if royal_style and p.kind>=GUARD and Actions.actor(self,p,pt,tint): return
 	if royal_style and (p.kind==WORKER or p.variant or p.red!=g.rules.clan):
 		Ranks.unit(self,p,pt,tint)
@@ -538,7 +541,7 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 		var scale_tree:=.84+patch*.076
 		show_tree(p.variant,Rect2(pt-Vector2(.5,1)*b.size*scale_tree,b.size*scale_tree),tone*hue)
 		if royal_style: Actions.leaves(self,p,pt)
-	elif refined_art() and p.kind==FARM and p.variant in Frontier.TRADES:
+	elif refined_art() and p.kind==FARM and p.variant in Frontier.SPECIAL:
 		var stage:=Frontier.stage(p.progress,float(p.hp)/p.total)
 		Frontier.site(self,p.variant,enemy!=g.rules.clan,stage,b,tone,p.progress<1 and fronts.builders.has(p.id))
 		if not atlas and p.progress<1: caption(Vector2(pt.x-65,b.position.y-21),"施工 %d%%"%floori(p.progress*100),13,CREAM,130)
@@ -600,7 +603,7 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 		if refined_art() and p.kind>=WORKER:
 			fronts.reserve(p.variant if p.kind>=GUARD else 11,pt,clampf(f,0,1),RED if enemy else Color("98e94a"),hot or show_selected)
 			return
-		if refined_art() and p.kind==FARM and p.variant in Frontier.TRADES: bar.position.y-=9
+		if refined_art() and p.kind==FARM and p.variant in Frontier.SPECIAL: bar.position.y-=9
 		surface.draw_rect(bar.grow(1.5),INK)
 		bar.size.x*=clampf(f,0,1)
 		surface.draw_rect(bar,GOLD if p.progress<1 or p.queue or natural else (RED if enemy else Color("7edc40")))
@@ -778,7 +781,7 @@ func draw_world() -> void:
 					var debris:=base+Vector2((i-5)*14,-42*sin(PI*t)*(1+.6*sin(i)))
 					surface.draw_circle(debris,4*(1-t)+1,Color(.48,.37,.27,1-t))
 			var w:float=e.area.size.x*32
-			if refined_art() and e.kind==FARM and e.get("variant",0) in Frontier.TRADES:
+			if refined_art() and e.kind==FARM and e.get("variant",0) in Frontier.SPECIAL:
 				Frontier.site(self,e.variant,e.red!=g.rules.clan,4,Rect2(base-Vector2(74,132),Vector2(148,132)),fade)
 			elif action_preview and royal_style and e.kind==FARM and e.red==g.rules.clan and not e.get("variant",0):
 				Actions.cottage(self,5,Rect2(base-Vector2(74,132),Vector2(148,132)),fade)

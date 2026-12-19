@@ -2,6 +2,7 @@ extends RefCounted
 ## Both atlases contain three trades, five states. Bounds include a transparent gutter.
 const SHEETS=[preload("res://art/blue304.png"),preload("res://art/clan304.png")]
 const TRADES=[1,2,4]
+const SPECIAL=[1,2,3,4,5,6,7,8,9,10,11,12,13,15]
 const CUTS=[
 	[
 	[Rect2(26,141,284,154),Rect2(340,29,292,265),Rect2(654,14,307,280),Rect2(978,18,306,275),Rect2(1297,101,302,192)],
@@ -21,7 +22,9 @@ static func stage(progress:float,hp:float) -> int:
 
 static func site(v,trade:int,clan:bool,state:int,box:Rect2,tint:Color,working:=false):
 	var row:=TRADES.find(trade)
-	if row<0: return
+	if row<0:
+		if trade in SPECIAL: preload("res://craft.gd").site(v,trade,clan,state,box,tint,working)
+		return
 	var src:Rect2=CUTS[int(clan)][row][state]
 	var width:=box.size.x
 	if row==1: width*=.74 if state==4 else (.68 if clan else .60)
