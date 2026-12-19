@@ -53,7 +53,6 @@ func start(v,n:int):
 	v.lobby.page=""
 	v.restart(Ch.SEEDS[n],null,rules,1 if n in [5,10] else 0)
 	v.activate("play")
-	v.g.alert(Ch.MAIN[n],"flag")
 
 func act(v,key:String):
 	if key=="switch_book": select_book(not fang)

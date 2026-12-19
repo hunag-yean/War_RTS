@@ -17,7 +17,7 @@ func run():
 		assert(g.wings.size()==2 and g.rules.spawn==i and g.pop()==9)
 		assert((g.land.blue.center.x<64)==(i in [1,3]))
 		assert((g.land.blue.center.y<64)==(i<=2))
-		assert(v.Opening.workers(g).size()==3)
+		assert(preload("res://tests/fixture.gd").workers(g).size()==3)
 		assert(v.ids(S.GUARD).size()==6 and v.ids(S.WORKER).size()==3)
 		assert(g.wings[0].side==1 and g.wings[1].side==2)
 		if i==4:

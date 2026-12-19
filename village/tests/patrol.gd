@@ -1,7 +1,7 @@
 extends SceneTree
 ## Default is the original 60811 defence. -- 0 .. 35 covers twelve maps, three levels.
 const S=preload("res://settlement.gd")
-const Start=preload("res://opening.gd")
+const Start=preload("res://tests/fixture.gd")
 const SEEDS=[60811,60812,23456,29752,29783,84336,32911,50114,31845,26454,81973,69011]
 func _initialize():
 	var args:=OS.get_cmdline_user_args()

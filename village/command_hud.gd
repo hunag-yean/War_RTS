@@ -20,23 +20,19 @@ static func resources(v) -> void:
 		var r:=Rect2(x-15,0,106,48)
 		v.zones.append([r,"ledger" if i<2 else "info"])
 		if r.has_point(v.point):
-			v.hover=["黃金　·　近 60 秒入庫　·　點擊查看經濟","木材　·　近 60 秒入庫　·　點擊查看經濟","人口包含排隊中的新兵"][i]
+			v.hover=["黃金　·　近 60 秒入庫　·　經濟","木材　·　近 60 秒入庫　·　經濟","人口包含排隊中的新兵"][i]
 
 static func projects(v) -> void:
 	var g:S=v.g
 	if g.plans.is_empty() and v.filtered(S.WORKER).is_empty(): return
 	var box:=Rect2(390,63,586,67)
 	v.panel(box,CARD)
-	v.button(Rect2(400,75,112,42),"預排模式" if v.plan_mode else "立即建造","plan_mode","點此切換立即建造或預排工地",v.plan_mode,16)
+	v.button(Rect2(400,75,112,42),"預排模式" if v.plan_mode else "立即建造","plan_mode","建造模式",v.plan_mode,16)
 	if g.plans.is_empty():
-		var quick:=g.count(S.FARM)+g.count(S.BARRACKS)==0
-		var hint:="選下方建築，再點綠點預排" if v.plan_mode else "點左側切換預排，或按住 Shift 放置"
-		v.text(Vector2(528,91),hint,14,v.CREAM)
-		v.text(Vector2(528,114),"最多預排 3 座，動工時才扣資源",14,SOFT)
-		if quick: v.button(Rect2(808,75,157,42),"預排農舍＋兵營","pair","自動尋找兩塊空地，依序建造",false,16)
+		v.text(Vector2(528,101),"建造佇列  0 / 3",15,SOFT)
 	else:
 		var hint:=g.plan_status()
-		if hint=="": hint="依序動工，點名稱定位"
+		if hint=="": hint="等待動工"
 		v.text(Vector2(526,85),"建造佇列  %d / 3    ·    %s"%[g.plans.size(),hint],14,GOLD)
 		for i in g.plans.size():
 			var job:Dictionary=g.plans[i]
@@ -48,7 +44,7 @@ static func projects(v) -> void:
 static func workers(v) -> void:
 	var g:S=v.g
 	var jobs:=g.jobs()
-	var y:=260 if v.guide_open else 239
+	var y:=239 if v.front_open else 65
 	if g.conquered: y=65
 	var card:=Rect2(995,y,270,185 if v.workers_open else 52)
 	v.panel(card,CARD)
@@ -114,7 +110,7 @@ static func groups(v) -> void:
 			v.draw_rect(Rect2(r.position+Vector2(3,36),Vector2(28.*hp/max_hp,2)),MINT if hp*2>max_hp else HOT)
 		v.zones.append([r,"squad_"+str(i+4)])
 		if hot:
-			v.hover="點擊建立編隊 %d  ·  Shift + %d"%[i+4,i+4] if team.is_empty() else "編隊 %d  ·  點選、再點定位，右鍵改編"%[i+4]
+			v.hover="建立編隊 %d  ·  Shift + %d"%[i+4,i+4] if team.is_empty() else "編隊 %d  ·  點選、再點定位，右鍵改編"%[i+4]
 	v.zones.append([rail,"info"])
 
 const SIGNAL=[Color("ff7866"),Color("ffcf58"),Color("9edcff")]
@@ -147,7 +143,7 @@ static func alarms(v) -> void:
 		v.text(r.position+Vector2(173,26),"定位 L" if not i else "定位",14,col,56)
 		v.draw_rect(Rect2(r.position+Vector2(2,37),Vector2(232.*(1.-float(g.tick-report.tick)/S.REPORT_TIME),2)),col)
 		v.zones.append([r,"alert_"+str(i)])
-		if hot: v.hover="最近遇襲地點 (%d, %d)　點擊定位，保留指令"%[report.pos.x,report.pos.y]
+		if hot: v.hover="最近遇襲地點 (%d, %d)"%[report.pos.x,report.pos.y]
 		v.button(Rect2(r.end.x+4,r.position.y,61,41),"支援","aid_"+str(i),"只派目前選取的盾衛趕赴現場",false,15)
 
 # Separate nearby symbols without moving the actual incident.
@@ -176,19 +172,19 @@ static func pulses(v,overview:bool) -> void:
 			badge(v,mark,group,1.)
 			var r:=Rect2(mark-Vector2(9,9),Vector2(18,18))
 			v.zones.append([r,"alert_"+str(i)])
-			if r.has_point(v.point): v.hover=S.SECTORS[group]+"受襲　點擊定位"
+			if r.has_point(v.point): v.hover=S.SECTORS[group]+"受襲　定位"
 		elif g.tick-report.tick<15:
 			v.ellipse(at,Vector2(30,18)*(1.+t),Color(col,.66-.57*t),1.7)
 
 static func production(v,b:S.Piece) -> void:
 	var kind:=S.WORKER if b.kind==S.HALL else S.GUARD
 	var duration:int=S.TIMES[kind] if b.kind==S.HALL else S.Corps.TIME[b.first_role()]
-	v.button(Rect2(697,622,186,80),"","train","訓練 1 名，按 T 也可下令")
+	v.button(Rect2(697,622,186,80),"","train","訓練 1 名　T")
 	v.sprite(8 if kind==S.WORKER else 1,Rect2(704,636,50,52))
 	v.text(Vector2(758,654),"訓練"+("農民" if kind==S.WORKER else (S.Corps.RED if v.g.rules.clan else S.Corps.BLUE)[b.variant])+"  "+v.controls.label("T"),15,v.CREAM)
 	v.text(Vector2(758,680),"%d 金 %d 木"%v.g.train_cost(b),13,GOLD)
 	v.button(Rect2(892,622,109,38),"批量 ×5","batch","依資源和人口，最多補到 5 名",false,15)
-	v.button(Rect2(892,665,109,37),"連訓開啟" if b.repeating else "連訓關閉","repeat","佇列空時自動支付一名，點擊切換",b.repeating,14)
+	v.button(Rect2(892,665,109,37),"連訓開啟" if b.repeating else "連訓關閉","repeat","佇列空時自動支付一名",b.repeating,14)
 	v.panel(Rect2(1010,622,151,80),CARD)
 	var line:="每名 %d 秒"%duration
 	if b.queue:

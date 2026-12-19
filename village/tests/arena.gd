@@ -1,6 +1,5 @@
 extends SceneTree
 const S=preload("res://settlement.gd")
-const Save=preload("res://checkpoint.gd")
 func _initialize(): call_deferred("run")
 func run():
 	var v=preload("res://main.tscn").instantiate()
@@ -13,28 +12,24 @@ func run():
 				v.duel.scenario=n
 				v.duel.level=level
 				v.duel.clan=clan
-				v.duel.start(v,true)
+				v.duel.start(v)
 				var g:S=v.g
 				assert(g.arena.scene==n and g.ai.level==level and g.rules.clan==clan)
 				assert(g.rules.beacons==(n==4))
 				for site in [[10],[],[12,4]][n-3]:
 					assert(g.Industry.has_site(g,site) and g.arena.red_site(g,site)!=null,str(n)+"/"+str(site))
-				for i in (650 if level==2 else 45):
-					g.step()
-					v.duel.think(g)
-					if i==29:
-						var state:=Save.capture(v).duplicate(true)
-						state.ui[0]=1.
-						v.activate("autoplay")
-						var after:=Save.capture(v)
-						for field in state:
-							if state[field]!=after[field]: print("Unexpected change ",field)
-						assert(not v.duel.autoplay and v.speed==1 and state==after)
-						v.activate("autoplay")
-						assert(v.duel.autoplay and state==Save.capture(v))
-					if g.result!="": break
-				print(n," ",level," ",clan," trained ",v.duel.recruited," tech ",g.tech[0]," roles ",g.forces.values().filter(func(p):return p.kind>=S.GUARD and p.variant>=3).size())
+				var initial:=Vector2i(g.gold,g.wood)
+				assert(g.jobs().idle.size()==3 and v.selected.is_empty() and not v.front_open)
+				for i in 45: g.step()
+				assert(g.jobs().idle.size()==3 and g.plans.is_empty() and g.built==0 and g.recruited==0)
+				assert(g.delivered==0 and initial==Vector2i(g.gold,g.wood))
+				if level==2:
+					preload("res://tests/fixture.gd").gather(g)
+					for i in 605:
+						g.step()
+						if g.result!="": break
+					assert(g.delivered>0 and g.built==0 and g.recruited==0)
 				assert(mini(g.red_gold,g.gold)>=0 and mini(g.red_wood,g.wood)>=0)
-	print("Thirty arena combinations and takeover continuity PASS")
+	print("Thirty manual arena openings and paid economy PASS")
 	v.queue_free()
 	quit()

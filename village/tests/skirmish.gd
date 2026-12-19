@@ -66,7 +66,7 @@ func menu(v) -> void:
 	check(not v.started and v.atlas and map.number==10000 and g.land.number==10000,"preview first")
 	check(g.land.trees==map.trees and g.land.water==map.water and g.land.posts==map.posts and g.land.blue.center==map.blue.center,"matching terrain")
 	check(g.count(S.GUARD)==3 and g.count(S.RAIDER,false,true)==4 and g.gold==500 and g.wood==360 and g.red_gold>prior.red_gold,"custom opening")
-	check(g.ai.level==2 and g.rules.beacons and not v.guide_open,"rules applied")
+	check(g.ai.level==2 and g.rules.beacons and not v.front_open,"rules applied")
 	key(v,KEY_ENTER)
 	key(v,KEY_O)
 	check(v.started and v.confirm=="","settings locked during play")

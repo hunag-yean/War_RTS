@@ -20,7 +20,7 @@ func run():
 	v.set_process(false)
 	v.activate("play")
 	v.muted=true
-	v.guide_open=false
+	v.front_open=true
 	v.point=Vector2.ONE
 	var g:S=v.g
 	var group:Array=v.ids(S.GUARD)

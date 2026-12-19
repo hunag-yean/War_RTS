@@ -90,7 +90,7 @@ func draw(v):
 		v.text(Vector2(0,137),"王 國 邊 境",69,Color("fff0c0"),1280)
 		v.caption(Vector2(0,186),"河 谷 守 望",27,v.GOLD,1280)
 		v.panel(Rect2(433,220,414,426),Color("0a1423ed"),Color("d9ac67"),9)
-		var items:=[["開始新局","start"],["AI 對戰","duel"],["河谷戰役","campaign"],["新手教學","learn"],["自訂遭遇戰","custom"],["地圖選擇","atlas"],["讀取存檔","records"],["遊戲設定","preferences"]]
+		var items:=[["開始新局","start"],["AI 對戰","duel"],["河谷戰役","campaign"],["自由練習","practice"],["自訂遭遇戰","custom"],["地圖選擇","atlas"],["讀取存檔","records"],["遊戲設定","preferences"]]
 		if v.pending_save:
 			var sim=v.pending_save.simulation
 			items.push_front(["繼續上次　"+v.clock_text(sim.tick),"continue"])
@@ -98,7 +98,7 @@ func draw(v):
 		for i in items.size():
 			var row:Array=items[i]
 			v.button(Rect2(457,top+(45 if v.pending_save else 51)*i,366,41),row[0],"title_"+row[1],"",i==0,19)
-		v.caption(Vector2(0,681),"V31.0　·　單人即時戰略",15,v.CREAM,1280)
+		v.caption(Vector2(0,681),"V31.1　·　單人即時戰略",15,v.CREAM,1280)
 		return
 	v.draw_rect(Rect2(0,0,1280,720),Color("0611278a"))
 	v.panel(Rect2(282,91,716,538),Color("0c192af8"),v.GOLD,12)
@@ -112,8 +112,8 @@ func draw(v):
 			v.text(Vector2(704,y+27),str(v.get(key))+"%",18,v.MINT,107)
 			v.button(Rect2(819,y,49,40),"＋","fast_"+key)
 		v.button(Rect2(359,323,509,37),"隊形落點預覽　"+("開啟" if v.show_guide else "關閉"),"toggle_slots","",v.show_guide)
-		for i in 6:
-			v.text(Vector2(334,387+i*26),["Shift 追加移動或沿路迎敵，Backspace 撤回最後一段","Ctrl 點選同類單位　·　Shift 點選增減單位","框選優先選士兵，按住 Alt 一併選農民","Ctrl 或 Shift 加 4～9 建立編隊，單按數字選回","Shift 點編隊追加成員，Alt 點編隊移除成員","混編可點頭像篩選兵種，點「成員」查看個別生命"][i],16,v.CREAM,612)
+		v.text(Vector2(282,423),"編隊  4 – 9　　　追加路線  Shift",17,v.MUTED,716)
+		v.text(Vector2(282,466),"框選農民與軍隊  Alt　　　同類單位  Ctrl",17,v.MUTED,716)
 	elif page=="volume":
 		v.text(Vector2(282,150),"音量設定",27,v.GOLD,716)
 		for i in 4:
@@ -151,7 +151,7 @@ func draw(v):
 			if v.started and not v.duel.active and not v.g.rules.practice and previous=="battle":
 				v.button(Rect2(728,y+23,101,46),"確認覆寫" if chosen==i else "儲存","store_"+str(i),"",chosen==i,15)
 			if data: v.button(Rect2(841,y+23,99,46),"讀取","load_"+str(i))
-		v.text(Vector2(282,521),"自動存檔另行保留，讀取後按空白鍵繼續。",15,v.MUTED,716)
+		v.text(Vector2(282,521),"讀取後暫停　·　自動存檔另行保留",15,v.MUTED,716)
 	if note: v.text(Vector2(282,548),note,16,v.MINT,716)
 	if page=="prefs":
 		v.button(Rect2(337,564,192,42),"音量設定","open_mix")
@@ -239,7 +239,7 @@ func act(v,key:String):
 			page=""
 			v.resume_game()
 			slots.clear()
-		"title_learn":
+		"title_practice":
 			page=""
 			var options=v.Sim.Rules.new()
 			options.practice=true

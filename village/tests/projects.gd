@@ -33,7 +33,7 @@ func run() -> void:
 	check(g.plan_status().contains("80 金") and g.count(S.FARM)==0,"no debt")
 	v.activate("drop_0")
 	check(g.plans.is_empty() and g.gold==0 and g.wood==210,"cancel for free")
-	v.activate("pair")
+	preload("res://tests/fixture.gd").schedule_village(v.g,v.selected)
 	check(g.plans.size()==2,"opening pair")
 	var third:=g.destination_for_building(S.FARM,g.land.blue.center)
 	check(g.enqueue(S.FARM,third,v.selected) and g.plans.size()==3,"third reservation")
@@ -62,15 +62,27 @@ func run() -> void:
 	for seed_value in [60811,60812,39510]:
 		v.restart(seed_value)
 		v.activate("play")
-		v.activate("quick_gather")
+		preload("res://tests/fixture.gd").gather(v.g)
 		v.activate("workers")
-		v.activate("pair")
+		preload("res://tests/fixture.gd").schedule_village(v.g,v.selected)
 		g=v.g
 		for i in 200: g.step()
 		var jobs:=g.jobs()
 		check(g.built==2 and g.plans.is_empty(),"build both on "+str(seed_value))
 		check(jobs[S.MINE].size()+jobs[S.TREE].size()==3,"return to work")
 		print(seed_value," complete ",g.built,"  ",jobs)
+	v.restart(60811)
+	v.activate("play")
+	g=v.g
+	var worker:S.Piece=g.forces[v.ids(S.WORKER)[0]]
+	var before:=g.gold
+	check(g.enqueue(S.FARM,g.land.blue.farm,[worker.id]),"one named worker")
+	worker.task="hold"
+	for i in 10: g.step()
+	check(g.jobs().idle.size()==2 and g.plans.size()==1 and g.gold==before,"no idle substitutes")
+	g.destroy(worker)
+	for i in 5: g.step()
+	check(g.plans.is_empty() and g.gold==before and g.jobs().idle.size()==2,"empty crew cancels without charge")
 	v.queue_free()
 	await process_frame
 	print("Construction orders ", "FAIL" if failed else "PASS")

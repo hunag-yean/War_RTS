@@ -1,7 +1,6 @@
 extends RefCounted
 ## The command rail is drawn in logical screen pixels, independently of the map.
 const S=preload("res://settlement.gd")
-const Opening=preload("res://opening.gd")
 const Command=preload("res://command_hud.gd")
 const Front=preload("res://front_view.gd")
 const BRASS:=Color("d8ac68")
@@ -93,7 +92,7 @@ func menu(v) -> void:
 	var actions:=[
 		["玩法　H","help"],["戰報　Tab","report"],["開啟音效" if v.muted else "關閉音效","sound"],
 		["速度　×2" if v.speed==1 else "速度　×1","speed"],["關閉特效　P" if v.enhanced else "開啟特效　P","effects"],["切回舊介面　F2","layout"],
-		["教學不存檔" if v.g.rules.practice else "立即存檔","save"],["返回主城　Home","home"],["重新開局　R","restart"],["戰役地圖" if v.g.rules.mission else "更換地圖　N","new_map"]]
+		["練習不存檔" if v.g.rules.practice else "立即存檔","save"],["返回主城　Home","home"],["重新開局　R","restart"],["戰役地圖" if v.g.rules.mission else "更換地圖　N","new_map"]]
 	for i in actions.size():
 		keycap(v,Rect2(438+i%2*208,208+floori(i/2.)*56,196,44),actions[i][0],actions[i][1],"",false,16)
 	for i in 3:
@@ -132,10 +131,9 @@ func bar(v,r:Rect2,f:float,color:Color) -> void:
 func info(v,p:S.Piece) -> void:
 	var g:S=v.g
 	if not p:
-		v.caption(Vector2(0,296),"星鐵王國",23,BRASS,264)
-		v.caption(Vector2(0,345),"左鍵框選　右鍵下令",16,IVORY,264)
-		v.caption(Vector2(0,376),"滾輪縮放　中鍵拖曳",15,IVORY,264)
-		v.caption(Vector2(0,419),"按 H 查看玩法",15,BRASS,264)
+		v.caption(Vector2(0,309),"赤牙氏族" if g.rules.clan else "星鐵王國",22,BRASS,264)
+		v.caption(Vector2(0,353),"農民  %d　　 軍隊  %d"%[g.count(S.WORKER),g.count(S.GUARD)],16,IVORY,264)
+		v.caption(Vector2(0,391),"探索  %d%%"%g.sight.percent(),15,IVORY,264)
 		return
 	var k:=p.kind
 	var title:String=S.RED_NAMES[k] if p.red else S.NAMES[k]
@@ -201,7 +199,7 @@ func info(v,p:S.Piece) -> void:
 				var r:=Rect2(17+39*i,390,34,32)
 				portrait(v,a,r)
 				bar(v,Rect2(r.position.x,424,34,3),float(a.hp)/a.total,GREEN if a.hp*3>a.total else v.RED)
-				zone(v,r,"unit%d"%a.id,"點擊定位　Shift 移除　Ctrl 選同類　%d / %d"%[a.hp,a.total])
+				zone(v,r,"unit%d"%a.id,"生命　%d / %d"%[a.hp,a.total])
 		keycap(v,Rect2(17,434,130,28),g.field_orders.NAMES[g.formations]+" · 戰術 F4","tactics","切換五種陣型、追擊距離、同步行軍及護衛")
 		keycap(v,Rect2(151,434,94,28),"整隊","regroup","在隊伍中心重組陣型")
 	elif k==S.WORKER:
@@ -238,17 +236,11 @@ func glyph(v,key:String,at:Vector2,p:S.Piece) -> void:
 			var soldier:bool=key=="guards" or (key in ["train","batch"] and p and p.kind==S.BARRACKS)
 			v.faction_icon(false,not soldier,dest)
 			if key=="batch": v.caption(at+Vector2(7,16),"×5",13,IVORY)
-		"gather_all":
-			v.icon("wood",at+Vector2(6,-6))
-			v.icon("gold",at+Vector2(-3,8))
 		"assault","enemy_base","focus": v.show_house(0,dest,true)
 		"assign": v.icon("work" if p.kind in [S.TREE,S.MINE] else "build",at)
 		"split","supply":
 			if key=="supply": v.draw_texture_rect_region(v.DETAILS,dest,Front.WAGON)
 			else: v.draw_texture_rect_region(v.GROVE,dest,Front.STONE)
-		"pair":
-			v.show_house(1,Rect2(dest.position+Vector2(4,4)+Vector2(-7,-4),dest.size-Vector2(8,8)),false)
-			v.show_house(2,Rect2(dest.position+Vector2(4,4)+Vector2(6,6),dest.size-Vector2(8,8)),false)
 		"stop":
 			var corners:=PackedVector2Array()
 			for i in 8: corners.append(at+Vector2.from_angle(PI*(i+.5)/4.)*16)
@@ -294,15 +286,15 @@ func glyph(v,key:String,at:Vector2,p:S.Piece) -> void:
 
 const ACTIONS:={
 	"gate":["開關門","","切換城門，開啟後雙方都可通行"],
-	"move":["移動","M","再點地面，部隊只移動"],
-	"stop":["停止","S","停止目前行動"],"attack":["攻擊","A","點空地沿路迎敵，點敵人集火"],
+	"move":["移動","M","移動"],
+	"stop":["停止","S","停止目前行動"],"attack":["攻擊","A","沿路迎敵或集火"],
 	"patrol":["巡邏","U","指定終點，來回巡邏"],"hold":["駐守","D","留在原地防禦"],
 	"defend":["回防","C","回到主城前方集結"],"split":["分兵","Z","兩隊搶烽火臺，一隊守家"],
 	"supply":["補給","Y","派盾衛前往補給車"],"assault":["進軍","X","尋找並進攻赤牙主堡"],
 	"follow":["跟隨","","跟隨進攻中的盾衛"],"workers":["農民","F","選取所有農民"],"guards":["盾衛","G","選取所有盾衛"],
-	"work":["工作","E","點金礦、樹木或待修建築"],"gather_all":["分工","","自動分配採金與伐木"],
+	"work":["工作","E","採集、施工或維修"],
 	"site1":["農舍","1","增加人口上限"],"site2":["兵營","2","訓練盾衛"],"site0":["主城","3","城鎮中心"],
-	"plan_mode":["預排","","切換預排模式，最多預排三座建築"],"pair":["村莊","","預排農舍與兵營，自動選址"],
+	"plan_mode":["預排","","切換預排模式，最多預排三座建築"],
 	"idle":["閒置","I","找下一名閒置農民"],"home":["主城","","定位我方主城"],
 	"industry":["工坊","O","建築與科技"],"tower_7":["箭塔","","95 金 55 木"],"tower_8":["砲塔","","140 金 95 木"],"corps":["兵種","K","選擇兵種"],"train":["訓練","T","訓練一名"],"batch":["批量","","一次最多訓練五名"],"repeat":["連訓","","切換連續訓練"],
 	"refund":["取消","","退回一名訓練費用，停止連訓"],"assign":["派工","","派一名農民施工或採集"],
@@ -319,7 +311,7 @@ func commands(v,p:S.Piece) -> void:
 			if v.g.conquered: keys=keys.slice(0,6)
 			elif not v.marching().is_empty(): keys[7]="follow"
 		elif p.kind==S.WORKER:
-			keys=["move","stop","work","site1","site2","site0","gather_all","plan_mode","pair"]
+			keys=["move","stop","work","site1","site2","site0","plan_mode","industry"]
 		else:
 			keys=["","","","","","","","","demolish"]
 			if p.progress>=1 and p.kind!=S.FARM:
@@ -348,7 +340,7 @@ func commands(v,p:S.Piece) -> void:
 			var price:Array=v.g.train_cost(p)
 			hint+="　每名 %d 金 %d 木"%price
 			if p.queue>=5: hint+="　佇列已滿"
-			elif v.g.pop()>=v.g.cap(): hint+="　需增加人口上限"
+			elif v.g.pop()>=v.g.cap(): hint+="　人口已滿"
 			elif v.g.gold<price[0] or v.g.wood<price[1]: hint+="　資源不足"
 		if key=="supply" and not v.g.front.expected(): hint+="　等待補給車抵達"
 		if key=="corps": hint+="　查看所需建築與資源"
@@ -426,28 +418,15 @@ func resources(v) -> void:
 	keycap(v,Rect2(1201,6,67,29),"靜音" if v.muted else "音效","sound","切換遊戲音效",v.muted)
 	if v.saves.problem: v.caption(Vector2(280,26),"無法自動存檔",15,v.RED)
 
-func guide(v) -> void:
+func objectives(v) -> void:
 	var g:S=v.g
 	if g.conquered: return
 	if g.rules.mission:
-		keycap(v,Rect2(278,665,392,43),g.chapter.goal(g)+"　◎ 定位","mission_focus",g.chapter.MAIN[g.rules.mission],true,15)
-		return
-	if g.rules.practice:
-		keycap(v,Rect2(278,667,305,39),"新手教學　·　離開練習 F10","main_menu","回到主選單，保留原有進度")
-		return
-	if not v.guide_open:
+		keycap(v,Rect2(278,665,392,43),g.chapter.goal(g),"mission_focus",g.chapter.MAIN[g.rules.mission],false,15)
+	elif g.rules.practice:
+		v.caption(Vector2(280,696),"自由練習　·　不存檔",15,IVORY)
+	elif v.front_open:
 		Front.hud(v)
-		return
-	var step:=Opening.next(g)
-	if not v.marching().is_empty():
-		step=Opening.option(5,"進攻主堡","沿路自動迎戰","返回主城" if v.following else "跟隨部隊","home" if v.following else "follow")
-	var r:=Rect2(278,665,392,43)
-	v.draw_rect(r,Color("141512dd"))
-	rim(v,r,Color("8d7446"))
-	v.caption(r.position+Vector2(11,27),"%d/5　%s"%[step.step,step.title],15,IVORY)
-	var cta:=Rect2(466,670,199,33)
-	keycap(v,cta,step.label,step.key if step.key!="" else "info",step.explain,step.key!="",14)
-	zone(v,r,"info",step.explain)
 
 func draw(v) -> void:
 	boards(v)
@@ -459,7 +438,7 @@ func draw(v) -> void:
 	keycap(v,Rect2(15,237,73,27),"農民 "+v.controls.label("F"),"workers","全選農民")
 	keycap(v,Rect2(95,237,73,27),"軍隊 "+v.controls.label("G"),"guards","全選部隊")
 	keycap(v,Rect2(175,237,74,27),"閒置 %d"%v.g.jobs().idle.size(),"idle","I　定位閒置農民")
-	guide(v)
+	objectives(v)
 	var p:S.Piece=v.g.things.get(v.selected[0]) if not v.selected.is_empty() else null
 	info(v,p)
 	commands(v,p)
@@ -467,7 +446,7 @@ func draw(v) -> void:
 	for i in 6:
 		var team:Array=v.members(KEY_4+i)
 		var slot:=Rect2(900+i*42,674,36,33)
-		var hint:="點擊建立編隊 %d"%(i+4) if team.is_empty() else "編隊 %d　·　再點定位，右鍵改編，Shift 追加，Alt 移除"%(i+4)
+		var hint:="編隊 %d"%(i+4) if team.is_empty() else "編隊 %d　·　定位"%(i+4)
 		keycap(v,slot,str(i+4) if team.is_empty() else "","squad_"+str(i+4),hint,not team.is_empty() and team==v.selected)
 		if not team.is_empty():
 			v.caption(slot.position+Vector2(2,11),str(i+4),10,BRASS)
@@ -485,7 +464,7 @@ func draw(v) -> void:
 		keycap(v,Rect2(x+103,49,33,33),"×","drop_"+str(i),"取消預排",false,17)
 	Command.alarms(v)
 	if v.g.rules.mission: keycap(v,Rect2(1164,674,102,33),"戰役地圖","story_map","自動儲存並返回戰役地圖")
-	elif not v.g.conquered and not v.g.rules.practice: keycap(v,Rect2(1164,674,102,33),"野外爭奪" if v.guide_open else "開局指引","toggle_guide","切換烽火臺情報與開局指引")
+	elif not v.g.conquered and not v.g.rules.practice: keycap(v,Rect2(1164,674,102,33),"野外爭奪","toggle_front","烽火臺與補給",v.front_open)
 	if v.g.rules.beacons and not v.g.conquered:
 		var held:int=v.g.front.control
 		var label:="控制雙臺 60 秒"
@@ -497,13 +476,6 @@ func draw(v) -> void:
 			var y:int=61+47*v.g.incidents.size()
 			keycap(v,Rect2(278,y,194,35),"發現赤牙"+S.Opponent.LABEL[enemy.task]+"隊　查看","contact_"+str(enemy.id),"定位視野內的赤牙戰士",true)
 			break
-	var tip:String=v.g.note if v.g.tick<v.g.note_time else ""
-	if v.paused: tip="已暫停　·　按空白鍵繼續"
-	if v.action!="": tip={"escort":"點選友軍或建築護衛","retreat":"點選撤退位置","move":"點地面移動","attack":"點空地迎敵，點敵人集火","work":"點金礦、樹或待修建築","patrol":"點地面或小地圖設定巡邏終點"}[v.action]+"　·　右鍵取消"
-	if v.place>=0 and v.special not in [11,14]:
-		var why:String=v.g.site_problem(v.place,v.site(),false,-1,v.special) if v.FIELD.has_point(v.point) else ""
-		tip=why if why!="" else v.build_hint()
-	if v.place>=0 and v.special in [11,14]: tip=v.g.works.plan_hint(v)
-	if v.hover!="": tip=v.hover
+	var tip:String=v.battle_status()
 	if tip!="": v.caption(Vector2(280,649),tip,16,Color("ffe293"))
 	if v.help or v.confirm!="" or v.g.result!="": v.modal()

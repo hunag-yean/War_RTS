@@ -65,7 +65,7 @@ func action(m,key:String):
 	if key.begins_with("keep_"):
 		var s:=encode(m)
 		if not s:
-			message="請先在設定輸入五位種子"
+			message="種子需五位數字"
 			return
 		if slots[i] and pending!=i:
 			pending=i
@@ -90,7 +90,7 @@ func draw(v,m):
 	v.panel(Rect2(216,66,848,588),v.INK,v.GOLD,12)
 	v.text(Vector2(216,126),"遭遇戰收藏　·　分享設定",27,v.GOLD,848)
 	var s:=encode(m)
-	v.text(Vector2(216,174),"本局代碼　"+format_code(s) if s else "請先設定有效種子",21,v.MINT,848)
+	v.text(Vector2(216,174),"本局代碼　"+format_code(s) if s else "種子無效",21,v.MINT,848)
 	for i in 3:
 		var y:=200+i*77
 		var row:String=slots[i]

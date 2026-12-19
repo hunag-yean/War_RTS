@@ -1,7 +1,7 @@
 extends RefCounted
 ## Production, worker safety and linear public works. Soldiers already paid for
 ## keep their role even when the player picks a different unit for the next order.
-var auto_shelter:=true
+var auto_shelter:=false
 var line:Array=[]
 var mason:=0
 var road_mode:=false
@@ -136,7 +136,7 @@ func update(g):
 		if b.red or b.banner or b.kind not in [g.HALL,g.BARRACKS] or not (b.queue or b.repeating): continue
 		var msg:=state(g,b)
 		if msg in ["人口超額","出口受阻","人口已滿","資源不足","缺少設施"]:
-			status=g.NAMES[b.kind]+"　"+msg+"　·　F3 查看生產"
+			status=g.NAMES[b.kind]+"　"+msg
 			break
 	if status!=warning:
 		warning=status
@@ -168,7 +168,7 @@ func valid(g,at:Vector2i,road:bool)->bool:
 
 func plan_hint(v)->String:
 	var n:=trace(v).size()
-	return ("道路 %d 格　%d 木"%[n,2*n] if v.special==14 else "城牆 %d 段　%d 金 %d 木"%[n,45*n,25*n])+"　·　按住左鍵水平或垂直拖曳，逐段扣款"
+	return ("道路 %d 格　%d 木"%[n,2*n] if v.special==14 else "城牆 %d 段　%d 金 %d 木"%[n,45*n,25*n])+"　·　逐段扣款"
 
 func preview(v):
 	if not v.FIELD.has_point(v.point): return
@@ -183,12 +183,12 @@ func plan(v)->bool:
 	var crew:Array=v.filtered(v.WORKER)
 	if not crew: return false
 	if line:
-		v.g.alert("已有工程進行中　·　F3 可取消剩餘工程")
+		v.g.alert("已有工程進行中")
 		return false
 	var path:=trace(v)
 	for at in path:
 		if not valid(v.g,at,v.special==14):
-			v.g.alert("紅色區段無法施工，請更換位置")
+			v.g.alert("部分區段無法施工")
 			return false
 	line=path
 	mason=crew[0]
@@ -271,8 +271,8 @@ func restore(g,data)->bool:
 			var t=data.get("refuge",{}).get(p.id,0)
 			if not t is int or p.kind!=g.WORKER: return false
 			p.refuge_until=t
-	if not data.get("safety",true) is bool or not data.get("road",false) is bool or not data.get("mason",0) is int: return false
-	auto_shelter=data.get("safety",true)
+	if not data.get("safety",false) is bool or not data.get("road",false) is bool or not data.get("mason",0) is int: return false
+	auto_shelter=data.get("safety",false)
 	road_mode=data.get("road",false)
 	mason=data.get("mason",0)
 	if not data.get("roads",[]) is Array or not data.get("line",[]) is Array or data.get("line",[]).size()>32: return false

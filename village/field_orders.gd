@@ -4,7 +4,7 @@ const NAMES=["方陣","橫列","楔形","縱隊","分散"]
 const TIPS=["前排掩護遠程","展開正面","騎兵居前","狹道行軍","拉開間距"]
 const LEASH=[-1,0,3,6,12]
 var together:=true
-var cooperate:=true
+var cooperate:=false
 var relieved:={}
 const BACK=[1,4,5,6,8]
 # Only local, visible threats can interrupt automatic orders. A direct move,
@@ -205,8 +205,8 @@ func restore(g,data)->bool:
 	if g.formations<0 or g.formations>=NAMES.size(): return false
 	if not data.get("alternate",false) is bool: return false
 	alternate=data.get("alternate",false)
-	if not data.get("cooperate",true) is bool: return false
-	cooperate=data.get("cooperate",true)
+	if not data.get("cooperate",false) is bool: return false
+	cooperate=data.get("cooperate",false)
 	together=data.get("sync",true)
 	for id in data.get("units",{}):
 		var info=data.units[id]

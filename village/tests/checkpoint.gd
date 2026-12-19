@@ -23,9 +23,9 @@ func exercise():
 	v.enhanced=false
 	await process_frame
 	v.activate("play")
-	v.activate("quick_gather")
+	preload("res://tests/fixture.gd").gather(v.g)
 	for i in 17: v._process(Sim.STEP)
-	v.activate("quick_1")
+	preload("res://tests/fixture.gd").construct(v.g,v.Sim.FARM)
 	v.groups[KEY_4]=v.ids(Sim.GUARD)
 	v.g.avoid_bridge=true
 	for i in 25: v._process(Sim.STEP)

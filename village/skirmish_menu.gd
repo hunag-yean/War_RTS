@@ -174,7 +174,7 @@ func draw(v) -> void:
 	map_view(v)
 	for i in 3:
 		v.button(Rect2(222+109*i,546,102,34),("範例 " if options.spawn else ["木橋 ","石橋 ","無橋 "][i])+str(EXAMPLES[i]),"sample_"+str(i),"",digits==str(EXAMPLES[i]),14)
-	choices(v,144,"敵軍難度",["單兵襲擾，適合練習","兩路突襲，注意側翼","提早偵察，三人包抄","依偵察結果準備反制","雙路施壓，協同攻城"][level],S.Opponent.LEVELS,level,"level")
+	choices(v,144,"敵軍難度",["單兵襲擾","兩路突襲","提早偵察，三人包抄","依偵察結果準備反制","雙路施壓，協同攻城"][level],S.Opponent.LEVELS,level,"level")
 	var supply:Vector2i=S.Rules.RESOURCES[options.stock]
 	choices(v,220,"起始資源","我方 %d 金、%d 木，敵方同步調整"%[supply.x,supply.y],S.Rules.STOCKS,options.stock,"stock")
 	var size:int=S.Rules.GUARDS[options.army]

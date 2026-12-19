@@ -12,7 +12,7 @@ const PIECE:=["id","kind","at","red","prev","hp","progress","variant","task","ta
 	"shield_until","flash","queue","trained","repeating","rally","home","intercept"]
 const FRONT:=["phase","lane","until","collecting","collector","blocked","last","supplies"]
 const POST:=["side","claimant","progress","contested"]
-const UI:=["speed","guide_open","selected","groups","muted","enhanced","following","elapsed","workers_open"]
+const UI:=["speed","front_open","selected","groups","muted","enhanced","following","elapsed","workers_open"]
 const LIMIT:=2097152
 var sequence:=0
 var problem:=false
@@ -54,7 +54,7 @@ static func capture(v) -> Dictionary:
 	var loads:={}
 	for p:S.Piece in g.forces.values():
 		if p.source_mine or p.trip_started>=0: loads[p.id]=Vector2i(p.source_mine,p.trip_started)
-	return {"history":g.history.capture(),"receipts":g.receipts.duplicate(),"loads":loads,"patrol":Vector3i(g.ai.scout_start,g.ai.search_step,g.ai.last_attack),"journal":g.journal.duplicate(),"auto_transfer":g.auto_transfer,"income_history":g.income_history.duplicate(),"mission":g.rules.mission,"chapter":[g.chapter.stage,g.chapter.marked.duplicate(),g.chapter.rescued.duplicate(),g.chapter.stars],"biome":g.rules.biome,"deck":[g.broken,g.bridge_job,g.deck_progress],"ruins":g.claimed.duplicate(),"field_orders":g.field_orders.capture(g),"works":g.works.capture(g),"clan":g.rules.clan,"command_tick":g.command_tick,"profile":g.rules.style,"counter":g.ai.counter,"tactics":tactics,"maintenance":g.maintenance,"exhausted":g.exhausted.duplicate(),"blocked":blocked,"flags":flags,"wings":g.wings.duplicate(true),"teams":g.rules.teams,"spawn":g.rules.spawn,"shots":g.shots.duplicate(true),"stumps":g.stumps.duplicate(),"tech":g.tech.duplicate(),"orders":extra,"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
+	return {"manual":true,"history":g.history.capture(),"receipts":g.receipts.duplicate(),"loads":loads,"patrol":Vector3i(g.ai.scout_start,g.ai.search_step,g.ai.last_attack),"journal":g.journal.duplicate(),"auto_transfer":g.auto_transfer,"income_history":g.income_history.duplicate(),"mission":g.rules.mission,"chapter":[g.chapter.stage,g.chapter.marked.duplicate(),g.chapter.rescued.duplicate(),g.chapter.stars],"biome":g.rules.biome,"deck":[g.broken,g.bridge_job,g.deck_progress],"ruins":g.claimed.duplicate(),"field_orders":g.field_orders.capture(g),"works":g.works.capture(g),"clan":g.rules.clan,"command_tick":g.command_tick,"profile":g.rules.style,"counter":g.ai.counter,"tactics":tactics,"maintenance":g.maintenance,"exhausted":g.exhausted.duplicate(),"blocked":blocked,"flags":flags,"wings":g.wings.duplicate(true),"teams":g.rules.teams,"spawn":g.rules.spawn,"shots":g.shots.duplicate(true),"stumps":g.stumps.duplicate(),"tech":g.tech.duplicate(),"orders":extra,"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
 		"rules":fields(g.rules,S.Rules.SAVED),"control":g.front.control,
 		"delivered_gold":g.delivered_gold,"guards":g.guard_history.duplicate(),
 		"plans":g.plans.duplicate(true),"memory":memory,"explored":g.sight.explored,"front":fields(g.front,FRONT),
@@ -238,6 +238,10 @@ static func restore(data:Dictionary) -> S:
 		g.record_strength()
 	if not g.field_orders.restore(g,data.get("field_orders",{})): return null
 	if not g.works.restore(g,data.get("works",{})): return null
+	# Pre-31.1 saves enabled both helpers by default. Do not cancel issued orders.
+	if not data.get("manual",false):
+		g.field_orders.cooperate=false
+		g.works.auto_shelter=false
 	if not data.get("tactics",{}) is Dictionary: return null
 	for id in data.get("tactics",{}):
 		var t=data.tactics[id]

@@ -263,7 +263,7 @@ func update_sight() -> void:
 		if p.red and p.kind==HALL and not keep_found:
 			keep_found=true
 			log_event(4,p.area.get_center())
-			alert("發現赤牙主堡！按 End 定位")
+			alert("發現赤牙主堡")
 		if not known.has(p.id):
 			var copy:=Piece.new(p.id,p.kind,p.at,p.area.size)
 			copy.red=p.red
@@ -302,7 +302,7 @@ func toggle_gate(gate:Piece)->bool:
 	var passage:=Rect2i(gate.at+Vector2i(2,0),Vector2i(1,3))
 	for tile in cells(passage):
 		if occupied.has(tile):
-			alert("門下有單位，請先移開")
+			alert("門下有單位")
 			return false
 	gate.variant=25-gate.variant
 	update_footprint(passage,gate.variant==12)
@@ -417,7 +417,7 @@ func site_problem(k: int, corner: Vector2i, red:=false,skip:=-1,special:=0) -> S
 	if not land.bounds.encloses(site): return "無法在地圖邊緣建造"
 	for y in range(site.position.y,site.end.y):
 		for x in range(site.position.x,site.end.x):
-			if not red and not sight.visible(Vector2i(x,y)): return "請先派人偵察整片工地"
+			if not red and not sight.visible(Vector2i(x,y)): return "工地不在視野內"
 			if terrain[y][x]: return "山崖與水域無法建造"
 	for spot:Vector2i in land.posts+land.stops:
 		if site.has_point(spot): return "烽火臺和補給車停靠處需保持暢通"
@@ -433,7 +433,7 @@ func site_problem(k: int, corner: Vector2i, red:=false,skip:=-1,special:=0) -> S
 			if special in [11,12] and p.kind==FARM and p.variant>=11 and not p.area.intersects(site): continue
 			if p.area.grow(1).intersects(site): return "與建築、樹木或金礦之間需留一格"
 		elif site.has_point(p.at) or site.has_point(p.prev):
-			return "有單位佔用，請先移開或選擇別處"
+			return "有單位佔用"
 	return ""
 
 # Reservations are only for friendly placement. Never block paths or reveal unseen enemies.
@@ -462,7 +462,7 @@ func enqueue(k:int,corner:Vector2i,ids:Array,special:=0,team:=false) -> bool:
 		var p:Piece=things.get(id)
 		if p and not p.red and not p.banner and p.kind==WORKER and not crew.has(id): crew.append(id)
 	if crew.is_empty():
-		alert("請先選取農民")
+		alert("未選取農民")
 		return false
 	plans.append({"kind":k,"at":corner,"crew":crew,"special":special,"team":team})
 	revision+=1
@@ -488,20 +488,19 @@ func plan_status() -> String:
 		return "尚缺 %d 金  %d 木"%[maxi(0,price[0]-gold),maxi(0,price[1]-wood)]
 	var why:=site_problem(k,job.at,false,0,special)
 	if why!="": return why
-	if not plan_worker(job): return "等待可抵達的農民"
+	if not plan_worker(job): return "等待指定農民"
 	return ""
 
 func plan_worker(job:Dictionary) -> int:
 	var access:=route(Rect2i(job.at,SIZE[job.kind]),false,avoid_bridge)
 	var best:=0
 	var cost:=Flow.INF_COST
-	for p:Piece in forces.values():
-		if p.red or p.banner or p.kind!=WORKER or p.task not in ["idle","gather","return"]: continue
-		if p.id not in job.crew and p.task!="idle": continue
+	# The player selected this crew. Never pull an unrelated idle worker into the job.
+	for id in job.crew:
+		var p:Piece=forces.get(id)
+		if not p or p.red or p.banner or p.kind!=WORKER or p.task not in ["idle","gather","return"]: continue
 		var d:=access.distance_at(p.at)
 		if d==Flow.INF_COST: continue
-		# Prefer the requested crew, then an idle substitute. Keep deliveries intact.
-		if p.id not in job.crew: d+=W*H*10
 		if p.task=="return": d+=W*H
 		if d<cost:
 			best=p.id
@@ -509,6 +508,9 @@ func plan_worker(job:Dictionary) -> int:
 	return best
 
 func step_plans() -> void:
+	# Drop unpaid reservations if none of their original workers survived.
+	for i in range(plans.size()-1,-1,-1):
+		if not plans[i].crew.any(func(id):return forces.has(id)): cancel_plan(i)
 	if plans.is_empty() or plan_status()!="": return
 	var id:=plan_worker(plans.front())
 	var job:Dictionary=plans.pop_front()
@@ -539,7 +541,7 @@ func build(k: int, corner: Vector2i, ids: Array, special:=0) -> bool:
 		alert(problem)
 		return false
 	if not special and not afford(k):
-		alert("資源不足，請先採金或伐木")
+		alert("資源不足")
 		return false
 	var builders := []
 	var access := route(Rect2i(corner,SIZE[k]),false,avoid_bridge)
@@ -548,7 +550,7 @@ func build(k: int, corner: Vector2i, ids: Array, special:=0) -> bool:
 		if p and not p.red and not p.banner and p.kind==WORKER and access.distance_at(p.at)<Flow.INF_COST:
 			builders.append(id)
 	if builders.is_empty():
-		alert("請選擇能到達工地的農民")
+		alert("農民無法抵達工地")
 		return false
 	if special:
 		if not Industry.buy(self,Industry.PRICE[special]): return false
@@ -593,7 +595,7 @@ func recruit(b: Piece, cancel:=false, requested:=1, quiet:=false) -> void:
 		added+=1
 	if quiet: return
 	if added: alert("已排入 %d 名%s"%[added,NAMES[k] if k==WORKER else (Corps.RED if rules.clan else Corps.BLUE)[b.variant]],"build")
-	elif pop()>=cap(): alert("人口已滿，請建造農舍" if cap()<GAME_LIMIT else "人口已達上限")
+	elif pop()>=cap(): alert("人口已滿" if cap()<GAME_LIMIT else "人口已達上限")
 	elif b.queue>=5: alert("訓練佇列已滿")
 	else: alert("訓練資源不足")
 
@@ -633,7 +635,7 @@ func change_job(kind:int,more:bool) -> void:
 			order([id],node.at,node.id)
 			alert("派出一人"+("採金" if kind==MINE else "伐木"))
 			return
-	alert("未發現可抵達的"+NAMES[kind]+"，請先探路")
+	alert("未發現可抵達的"+NAMES[kind])
 
 func income() -> Vector2i:
 	var total:=Vector2i.ZERO
@@ -775,16 +777,16 @@ func deploy(ids:Array,cell:Vector2i,mode:String,append:=false) -> int:
 		var p:Piece=things.get(id)
 		if p and p.kind==GUARD and not p.red and not p.banner and not troops.has(p): troops.append(p)
 	if troops.is_empty():
-		alert("請先選取盾衛")
+		alert("未選取盾衛")
 		return 0
 	if mode!="aid" and sight.visible(cell) and not graph.open(cell):
-		alert("此處無法通行，請改點附近空地")
+		alert("此處無法通行")
 		return 0
 	var sent:=arrange(troops,cell,mode,append and mode=="advance")
 	if sent:
 		var label:String={"advance":"沿路迎敵","patrol":"來回巡邏","aid":"馳援受襲地點"}[mode]
 		alert("%d 名盾衛%s"%[sent,label],"order")
-	else: alert("請選擇較遠且能抵達的空地")
+	else: alert("目的地無效")
 	return sent
 
 # Preview and orders use the same rank sorting and local obstacle search.
@@ -986,7 +988,7 @@ func effect(p: Piece, label: String, tint: Color, style := "value", duration:=6)
 
 func victory() -> void:
 	if rules.mission in [1,2,3,4,6,7,8]:
-		alert("主堡已摧毀，請完成本關任務","done")
+		alert("主堡已摧毀","done")
 		return
 	conquered=true
 	shots.clear()
@@ -1261,7 +1263,7 @@ func relocate_miners(quiet:=false):
 		order([id],mine.at,mine.id)
 		exhausted.erase(id)
 		sent+=1
-	if sent or not quiet: alert("已轉派 %d 名礦工"%sent if sent else "請先探索其他可達的金礦")
+	if sent or not quiet: alert("已轉派 %d 名礦工"%sent if sent else "沒有可達的金礦")
 
 func labor(p: Piece) -> void:
 	if p.task=="return":
@@ -1275,7 +1277,7 @@ func labor(p: Piece) -> void:
 				return
 			node=closest(p,p.cargo_kind)
 			if not node:
-				if not p.red: alert("附近已無"+NAMES[p.cargo_kind]+"，按 I 重新派工")
+				if not p.red: alert("附近已無"+NAMES[p.cargo_kind])
 				p.stop()
 				return
 			p.resource=node.id
@@ -1291,12 +1293,12 @@ func labor(p: Piece) -> void:
 			node.hp-=p.cargo
 			if node.kind==MINE and not p.red and not p.banner:
 				p.source_mine=node.id
-				if node.hp==200: alert("金礦僅剩 200 金，請準備分礦","warning")
+				if node.hp==200: alert("金礦僅剩 200 金","warning")
 				if node.hp==0:
 					history.mark(self,17,node.at)
 					for w:Piece in forces.values():
 						if w.resource==node.id and w.kind==WORKER and not w.red and not w.banner and w.id not in exhausted: exhausted.append(w.id)
-					alert("金礦耗盡，正在尋找可達的金礦" if auto_transfer else "金礦耗盡，可從經濟面板轉派礦工","warning")
+					alert("金礦耗盡，正在尋找可達的金礦" if auto_transfer else "金礦耗盡","warning")
 			if node.hp==0: destroy(node)
 			p.work=0
 			p.task="return"
@@ -1485,13 +1487,13 @@ func tactical_step(p:Piece) -> Piece:
 		var alternative:=destination(p.goal,{},avoid_bridge)
 		if alternative==INVALID:
 			p.stop()
-			alert("道路阻斷，請重新下令")
+			alert("道路阻斷")
 			return null
 		p.goal=alternative
 	var path:=route(Rect2i(p.goal,Vector2i.ONE),true,dry)
 	if path.distance_at(p.at)==Flow.INF_COST:
 		p.stop()
-		alert("道路阻斷，請重新下令")
+		alert("道路阻斷")
 	else: advance(p,path)
 	return null
 
@@ -1761,9 +1763,9 @@ func bridge_order(ids:Array):
 		order([id],bank)
 		bridge_job=id
 		deck_progress=0
-		alert("農民抵達後修橋　60 木" if broken else "軍隊抵達後拆橋，請淨空橋面","order")
+		alert("農民抵達後修橋　60 木" if broken else "軍隊抵達後拆橋","order")
 		return
-	alert("選農民修橋" if broken else "選軍隊拆橋")
+	alert("修橋需要農民" if broken else "拆橋需要軍隊")
 
 func landmarks():
 	if tick%5==0:

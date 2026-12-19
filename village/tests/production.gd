@@ -45,6 +45,9 @@ func run():
 	var mine:=g.closest(w,S.MINE)
 	g.order([w.id],mine.at,mine.id)
 	g.hit(w,4)
+	assert(not g.works.auto_shelter and w.task=="gather")
+	g.works.auto_shelter=true
+	g.hit(w,4)
 	assert(w.task=="shelter")
 	var loaded:=C.restore(C.capture(v))
 	assert(loaded and loaded.things[b.id].recruits==[0,1])

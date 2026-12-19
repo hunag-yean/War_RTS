@@ -31,7 +31,7 @@ func run():
 				var site:=g.destination_for_building(S.FARM,g.land.blue.farm)
 				assert(g.build(S.FARM,site,workers,1))
 				play(120)
-				v.activate("quick_gather")
+				preload("res://tests/fixture.gd").gather(v.g)
 				S.Industry.act(v,"research_1")
 			7:
 				for i in 3:
@@ -39,7 +39,7 @@ func run():
 					play(150)
 					if g.result!="": break
 			8:
-				v.activate("quick_gather")
+				preload("res://tests/fixture.gd").gather(v.g)
 				g.recruit(g.forces[v.ids(S.BARRACKS)[0]],false,4)
 				g.secure(troops,g.land.posts[1])
 				for j in 320:
@@ -50,7 +50,7 @@ func run():
 				play(45)
 				g.secure(v.ids(S.GUARD),g.land.posts[1])
 			9,10:
-				v.activate("quick_gather")
+				preload("res://tests/fixture.gd").gather(v.g)
 				g.recruit(g.forces[v.ids(S.BARRACKS)[0]],false,4)
 				play(140)
 				g.assault(v.ids(S.GUARD))

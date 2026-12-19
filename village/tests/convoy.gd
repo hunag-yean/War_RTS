@@ -11,7 +11,7 @@ func run():
 	v.set_process(false)
 	for clan in [false,true]:
 		reset(clan)
-		v.guide_open=true
+		v.front_open=false
 		var team:Array=v.ids(S.GUARD)
 		var moving:=[]
 		for i in team.size(): station(g.forces[team[i]],Vector2i(17-i,21))

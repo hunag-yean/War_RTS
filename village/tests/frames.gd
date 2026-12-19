@@ -14,7 +14,7 @@ func run():
 	opts.practice=true
 	v.restart(60811,null,opts,1)
 	v.activate("play")
-	v.guide_open=false
+	v.front_open=true
 	var g:S=v.g
 	var center:=Vector2i(65,62)
 	# A cleared benchmark field isolates the same 200 moving combatants.

@@ -38,7 +38,7 @@ func run():
 				g.recruit(g.things[v.ids(S.BARRACKS)[0]],false,2)
 				play(100)
 				assert(g.chapter.bonus(g) and Save.restore(Save.capture(v)).chapter.stage==2)
-				v.activate("quick_gather")
+				preload("res://tests/fixture.gd").gather(v.g)
 				play(180)
 			2:
 				g.order(troops,g.chapter.point(g))
@@ -54,7 +54,7 @@ func run():
 				print("Tower ",spot," post ",g.front.posts[0].side)
 				assert(spot!=S.INVALID and g.build(S.FARM,spot,workers,2))
 			5:
-				v.activate("quick_gather")
+				preload("res://tests/fixture.gd").gather(v.g)
 				var b=g.things[v.ids(S.BARRACKS)[0]]
 				g.recruit(b,false,3)
 				play(160)

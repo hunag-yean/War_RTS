@@ -73,34 +73,12 @@ static func trend(v,g:S) -> void:
 	v.text(Vector2(646,378),v.clock_text(first),13,SOFT)
 	v.text(Vector2(910,378),v.clock_text(g.tick),13,SOFT)
 
-static func advice(g:S) -> String:
+static func summary(g:S) -> String:
 	if g.front.objective_won():
-		if g.conquered: return "王國守住兩座烽火臺，赤牙已撤退。你可以繼續建造村莊。"
-		return "赤牙已控制雙臺 60 秒。再戰時按 Z 分兵，按 Q 或 W 集中搶回一座。"
-	if g.result=="won" or g.conquered: return "赤牙主堡已陷落。你可以留在河谷，繼續建造村莊。"
-	if g.result=="lost": return "主城失守且無法重建。再戰時可留一隊盾衛，按 U 巡邏主城後方。"
-	if g.rules.beacons:
-		if g.front.control<0: return "赤牙正在控制雙臺。派盾衛前往任一座，進圈中斷倒數。"
-		if g.front.control>0: return "守住兩座烽火臺。交戰時計時暫停，失去一座會重新計時。"
-		return "按 Z 分兵。控制兩座烽火臺 60 秒，或摧毀赤牙主堡，就能獲勝。"
-	if g.count(S.HALL)==0: return "按 3 選城鎮中心，派農民重建後才能繳交資源。"
-	if g.count(S.WORKER)==0: return "選城鎮中心，按 T 訓練農民。"
-	for site:S.Piece in g.things.values():
-		if site.red or site.kind>S.BARRACKS or site.progress>=1: continue
-		for id in g.jobs().build:
-			if g.things[id].target==site.id:
-				return S.NAMES[site.kind]+"施工中，可趁這段時間選盾衛按 U 設定巡邏路線。"
-		return S.NAMES[site.kind]+"已停工。選農民後右鍵點工地，讓他繼續施工。"
-	if not g.plans.is_empty():
-		var reason:=g.plan_status()
-		if reason=="": reason="即將動工"
-		return "下一座工地為"+S.NAMES[g.plans[0].kind]+"，"+reason+"。"
-	if g.count(S.BARRACKS)==0:
-		if g.count(S.FARM)>0: return "按 F 選農民，按 2 放置兵營。完工後可訓練盾衛。"
-		return "按 F 選農民，預排農舍和兵營。工地開工才會扣除資源。"
-	if g.count(S.GUARD)<8: return "點選兵營，按 T 訓練盾衛。留一隊保護採集中的農民。"
-	if not g.keep_found: return "選一隊盾衛按 X 偵察進軍，其他部隊留守村莊。"
-	return "已發現赤牙主堡。按 End 查看敵營，選擇攻擊方向。"
+		return "我方控制雙臺 60 秒" if g.conquered else "敵軍控制雙臺 60 秒"
+	if g.conquered or g.result=="won": return "敵方主堡已陷落"
+	if g.result=="lost": return "我方主城失守"
+	return "農民 %d　　軍隊 %d　　工地 %d　　建造佇列 %d"%[g.count(S.WORKER),g.count(S.GUARD),g.forces.values().filter(func(p):return not p.red and not p.banner and p.kind<=S.BARRACKS and p.progress<1).size(),g.plans.size()]
 
 static func draw(v) -> void:
 	var g:S=v.g
@@ -133,7 +111,7 @@ static func draw(v) -> void:
 	if ended or g.conquered: extra="赤牙突襲 %d 次"%g.ai.attacks
 	v.text(Vector2(302,440),"%s      ·      取得補給 %d 次      ·      %s"%[economy,g.front.supplies[0],extra],17,v.GOLD,677)
 	v.draw_line(Vector2(302,463),Vector2(979,463),RULE,1)
-	var review:=advice(g)
+	var review:=summary(g)
 	if g.rules.mission:
 		var n:int=g.rules.mission
 		review="支線　%s %s　　　速戰　%d 分鐘 %s"%[g.chapter.BONUS[n],"✓" if g.chapter.bonus(g) else "—",g.chapter.LIMIT[n],"✓" if won and g.tick<=g.chapter.LIMIT[n]*300 else "—"]

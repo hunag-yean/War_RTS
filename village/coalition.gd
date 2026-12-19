@@ -65,12 +65,12 @@ static func menu(v):
 	if not w: return
 	v.panel(Rect2(321,126,638,459))
 	v.text(Vector2(321,182),"翠羽盟軍　·　"+CALLS[w.get("directive",0)],24,v.GOLD,638)
-	v.text(Vector2(321,222),"指定已探索的位置。盟軍會優先保衛自己的營地。",16,v.MUTED,638)
+	v.text(Vector2(321,222),"盟軍優先保衛營地",16,v.MUTED,638)
 	for i in 3:
 		v.button(Rect2(351+i*196,248,186,47),["自動應援","保衛主城","進攻敵營"][i],"wing_"+str(i))
 		v.button(Rect2(351+i*196,310,186,47),["指定集結點","指定求援點","同步進攻"][i],"wing_"+str(i+3))
 	v.text(Vector2(321,402),"同步進攻會在 3 秒後帶領選取的部隊迎敵。",16,v.CREAM,638)
-	v.text(Vector2(321,434),"求援持續 25 秒。按右鍵可取消選點。",16,v.MUTED,638)
+	v.text(Vector2(321,434),"求援持續 25 秒",16,v.MUTED,638)
 	v.button(Rect2(351,479,284,51),"撤回援軍","wing_6")
 	v.button(Rect2(645,479,284,51),"返回戰場","close")
 
@@ -91,13 +91,13 @@ static func request(g,mode:int,cell:Vector2i,ids:Array)->bool:
 	ready.sort_custom(func(a,b):return base.near(a.at)<base.near(b.at))
 	if mode in [3,4,5]:
 		if not g.land.bounds.has_point(cell) or not g.sight.explored[cell.x+cell.y*g.land.side]:
-			g.alert("請先偵察指定地點")
+			g.alert("指定地點未探索")
 			return false
 		if defend(g,base) or ready.size()<2:
 			g.alert("盟軍營地遇襲，暫時無法支援" if defend(g,base) else "盟軍兵力不足，至少留一人駐守")
 			return false
 		if mode==5 and not ids:
-			g.alert("請先選取我方進攻部隊")
+			g.alert("未選取我方進攻部隊")
 			return false
 		# Only resolve occupied or blocked tiles when currently visible.
 		if g.sight.visible(cell):

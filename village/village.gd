@@ -76,7 +76,6 @@ const MUTED:=Color("bfced6")
 const MINT:=Color("7ef1a5")
 const RED:=Color("ff8868")
 const FACE=preload("res://art/Village.otf")
-const Opening=preload("res://opening.gd")
 const CommandHud=preload("res://command_hud.gd")
 const Checkpoint=preload("res://checkpoint.gd")
 var saves:=Checkpoint.new()
@@ -85,7 +84,7 @@ var saved_tick:=-1
 var save_delay:=-1.
 var workers_open:=true
 var audio:=preload("res://soundscape.gd").new()
-var guide_open:=true
+var front_open:=false
 var following:=false
 var g: Sim
 var selected: Array=[]
@@ -108,8 +107,6 @@ var offset:=Vector2.ZERO
 var place:=-1
 var special:=0
 var plan_mode:=false
-var guide_stamp:=Vector3i(-1,-1,-1)
-var guides: Array[Vector2] = []
 var action:=""
 var confirm:=""
 var point:=Vector2(-1,-1)
@@ -186,6 +183,8 @@ func resume_game() -> void:
 	pending_save={}
 	restart(data.seed,data.simulation)
 	Checkpoint.apply_fields(self,Checkpoint.UI,data.ui)
+	# Older saves used this UI slot for the opening tutorial.
+	if not data.get("manual",false): front_open=false
 	layout(data.get("classic",true))
 	var saved_center:=FIELD.get_center()
 	if show_title: lobby.prefs(self)
@@ -216,7 +215,7 @@ func restart(number:=Sim.Map.DEMO,restored:Sim=null,options:Sim.Rules=null,level
 	workers_open=true
 	pan=false
 	minimap_drag=false
-	guide_open=not g.rules.beacons
+	front_open=false
 	following=false
 	WORLD=CELL*g.land.side
 	FULL=VIEW.x/WORLD.x
@@ -233,8 +232,7 @@ func restart(number:=Sim.Map.DEMO,restored:Sim=null,options:Sim.Rules=null,level
 	add_child(tiles)
 	tiles.setup(g.land,ground_layer.get_texture())
 	fx.clear()
-	guide_stamp=Vector3i(-1,-1,-1)
-	selected=ids(GUARD)
+	selected=[]
 	groups.clear()
 	elapsed=0
 	paused=false
@@ -273,7 +271,6 @@ func _process(dt: float) -> void:
 		while elapsed>=Sim.STEP:
 			elapsed-=Sim.STEP
 			g.step()
-			if duel.active: duel.think(g)
 			story.record(self)
 			if enhanced:
 				for e in g.effects:
@@ -371,7 +368,7 @@ func build_hint()->String:
 	if plan_mode and not Input.is_key_pressed(KEY_SHIFT): count=1
 	var effect:="　升級後射程 9" if special==2 else ""
 	if special==15: effect="　護盾半徑 5" if g.rules.clan else "　射程 10"
-	return "%s　%d 金 %d 木　%d 人施工約 %d 秒%s　·　Shift 連續預排　右鍵取消"%[title,cost[0],cost[1],count,ceili(float(Sim.TIMES[place])/count),effect]
+	return "%s　%d 金 %d 木　%d 人施工約 %d 秒%s"%[title,cost[0],cost[1],count,ceili(float(Sim.TIMES[place])/count),effect]
 
 func site() -> Vector2i:
 	return tile(world(point))-Vector2i(Vector2(Sim.SIZE[place])*.5)
@@ -609,22 +606,6 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 		bar.size.x*=clampf(f,0,1)
 		surface.draw_rect(bar,GOLD if p.progress<1 or p.queue or natural else (RED if enemy else Color("7edc40")))
 
-# Mark valid cursor centers so players can find enough room without guessing.
-func draw_sites() -> void:
-	var stamp:=Vector3i(place,g.tick,g.revision)
-	if guide_stamp!=stamp:
-		guide_stamp=stamp
-		guides.clear()
-		var zone:=g.land.bounds
-		for y in range(zone.position.y,zone.end.y-Sim.SIZE[place].y+1):
-			for x in range(zone.position.x,zone.end.x-Sim.SIZE[place].x+1):
-				var c:=Vector2i(x,y)
-				if g.sight.visible(c) and g.valid_site(place,c,special):
-					guides.append(loc(c+Vector2i(Vector2(Sim.SIZE[place])*.5)))
-	for center in guides:
-		surface.draw_circle(center,4.7,Color("123625bc"))
-		surface.draw_circle(center,2.9,MINT)
-
 func terrain(r:Rect2) -> void:
 	surface.draw_texture_rect(ground_layer.get_texture(),r,false)
 
@@ -663,7 +644,7 @@ func highlands() -> void:
 		if g.broken:
 			for d in [-1,1]:
 				Ranks.site(self,false,15,Rect2(center+Vector2(d*60-24,-22),Vector2(48,42)),Color("a9a4a1"))
-			caption(center-Vector2(86,0),"斷橋　農民右鍵修復",15,GOLD,172)
+			caption(center-Vector2(86,0),"斷橋　60 木",15,GOLD,172)
 			return
 		shadow(center+Vector2(0,25),Vector2(88,27))
 		surface.draw_texture_rect_region(HIGHLANDS,Rect2(center-Vector2(96,42),Vector2(192,101)),DECKS[g.land.bridge_variant])
@@ -909,7 +890,6 @@ func draw_overlay() -> void:
 	if not atlas and special in [11,14] and place>=0:
 		g.works.preview(self)
 	elif not atlas and place>=0:
-		draw_sites()
 		var corner:=site()
 		var enough:bool=g.gold>=Sim.Industry.PRICE[special][0] and g.wood>=Sim.Industry.PRICE[special][1] if special else (plan_mode or g.afford(place))
 		enough=enough or plan_mode or Input.is_key_pressed(KEY_SHIFT)
@@ -1001,7 +981,7 @@ func costs(k:int) -> String:
 
 func building_btn(x:int,k:int,key:String) -> void:
 	var r:=Rect2(x,624,147,78)
-	button(r,"","site%d"%k,"選擇空地建造，右鍵取消",place==k)
+	button(r,"","site%d"%k,"建築位置",place==k)
 	house(k,Rect2(x+7,638,51,49))
 	text(Vector2(x+61,645),Sim.NAMES[k],15)
 	text(Vector2(x+61,667),["繳交資源","人口 +6","訓練盾衛"][k],13,MUTED)
@@ -1053,7 +1033,7 @@ func hud_selection() -> void:
 	panel(Rect2(204,614,478,96),Color("0c1b2bf7"))
 	if selected.is_empty():
 		text(Vector2(224,652),"河谷守望",22,GOLD)
-		text(Vector2(224,685),"點選或框選部隊，右鍵下令",16,MUTED)
+		text(Vector2(224,685),"農民 %d　　軍隊 %d　　探索 %d%%"%[g.count(WORKER),g.count(GUARD),g.sight.percent()],16,MUTED)
 		button(Rect2(700,635,146,54),"選擇農民  F","workers")
 		button(Rect2(854,635,146,54),"全體盾衛  G","guards")
 		return
@@ -1123,13 +1103,13 @@ func hud_selection() -> void:
 			draw_rect(Rect2(479,660,170,12),SLATE)
 			draw_rect(Rect2(479,660,170*p.progress,12),GOLD)
 		else:
-			text(Vector2(479,650),"右鍵設定集結點" if k!=FARM else "增加 6 人上限",15,MUTED)
+			text(Vector2(479,650),"集結點" if k!=FARM else "增加 6 人上限",15,MUTED)
 		if p.queue: button(Rect2(479,665,174,32),"退回一名並停連訓" if p.repeating else "取消一名並退款","refund","",false,14)
 	if work:
 		building_btn(696,FARM,"1")
 		building_btn(851,BARRACKS,"2")
 		building_btn(1006,HALL,"3")
-		button(Rect2(1160,624,108,78),"採集  E","work","再點金礦或樹木，也可直接右鍵下令",action=="work")
+		button(Rect2(1160,624,108,78),"採集  E","work","採集或維修",action=="work")
 	elif guard:
 		panel(Rect2(699,618,202,90),Color("0c1b2be0"))
 		text(Vector2(710,643),"隊形",15,GOLD)
@@ -1142,8 +1122,8 @@ func hud_selection() -> void:
 				if i==1: delta=Vector2((j-2.5)*7.8,0)
 				if i==2: delta=Vector2((j-2.5)*7.5,absf(j-2.5)*8-9)
 				draw_circle(r.get_center()+delta,2.9,CREAM)
-		button(Rect2(914,620,153,40),"沿路迎敵  A","attack","點地面沿路迎敵，點敵人集火",action=="attack",16)
-		button(Rect2(1078,620,179,40),"來回巡邏  U","patrol","點終點，盾衛會在原地和終點間巡邏",action=="patrol",16)
+		button(Rect2(914,620,153,40),"沿路迎敵  A","attack","沿路迎敵或集火",action=="attack",16)
+		button(Rect2(1078,620,179,40),"來回巡邏  U","patrol","來回巡邏",action=="patrol",16)
 		button(Rect2(914,666,153,40),"回防主城  C","defend","讓選取的盾衛回主城前線",false,16)
 		if not g.conquered:
 			button(Rect2(1078,666,179,40),"進攻主堡  X" if g.keep_found else "尋找敵營  X","assault","盾衛前往敵營，沿路迎敵")
@@ -1171,30 +1151,19 @@ func clock_text(ticks:int) -> String:
 	var secs:=floori(ticks*Sim.STEP)
 	return "%02d:%02d"%[floori(secs/60.),secs%60]
 
-func opening_card() -> void:
-	var step:=Opening.next(g)
-	var marching_count:=marching().size()
-	if marching_count:
-		var keep:=g.find_red(HALL)
-		var title:="部隊進攻中"
-		if keep and g.seen(keep): title="主堡耐久  %d / %d"%[keep.hp,keep.total]
-		step=Opening.option(5,title,"進軍 %d   ·   擊敗 %d   ·   陣亡 %d"%[marching_count,g.slain,g.losses],
-			"返回主城" if following else "跟隨部隊","home" if following else "follow")
-	var r:=Rect2(995,65,270,184)
-	panel(r,Color("091827f5"))
-	text(Vector2(1011,93),"開局指引",16,GOLD)
-	text(Vector2(1192,93),"%d / 5"%step.step,15,MUTED,66)
-	for i in 5:
-		draw_rect(Rect2(1012+i*48,105,44,3),MINT if i<step.step else SLATE)
-	text(Vector2(1011,139),step.title,20,CREAM)
-	text(Vector2(1011,165),step.explain,14,MUTED)
-	var cta:=Rect2(1010,183,240,49)
-	if step.key!="":
-		button(cta,step.label,step.key,"按此執行指引，也可以自行下令",true,17)
-	else:
-		panel(cta,SLATE,Color("435e70"))
-		text(Vector2(1010,214),step.label,16,MUTED,240)
-	zones.append([r,"info"])
+# Both layouts share the same factual status line. No background objectives or orders.
+func battle_status() -> String:
+	if hover!="": return hover
+	if paused: return "已暫停"
+	if place>=0:
+		if special in [11,14]: return g.works.plan_hint(self)
+		if FIELD.has_point(point):
+			var reason:=g.site_problem(place,site(),false,-1,special)
+			if reason!="": return reason
+		return build_hint()
+	if action.begins_with("wing_"): return Sim.Coalition.CALLS[int(action.right(1))]
+	if action!="": return {"escort":"護衛","retreat":"撤退","move":"移動","attack":"攻擊","work":"工作","patrol":"巡邏"}.get(action,"")
+	return g.note if g.tick<g.note_time else ""
 
 func hud() -> void:
 	zones.clear()
@@ -1231,8 +1200,9 @@ func hud() -> void:
 			text(Vector2(505,30),label,15,tint if held else GOLD,146)
 			draw_rect(Rect2(515,38,126,3),SLATE)
 			draw_rect(Rect2(515,38,126.*absi(held)*Sim.STEP/Sim.Rules.HOLD_SECONDS,3),tint)
-		else: text(Vector2(509,31),"攻下赤牙主堡",17,CREAM,132)
-		button(Rect2(655,7,119,36),"野外爭奪" if guide_open else "開局指引","toggle_guide","切換開局指引和野外搶點面板")
+		else: text(Vector2(509,31),"自由練習" if g.rules.practice else ("河谷戰役" if g.rules.mission else "主堡戰"),17,CREAM,132)
+		if not g.rules.practice and not g.rules.mission:
+			button(Rect2(655,7,119,36),"野外爭奪","toggle_front","烽火臺與補給",front_open)
 	button(Rect2(798,7,75,36),"×%d"%int(speed),"speed","遊戲速度")
 	button(Rect2(881,7,84,36),"繼續" if paused else "暫停","pause","空白鍵")
 	button(Rect2(973,7,79,36),"靜音" if muted else "音效","sound","切換音效")
@@ -1247,9 +1217,7 @@ func hud() -> void:
 	button(Rect2(12,504,55,41),"盾衛","guards","G · 全選盾衛",false,14)
 	hud_map()
 	hud_selection()
-	if not g.conquered:
-		if guide_open: opening_card()
-		else: FrontView.hud(self)
+	if front_open and not g.conquered and not g.rules.practice and not g.rules.mission: FrontView.hud(self)
 	CommandHud.projects(self)
 	CommandHud.workers(self)
 	CommandHud.groups(self)
@@ -1262,37 +1230,11 @@ func hud() -> void:
 		var y:=66+47*g.incidents.size()
 		var label:String="發現赤牙"+Sim.Opponent.LABEL[contact.task]+"隊   ·   查看"
 		button(Rect2(81,y,219,37),label,"contact_"+str(contact.id),"定位視野內的赤牙戰士",true,15)
-	var tip:="跟著右上指引發展村莊，或自行選兵下令" if guide_open else "點路名選駐軍　·　Q 主路　W 側路　Y 搶補給"
-	if g.rules.beacons and not guide_open: tip="Z 分兵　·　控制雙臺 60 秒或攻下主堡獲勝"
-	if not selected.is_empty() and g.things[selected[0]].red:
-		tip="摧毀兵營可中斷補兵，並解除赤牙駐軍的加成"
-	if following: tip="鏡頭跟隨部隊　·　點「我方」回主城"
-	if g.conquered: tip="全境平定　·　可繼續建造"
-	if filtered(WORKER).size()>0: tip="右鍵採集或維修　·　下方選擇建築，左鍵放置"
-	if g.count(HALL)==0: tip="城鎮中心被毀，按 3 派農民重建"
-	if g.tick<g.note_time: tip=g.note
-	if not g.incidents.is_empty() and g.tick>=g.note_time: tip="L 查看受襲處　·　選盾衛後點「支援」派兵"
-	if paused: tip="已暫停　·　按空白鍵繼續"
-	if action.begins_with("wing_"): tip="點擊戰場或小地圖指定位置　·　右鍵取消"
-	elif action!="": tip={"escort":"點選友軍或建築護衛","retreat":"點選撤退位置","move":"點地面移動","attack":"點空地沿路迎敵，點敵人集火","patrol":"點地面或小地圖，設定巡邏終點","work":"點金礦、樹木或待修建築"}.get(action,"")+"　·　右鍵取消"
-	if place>=0 and special in [11,14]:
-		tip=g.works.plan_hint(self)
-	elif place>=0:
-		var reason:=g.site_problem(place,site(),false,-1,special)
-		tip=build_hint()
-		if reason!="": tip=reason+"　·　點綠點放置"
-		if guides.is_empty(): tip="空地不足，請先移開部隊或伐木　·　右鍵取消"
-	if FIELD.has_point(point) and place<0 and action=="" and not paused and g.tick>=g.note_time:
-		var cell:=tile(world(point))
-		if g.sight.visible(cell):
-			var feature:=tiles.describe(cell)
-			if feature in ["河流","湖泊"]: tip=feature+"　·　無法涉水，沿岸繞行"
-			if feature in ["山脈","懸崖"]: tip=feature+"　·　擋住視線及去路"
-			if feature=="橋面": tip="橋面　·　按 J 切換陸路繞行"
-	if hover!="": tip=hover
-	var tw:=FACE.get_string_size(tip,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+39
-	panel(Rect2(640-tw*.5,563,tw,35),Color("0c1928e1"),Color("c49d60ca"))
-	text(Vector2(640-tw*.5,587),tip,15,CREAM,tw)
+	var tip:=battle_status()
+	if tip!="":
+		var tw:=FACE.get_string_size(tip,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+39
+		panel(Rect2(640-tw*.5,563,tw,35),Color("0c1928e1"),Color("c49d60ca"))
+		text(Vector2(640-tw*.5,587),tip,15,CREAM,tw)
 	if help or confirm!="" or g.result!="": modal()
 
 func modal() -> void:
@@ -1351,19 +1293,12 @@ func modal() -> void:
 		return
 	if help:
 		text(Vector2(342,151),"河谷守望　·　"+Sim.Rules.MODES[int(g.rules.beacons)],24,GOLD,596)
-		var lines:=["1    摧毀赤牙主堡就能獲勝。照開局指引就能發展村莊。",
-			"2    點「派農民採集」，也可以選農民後右鍵點金礦或樹木。",
-			"3    按 F 點「村莊」預排農舍和兵營，完工後選兵營按 T 訓練。",
-			"4    按 G 選全部盾衛，X 尋找並攻擊敵營，C 返回主城前線。",
-			"5    按 I 找閒置農民，選農民後點 + 或 − 可調派人手。",
-			"6    點警報或按 L 看受襲處。每 10 秒自動存檔，可於本機續玩。",
-			"7    選盾衛後按 A 點空地，沿路迎敵。點敵人可集火。",
-			"8    按 U 點巡邏終點，按 S 停止。點警報旁「支援」派兵。",
-			"9    Shift + 4 至 9 編隊，按數字選取，再按定位。F2 切換介面。",
-			"空白鍵暫停　·　V 全圖　·　J 繞橋　·　Z 分兵　·　Y 搶補給"]
-		if not classic: lines[2]="3    按 F 可預排農舍＋兵營，完工後選兵營按 T 訓練盾衛。"
-		if g.rules.beacons: lines[0]="1    Z 分兵，控制雙臺 60 秒或攻下主堡即勝。失去一臺重新計時。"
-		for i in lines.size(): text(Vector2(368,192+33*i),lines[i],16,MUTED if i==9 else CREAM)
+		for i in controls.BASE.length():
+			var left:=393+285*(i/6)
+			var y:=201+41*(i%6)
+			text(Vector2(left,y),controls.label(controls.BASE[i]),18,GOLD,40)
+			text(Vector2(left+63,y),controls.LABEL[i],17,CREAM)
+		text(Vector2(342,466),"Tab  戰報　　　F2  介面　　　F3  生產　　　F4  戰術",16,MUTED,596)
 		button(Rect2(535,516,210,45),"回到村莊","close","",true)
 	else:
 		var title:="重新開始？" if confirm=="restart" else "確定拆除這棟建築？"
@@ -1460,14 +1395,14 @@ func chart() -> void:
 	var crossing:String=["石橋","木橋"][g.land.bridge_variant] if g.land.bridge.has_area() else "無橋"
 	text(Vector2(24,658),crossing+"   ·   兩條陸路",15,MINT)
 	var mode:="J   只走陸路" if g.avoid_bridge else "J   允許過橋"
-	text(Vector2(24,687),mode if g.land.bridge.has_area() else "沿河岸繞行",15,GOLD if g.avoid_bridge else MUTED)
+	text(Vector2(24,687),mode if g.land.bridge.has_area() else "無橋",15,GOLD if g.avoid_bridge else MUTED)
 	text(Vector2(1093,439),"敵軍難度",18,GOLD)
 	draw_line(Vector2(1094,452),Vector2(1256,452),Color("60533e"),1)
 	if not started:
 		for i in Sim.Opponent.LEVELS.size():
 			var label:String=Sim.Opponent.LEVELS[i]+"    "+["單兵襲擾","雙路突襲","加強包抄","偵察反制","協同攻城"][i]
 			button(Rect2(1088,459+i*32,175,30),label,"difficulty_"+str(i),"",i==g.ai.level,15)
-		text(Vector2(1094,627),["較晚偵察，適合練習","留兵守住村莊兩側","偵察早，三人分攻","攻城與追擊後排","合圍與盟軍回防"][g.ai.level],15,MINT)
+		text(Vector2(1094,627),["較晚偵察","雙路突襲","偵察早，三人分攻","攻城與追擊後排","合圍與盟軍回防"][g.ai.level],15,MINT)
 		text(Vector2(1094,661),"雙臺 60 秒或攻下主堡" if g.rules.beacons else "摧毀赤牙主堡獲勝",15,GOLD)
 		text(Vector2(1094,688),"%s資源   ·   盾衛 %d 名"%[Sim.Rules.STOCKS[g.rules.stock],g.count(GUARD)],14,MUTED)
 	else:
@@ -1492,16 +1427,13 @@ func _draw() -> void:
 	else: hud()
 	if g.rules.mission and not classic and not atlas and not help and confirm=="" and g.result=="":
 		button(Rect2(365,55,545,38),g.chapter.goal(g)+"　◎ 定位","mission_focus")
-	if duel.active and not atlas and not help and confirm=="" and g.result=="":
-		button(Rect2(605,94 if classic else 136,235,38),"AI "+duel.tactic+"　·　接手指揮" if duel.autoplay else "親自指揮　·　交給 AI","autoplay","本局不存檔",duel.autoplay,16)
-	if g.rules.practice and not atlas and not help and confirm=="" and g.result=="": Opening.lesson(self)
 	if audio.response_time>1 and not atlas and not muted and not help and confirm=="":
 		panel(Rect2(547,55,260,33),Color("13231cee"),MINT)
 		text(Vector2(547,78),audio.reply,16,CREAM,260)
 
 	if not atlas and not help and confirm=="" and g.result=="" and FIELD.has_point(point) and not down and not pan and not minimap_drag and not hover:
 		var symbol:=intent()
-		if symbol:
+		if symbol and symbol!="移動":
 			var at:Vector2=(point+Vector2(15,14)).min(VIEW-Vector2(77,33))
 			var color:=RED if symbol=="攻擊" else GOLD if symbol in ["採金","伐木"] else MINT
 			panel(Rect2(at,Vector2(72,28)),Color("111c21eb"),color,3)
@@ -1545,7 +1477,7 @@ func roll_map() -> void:
 func split_force() -> void:
 	var army:=ids(GUARD)
 	if army.size()<3:
-		g.alert("分兵需至少 3 名盾衛，或用 Q、W 派出小隊")
+		g.alert("分兵需至少 3 名盾衛")
 		return
 	var size:=roundi(army.size()/3.0)
 	for i in 2:
@@ -1555,12 +1487,12 @@ func split_force() -> void:
 		army=army.slice(size)
 	g.order(army,g.defense_point())
 	selected=army
-	g.alert("兩路各派 %d 人，%d 人回防　·　點路名查看駐軍"%[size,army.size()])
+	g.alert("兩路各派 %d 人，%d 人回防"%[size,army.size()])
 
 func visit_front(key:String) -> void:
 	var i:=FrontView.ROWS.find(key.trim_prefix("look_"))
 	if i==2 and not g.front.expected():
-		g.alert("留意補給預告")
+		g.alert("補給尚未抵達")
 		return
 	var cell:=g.land.stops[g.front.lane] if i==2 else g.land.posts[i]
 	if key.begins_with("look_"):
@@ -1569,7 +1501,7 @@ func visit_front(key:String) -> void:
 	else:
 		var crew:=filtered(GUARD)
 		if crew.is_empty():
-			g.alert("先點選盾衛，或按 G 選全部盾衛")
+			g.alert("未選取部隊")
 			return
 		g.secure(crew,cell)
 		g.alert("%d 名盾衛前往"%crew.size()+("補給車" if i==2 else Sim.Front.ROUTES[i]+"烽火臺"))
@@ -1588,14 +1520,14 @@ func squad(key:int,assign:bool,mouse:=false) -> void:
 			if assign and selected.is_empty():
 				groups.erase(key)
 				g.alert("已清空編隊 %d"%(key-KEY_0))
-			else: g.alert("請先選取我方單位或建築")
+			else: g.alert("未選取我方單位或建築")
 		else:
 			groups[key]=crew
 			g.alert("已設定編隊 %d  ·  %d 個單位"%[key-KEY_0,crew.size()])
 		save_delay=.4
 		return
 	if team.is_empty():
-		g.alert("先選取部隊，再點右下方的空白編隊")
+		g.alert("編隊空白")
 		return
 	cancel()
 	var focus:=selected==team
@@ -1629,17 +1561,11 @@ func activate(key:String) -> void:
 			lobby.enter(self)
 			lobby.page="duel"
 			return
-		if key=="autoplay":
-			duel.autoplay=not duel.autoplay
-			duel.next_order=g.tick
-			if not duel.autoplay: speed=1
-			g.alert("AI 已接管" if duel.autoplay else "已接手，部隊維持原命令")
-			return
 		if key=="rematch" or (key=="yes" and confirm=="restart"):
-			duel.start(self,duel.autoplay)
+			duel.start(self)
 			return
 		if key in ["records","save"]:
-			g.alert("AI 挑戰不存檔，按 F10 返回主選單")
+			g.alert("AI 挑戰不存檔")
 			return
 	if key=="trend" and (confirm=="report" or g.result!=""):
 		var to_journal:=show_income
@@ -1649,7 +1575,7 @@ func activate(key:String) -> void:
 	if g.rules.mission:
 		if key=="mission_focus":
 			focus_at(loc(g.chapter.point(g)))
-			g.alert("F 選農民，右鍵採集並興建農舍和兵營" if g.rules.mission==1 else g.chapter.goal(g))
+			g.alert(g.chapter.goal(g))
 			return
 		if key=="records" or key=="new_map" or key=="story_map" or (key=="close" and g.result!=""):
 			story.record(self)
@@ -1674,7 +1600,7 @@ func activate(key:String) -> void:
 		if filtered(GUARD):
 			cancel()
 			confirm="tactics"
-		else: g.alert("請先選取部隊")
+		else: g.alert("未選取部隊")
 		return
 	if key=="production" and confirm in ["","ledger"]:
 		production_page=0
@@ -1802,7 +1728,7 @@ func activate(key:String) -> void:
 		return
 	if confirm=="corps" and key.begins_with("role_"):
 		for id in filtered(BARRACKS): g.forces[id].variant=int(key.trim_prefix("role_"))
-		g.alert((Sim.Corps.RED if g.rules.clan else Sim.Corps.BLUE)[primary.variant]+"　按 "+controls.label("T")+" 訓練")
+		g.alert((Sim.Corps.RED if g.rules.clan else Sim.Corps.BLUE)[primary.variant])
 		cancel()
 		return
 	if key=="corps" and confirm=="" and primary and primary.kind==BARRACKS and primary.progress>=1 and not primary.red:
@@ -1871,7 +1797,7 @@ func activate(key:String) -> void:
 		else: g.alert("這張地圖沒有橋梁")
 		return
 	if key=="enemy_base" and not g.keep_found:
-		g.alert("尚未發現敵營，按 X 派盾衛偵察")
+		g.alert("尚未發現敵營")
 		return
 	if key=="overview":
 		if atlas: leave_chart()
@@ -1930,31 +1856,19 @@ func activate(key:String) -> void:
 		return
 	cancel()
 	match key:
-		"pair": Opening.schedule_village(g,selected)
 		"restart": confirm="restart"
-		"toggle_guide": guide_open=not guide_open
-		"quick_gather","gather_all": Opening.gather(g)
-		"quick_0","quick_1","quick_2","quick_hall":
-			Opening.construct(g,HALL if key=="quick_hall" else int(key.right(1)))
-		"quick_train","quick_worker":
-			var b:=Opening.friendly(g,BARRACKS if key=="quick_train" else HALL)
-			if b:
-				selected=[b.id]
-				g.recruit(b)
-		"quick_attack":
-			selected=ids(GUARD)
-			g.assault(selected)
-			following=true
+		"toggle_front":
+			if not g.rules.mission and not g.rules.practice: front_open=not front_open
 		"follow": following=true
 		"pause":
 			paused=not paused
 			if paused: save_game()
 		"save":
 			if g.rules.practice:
-				g.alert("練習不寫入正式存檔，按 F10 返回主選單")
+				g.alert("練習不寫入正式存檔")
 				return
 			save_game()
-			g.alert("儲存失敗，請允許本機儲存" if saves.problem else "已儲存目前戰局")
+			g.alert("儲存失敗" if saves.problem else "已儲存目前戰局")
 		"speed": speed=2 if speed==1 else 1
 		"sound":
 			muted=not muted
@@ -1972,22 +1886,22 @@ func activate(key:String) -> void:
 				var id:int=idle[(current+1)%idle.size()]
 				selected=[id]
 				focus_at(loc(g.things[id].at))
-				g.alert("已選閒置農民，右鍵點金礦或樹木")
+				g.alert("已選閒置農民")
 		"more_gold","more_wood","less_gold","less_wood":
 			g.change_job(MINE if key.ends_with("gold") else TREE,key.begins_with("more"))
 		"select_gold","select_wood":
 			var crew:Array=g.jobs()[MINE if key.ends_with("gold") else TREE]
-			if crew.is_empty(): g.alert("點 + 調派一名農民")
+			if crew.is_empty(): g.alert("無人工作")
 			else:
 				selected=crew
 				focus_at(loc(g.things[crew[0]].at))
 		"workers","build": selected=ids(WORKER)
 		"patrol":
-			if filtered(GUARD).is_empty(): g.alert("請先選取盾衛")
+			if filtered(GUARD).is_empty(): g.alert("未選取盾衛")
 			else: action=key
 		"move","attack","work":
 			if key=="work" and filtered(WORKER).is_empty(): selected=ids(WORKER)
-			if selected.is_empty(): g.alert("請先選取部隊")
+			if selected.is_empty(): g.alert("未選取部隊")
 			else: action=key
 		"hold","stop":
 			for id in selected:
@@ -2012,7 +1926,7 @@ func activate(key:String) -> void:
 					g.order(selected,primary.at,primary.id)
 		"assault","focus":
 			if filtered(GUARD).is_empty(): selected=ids(GUARD)
-			if filtered(GUARD).is_empty(): g.alert("請先訓練盾衛")
+			if filtered(GUARD).is_empty(): g.alert("沒有盾衛")
 			elif key=="focus" and primary and primary.red: g.order(filtered(GUARD),primary.at,primary.id)
 			else: g.assault(filtered(GUARD))
 		_:
@@ -2023,7 +1937,7 @@ func activate(key:String) -> void:
 				if filtered(WORKER).is_empty():
 					var a:=worker_for(g.land.blue.gate)
 					if a: selected=[a.id]
-				if filtered(WORKER).is_empty(): g.alert("請先訓練農民")
+				if filtered(WORKER).is_empty(): g.alert("沒有農民")
 				elif not plan_mode and not g.afford(k): g.alert("資源不足，需要 "+costs(k))
 				else:
 					special=0
@@ -2089,7 +2003,7 @@ func command(append:=false) -> void:
 		if g.field_orders.protect(g,filtered(GUARD),target):
 			cancel()
 			g.alert("開始護衛","order")
-		else: g.alert("請點選其他友軍或我方建築")
+		else: g.alert("護衛目標無效")
 		return
 	if g.land.bridge.has_point(tile(p)) and (action=="attack" or g.broken and action=="" and filtered(WORKER)):
 		g.bridge_order(selected)

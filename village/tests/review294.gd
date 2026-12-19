@@ -15,7 +15,7 @@ func _initialize(): call_deferred("run")
 func setup():
 	v.lobby.act(v,"title_start")
 	v.layout(true)
-	v.guide_open=false
+	v.front_open=true
 	v.muted=true
 	v.point=Vector2(1,1)
 	v.enhanced=true

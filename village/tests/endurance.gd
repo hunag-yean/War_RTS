@@ -11,7 +11,7 @@ func run():
 	# now ends in defeat, and is covered by patrol.gd with the same opening.
 	v.activate("difficulty_0")
 	v.activate("play")
-	v.activate("quick_gather")
+	preload("res://tests/fixture.gd").gather(v.g)
 	var g:S=v.g
 	var start:=Time.get_ticks_msec()
 	# Continuous long game. Keep a defence in the village while miners work.
@@ -20,7 +20,7 @@ func run():
 			if not g.count(S.FARM) and g.afford(S.FARM): g.build(S.FARM,g.land.blue.farm,v.ids(S.WORKER))
 			elif not g.count(S.BARRACKS) and g.afford(S.BARRACKS): g.build(S.BARRACKS,g.land.blue.camp,v.ids(S.WORKER))
 			elif g.count(S.BARRACKS,true): g.recruit(g.things[v.ids(S.BARRACKS)[0]],false,4)
-			v.activate("quick_gather")
+			preload("res://tests/fixture.gd").gather(v.g)
 		g.step()
 		g.cues.clear()
 		if g.result!="":

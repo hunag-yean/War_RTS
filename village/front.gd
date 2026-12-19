@@ -63,8 +63,8 @@ func advance_control(g) -> int:
 	if suspended(): return 0
 	control+=owner
 	if absi(control)==1:
-		g.alert("我方控制雙臺，守住 60 秒即可獲勝" if owner==BLUE else "赤牙控制雙臺！按 Z 分兵搶回烽火臺","warning")
-	if control==-50*5: g.alert("赤牙再守 10 秒就獲勝，快搶回一座烽火臺","warning")
+		g.alert("我方控制雙臺" if owner==BLUE else "赤牙控制雙臺","warning")
+	if control==-50*5: g.alert("赤牙控制雙臺　剩 10 秒","warning")
 	return owner if objective_won() else 0
 
 func expected() -> bool:
@@ -111,7 +111,7 @@ func update(g) -> void:
 			DUE:
 				phase=HERE
 				until=g.tick+WINDOW
-				g.alert(ROUTES[lane]+"補給抵達，靠近補給車 2 秒領取","supply")
+				g.alert(ROUTES[lane]+"補給抵達","supply")
 			HERE: release(g,0)
 			AWAY:
 				lane=1-lane

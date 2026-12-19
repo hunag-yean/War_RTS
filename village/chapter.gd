@@ -1,7 +1,7 @@
 extends RefCounted
 ## Per-battle scenario. Only IDs, flags and coordinates are serialized.
 const NAMES=["","邊境新生","黑松林的威脅","斷橋之戰","失落的堡壘","決戰赤牙","重燃爐火","荒原石印","寒夜烽煙","斷其援軍","歸途之戰"]
-const LORE=["","霜季將至。先安置流民，再重建河谷的第一支守軍。","巡邏隊在黑松林失聯了。沿主道搜尋，靜候他們的信號。","敵人截斷了渡口。修復木橋，接應岸邊等待的村民。","北方堡壘只剩烽火。奪回據點，派工匠築起前哨。","赤牙主力退至岩城。聯合翠羽軍，攻破最後一道城門。","敗兵退回礦谷。架起爐火，重新磨亮族人的戰斧。","雪地掩去舊路。沿兩條山道尋找祖先留下的石印。","撤離的族人尚未抵達。守住側路的火光，接應最後一隊。","山口外響起軍號。帶巨獸穿過平原，摧毀敵人原有的兵營。","故鄉只隔一條河。集結剩下的戰士，奪回通往家園的路。"]
+const LORE=["","霜季將至，流民來到河谷。","巡邏隊在黑松林失聯了。","渡口被截斷，還有村民在岸邊等待。","北方堡壘只剩烽火。","赤牙主力退至岩城。","敗兵退回礦谷。","雪地掩去舊路，祖先的石印在山中。","撤離的族人尚未抵達。","山口外響起軍號。","故鄉只隔一條河。"]
 const MAIN=["","建農舍、兵營，採集 160 資源","找到巡邏隊，清除前方三名伏兵","修橋並護送至少一名村民回城","佔領第一座烽火臺，12 格內建哨塔","與盟軍一同攻下赤牙主堡","建鐵匠鋪，研發磨刃並採集 240 資源","派部隊到兩處古蹟旁探索","側路烽火臺連續守住 30 秒","摧毀敵軍初始兵營或主堡","攻下王國主堡"]
 const BONUS=["","再訓練兩名士兵","全隊無人陣亡","三名村民全數生還","同時控制另一座烽火臺","保住翠羽軍的主城","再研發硬皮","不損失任何部隊","接收至少一批野外補給","保住兩頭巨獸","保住隨軍祭司"]
 const LIMIT=[0,5,6,8,10,14,5,6,7,12,15]
@@ -72,13 +72,13 @@ func goal(g)->String:
 	match id:
 		1: return "農舍 %d/1　兵營 %d/1　採集 %d/160"%[mini(1,g.count(g.FARM,true)),mini(1,g.count(g.BARRACKS,true)),mini(160,g.delivered)]
 		2:
-			if stage==0: return "派軍隊尋找巡邏隊"
+			if stage==0: return "巡邏隊失聯"
 			return "擊退伏兵　剩 %d 人"%alive(g,marked)
 		3:
-			if g.broken: return "農民右鍵點斷橋　需 60 木"
+			if g.broken: return "斷橋　維修 60 木"
 			return "護送村民回城　存活 %d/3"%alive(g,rescued)
-		4: return "烽火臺附近建立哨塔" if g.front.posts[0].side==1 else "派軍隊佔領第一座烽火臺"
-		6: return ("O 建造鐵匠鋪" if not g.Industry.has_site(g,1) else ("磨刃完成" if g.tech[1] else "O 研發磨刃"))+"　採集 %d/240"%mini(g.delivered,240)
+		4: return "烽火臺附近建立哨塔" if g.front.posts[0].side==1 else "主路烽火臺未佔領"
+		6: return ("鐵匠鋪 0/1" if not g.Industry.has_site(g,1) else ("磨刃完成" if g.tech[1] else "磨刃 0/1"))+"　採集 %d/240"%mini(g.delivered,240)
 		7: return "探索古蹟　%d/2"%mini(2,g.claimed.size())
 		8: return "守住側路烽火臺　%d/30 秒"%(stage/5)
 		9: return "摧毀敵軍兵營或主堡"
@@ -128,7 +128,7 @@ func update(g):
 						foe.goal=target
 						foe.home=target
 						marked.append(foe.id)
-					g.alert("巡邏隊已歸隊，小心伏兵！","warning")
+					g.alert("巡邏隊已歸隊","warning")
 					break
 			done=stage==1 and alive(g,marked)==0
 		3:
@@ -141,7 +141,7 @@ func update(g):
 					rescued.append(unit.id)
 				g.order(rescued,g.land.blue.gate)
 				for i in 2: g.add(g.RAIDER,g.destination(c+Vector2i(d*6,i),{}),true)
-				g.alert("村民正趕往主城，護衛他們！","warning")
+				g.alert("村民正趕往主城","warning")
 			done=false
 			if stage:
 				if not alive(g,rescued): g.result="lost"

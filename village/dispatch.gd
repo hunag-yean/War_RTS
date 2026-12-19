@@ -57,7 +57,7 @@ func status(g:S) -> String:
 	for b:S.Piece in g.forces.values():
 		if b.red or b.banner or b.kind>S.BARRACKS or b.progress>=1: continue
 		if not g.jobs().build.any(func(id):return g.forces[id].target==b.id): stopped+=1
-	if stopped: return "有 %d 座工地停工，請派農民繼續施工"%stopped
+	if stopped: return "有 %d 座工地停工"%stopped
 	var note:=g.plan_status()
 	if note!="": return "預排工程　"+note
 	return "只列目前看得見的金礦。往返以兩次交貨間隔計算，首趟先顯示估時。"
@@ -85,7 +85,7 @@ func preview(g:S,to:int,count:=1):
 	crew=eligible(g,source,to).slice(0,maxi(count,1))
 	message=""
 	if not rows.has(to) or not rows[to].estimate: message="缺少可達的城鎮中心或收集站"
-	elif source==to: message="請選其他目的礦區"
+	elif source==to: message="目的礦區相同"
 	elif not crew: message="沒有可調派人手。可改選來源，或等待礦工交貨。"
 
 func commit(g:S) -> bool:
@@ -93,7 +93,7 @@ func commit(g:S) -> bool:
 	var possible:=eligible(g,source,target)
 	if not crew or crew.any(func(id):return id not in possible):
 		crew.clear()
-		message="派工條件已變，請重新預覽"
+		message="派工條件已變"
 		return false
 	g.order(crew,g.things[target].at,target)
 	g.alert("已調派 %d 名農民到礦區 (%s)"%[crew.size(),rows[target].name])
@@ -137,7 +137,7 @@ func draw(v):
 	v.button(Rect2(960,65,127,40),"關閉 Esc","close")
 	v.text(Vector2(194,132),status(g),16,v.CREAM)
 	for i in 6: v.text(Vector2([198,302,388,477,582,687][i],174),["座標","餘金","人數","往返","入庫","狀態"][i],15,v.GOLD)
-	if not rows: v.text(Vector2(195,268),"目前視野內沒有金礦，請派人探路。",17,v.CREAM)
+	if not rows: v.text(Vector2(195,268),"目前視野內沒有金礦",17,v.CREAM)
 	var index:=0
 	for id in rows.keys().slice(page*PAGE,page*PAGE+PAGE):
 		var row:Dictionary=rows[id]

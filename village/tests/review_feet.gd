@@ -18,7 +18,7 @@ func pair(label:String):
 
 func party(clan:bool):
 	reset(clan)
-	v.guide_open=true
+	v.front_open=false
 	v.gait.enabled=not prior
 	var guards:Array=v.ids(S.GUARD)
 	var workers:Array=v.ids(S.WORKER)
@@ -54,7 +54,7 @@ func party(clan:bool):
 func lineup():
 	reset(false)
 	v.gait.enabled=not prior
-	v.guide_open=true
+	v.front_open=false
 	var guards:Array=v.ids(S.GUARD)
 	var workers:Array=v.ids(S.WORKER)
 	for i in 3: station(g.forces[workers[i]],Vector2i(10+i,22))

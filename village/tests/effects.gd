@@ -29,8 +29,8 @@ func verify() -> void:
 	var mine:Sim.Piece=g.things[game.ids(Sim.MINE)[0]]
 	var bounds:Rect2=game.avatar_bounds(mine)
 	check(bounds.size==Vector2(172,148) and game.pick(bounds.get_center())==mine,"smaller mine and mouse hit")
-	game.activate("toggle_guide")
-	check(not game.guide_open,"toggle optional field controls")
+	game.activate("toggle_front")
+	check(game.front_open,"toggle optional field controls")
 	var guard:Sim.Piece=g.things[game.ids(Sim.GUARD)[0]]
 	var foe:=g.add(Sim.RAIDER,guard.at+Vector2i.RIGHT,true)
 	var fixed:Vector2=game.offset

@@ -1,37 +1,23 @@
-# 王國邊境 · 河谷守望 V31.0
+# 王國邊境 · 河谷守望 V31.1
 
-**[下載 Windows x64 遊戲](https://raw.githubusercontent.com/hunag-yean/War_RTS/riverwatch-v31.0-download/Riverwatch-V31.0-Windows.zip)**　·　[完整版 ZIP](https://github.com/hunag-yean/War_RTS/archive/refs/heads/riverwatch-v31.0-download.zip)　·　[圖解與測試結果](docs/riverwatch-v31.0/)　·　[操作手冊](village/README.md)
+**[Windows x64](https://raw.githubusercontent.com/hunag-yean/War_RTS/riverwatch-v31.1-download/Riverwatch-V31.1-Windows.zip)**　·　[完整包 ZIP](https://github.com/hunag-yean/War_RTS/archive/refs/heads/riverwatch-v31.1-download.zip)　·　[操作表與版本說明](village/README.md)
 
-解壓縮 Windows 版，雙擊 `Riverwatch.exe` 即可離線遊玩。完整版另附 Web 版、Godot 專案、授權、操作手冊及 27 張實機截圖。網頁版與桌面版分開存檔。
+新局開始時，全軍待命，沒有預選單位或開局任務卡。玩家決定工人的分工、建築位置、訓練佇列與作戰時機。戰場只顯示現況、事件和操作結果。
 
-![城門攻防，一支混編部隊正從城堡前出發](docs/riverwatch-v31.0/Captain.png)
+![開局時的城鎮與待命部隊](docs/riverwatch-v31.1/Opening.png)
 
-## 第一次進入河谷
-
-- 想先看部隊如何交戰，選「AI 對戰」→「城門攻防」→「普通」→「AI 代打觀戰」。按畫面上方「接手指揮」會恢復一倍速，保留資源、佇列與命令。挑戰局不寫入正式存檔。
-- 想從頭學，選「新手教學」。左鍵框選，右鍵下令，F 選農民，G 選軍隊，空白鍵暫停。按 F4 設定隊形和混編協同。按 Tab 查看戰報及事件時間軸。
-- 想和友軍一起進攻，在「自訂遭遇戰」啟用聯軍。進場後按「盟軍」指定集結點，等援軍到齊再選「同步進攻」。
-- 想玩故事，選「河谷戰役」。兩族各五關，右上方切換章節。兩章共用一格續玩，過關星數分開保留。
-- 想重玩同一張圖，在「自訂遭遇戰」選「收藏／分享」。輸入 `608112341310116` 可還原赤牙與聯軍在霜雪荒原對戰大師級 AI 的設定。檢查預覽後再套用。
-
-## 開發與實機畫面
-
-用 Git 切到 `codex/riverwatch-v31.0`，在 Godot 4.7.2 Standard 匯入 `village/project.godot` 後按 F5。
-
-[騎兵、巨獸與攻城器實機影片](docs/riverwatch-v30.4/convoy.mp4)　·　[AI 對戰](docs/riverwatch-v31.0/Duel.png)　·　[隊形](docs/riverwatch-v31.0/Orders.png)　·　[盟軍](docs/riverwatch-v31.0/Allies.png)　·　[戰局時間軸](docs/riverwatch-v31.0/HistoryDuel.png)
-
-| 分支 | 更新重點 |
+| 模式 | 內容 |
 | --- | --- |
-| [V30.1](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v30.1) | 敵軍偵察、突襲和後勤擴張 |
-| [V30.2](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v30.2) | 分區警報與小地圖定位 |
-| [V30.3](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v30.3) | 礦區產量、往返時間和轉派預覽 |
-| [V30.4](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v30.4) | 步兵與坐騎落腳、攻城器動作及建築施工和損毀 |
-| [V30.5](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v30.5) | 前排攔截、後排讓位與撤退優先 |
-| [V30.6](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v30.6) | 兩族協同、夾擊和破門 |
-| [V30.7](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v30.7) | 守礦反襲、雙路爭奪和城門攻防 |
-| [V30.8](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v30.8) | 盟軍集結、求援與同步進攻 |
-| [V30.9](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v30.9) | 戰局時間軸、收益及軍力對照 |
-| [V31.0](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.0) | 平衡調整、戰役修正、存檔檢查及完整版 |
+| 遭遇戰 | 128 × 128 地圖、兩族、自訂種子與聯軍 |
+| AI 對戰 | 六個情境、五級難度，玩家指揮我方，電腦指揮敵軍 |
+| 河谷戰役 | 兩族共十關，顯示任務進度 |
+| 自由練習 | 無教學步驟，不覆蓋正式存檔 |
+
+[農民](docs/riverwatch-v31.1/Workers.png)　·　[建築選址](docs/riverwatch-v31.1/Building.png)　·　[AI 對戰](docs/riverwatch-v31.1/Duel.png)　·　[戰報](docs/riverwatch-v31.1/Report.png)
+
+Windows 壓縮檔內的執行檔為 `Riverwatch.exe`。原始碼分支為 `codex/riverwatch-v31.1`，Godot 4.7.2 Standard 專案位於 `village/project.godot`。
+
+[上一版 V31.0](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.0) 保留教學、AI 代打與歷史紀錄。
 
 ## 歷史版本
 

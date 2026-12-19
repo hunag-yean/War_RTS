@@ -28,7 +28,7 @@ func run() -> void:
 	v.activate("play")
 	var g:S=v.g
 	check(g.guard_history==[Vector2i(0,6)],"starting army")
-	v.activate("quick_gather")
+	preload("res://tests/fixture.gd").gather(v.g)
 	for i in 90: v._process(.2)
 	check(g.delivered_gold>0 and g.delivered>g.delivered_gold,"separate gold and lumber")
 	var now:=g.tick
@@ -92,12 +92,12 @@ func run() -> void:
 	check(v.g.ai.level==0,"can switch before start")
 	v.activate("play")
 	v.activate("workers")
-	v.activate("pair")
-	check(Report.advice(v.g).contains("下一座"),"no duplicate plan prompt")
+	preload("res://tests/fixture.gd").schedule_village(v.g,v.selected)
+	check(Report.summary(v.g).contains("建造佇列 2"),"queued buildings")
 	for i in 5: v.g.step()
-	check(Report.advice(v.g).contains("施工中"),"active project")
+	check(Report.summary(v.g).contains("工地 1"),"active site")
 	v.activate("stop")
-	check(Report.advice(v.g).contains("已停工"),"resume abandoned site")
+	check(Report.summary(v.g).contains("工地 1"),"unfinished site")
 	v.queue_free()
 	await process_frame
 	print("Battle reports and rematches ", "FAIL" if failed else "PASS")
