@@ -844,17 +844,18 @@ func draw_overlay() -> void:
 	draw_slots()
 	for id in selected:
 		var p:Sim.Piece=g.forces.get(id)
-		if not p or p.red or p.goal==Sim.INVALID or (p.waypoints.is_empty() and p.task not in ["move","advance","patrol"]): continue
+		if not p or p.red or p.goal==Sim.INVALID or (p.waypoints.is_empty() and p.task not in ["move","advance","patrol","aid","secure"]): continue
 		var from:=foot(p)
 		var leg:=0
-		for d in [[p.goal]]+p.waypoints:
+		for d in [[p.goal,p.column,p.task]]+p.waypoints:
 			leg+=1
 			var to:=loc(d[0])
+			var tone:=RED if d.size()==3 and d[2]=="advance" else (GOLD if d.size()==3 and d[2] in ["aid","secure"] else MINT)
 			if not atlas:
 				draw_circle(to,10/zoom,INK)
-				text(to+Vector2(-14,5)/zoom,str(leg),maxi(10,int(14/zoom)),MINT,28/zoom)
-			draw_dashed_line(from,to,RED if (d.size()==3 and d[2]=="advance") else Color("bcf1cdbb"),2.0/zoom,7.0/zoom)
-			draw_arc(to,10/zoom,0,TAU,20,MINT,1.5/zoom)
+				text(to+Vector2(-14,5)/zoom,str(leg),maxi(10,int(14/zoom)),tone,28/zoom)
+			draw_dashed_line(from,to,Color(tone,.8),2.0/zoom,7.0/zoom)
+			draw_arc(to,10/zoom,0,TAU,20,tone,1.5/zoom)
 			from=to
 		break
 	if not atlas and tag_time>0: ellipse(tag_pos,Vector2(24,13)*(1.2-tag_time),MINT,2)
@@ -989,11 +990,11 @@ func hud_map() -> void:
 	FrontView.minimap(self)
 	for id in selected:
 		var u:Sim.Piece=g.forces.get(id)
-		if not u or u.red or u.banner or u.goal==Sim.INVALID or u.task not in ["advance","move","patrol","aid"]: continue
+		if not u or u.red or u.banner or u.goal==Sim.INVALID or u.task not in ["advance","move","patrol","aid","secure"]: continue
 		var prev:=map_to_overview(foot(u))
 		for leg in [[u.goal,u.column,u.task]]+u.waypoints:
 			var pos:=map_to_overview(loc(leg[0]))
-			var tone:=RED if leg.size()>2 and leg[2]=="advance" else MINT
+			var tone:=RED if leg.size()>2 and leg[2]=="advance" else (GOLD if leg.size()>2 and leg[2] in ["aid","secure"] else MINT)
 			draw_line(prev,pos,tone,1.5,true)
 			draw_circle(pos,2.6,tone)
 			prev=pos
@@ -1439,7 +1440,7 @@ func _draw() -> void:
 	if g.rules.mission and not classic and not atlas and not help and confirm=="" and g.result=="":
 		button(Rect2(365,55,545,38),g.chapter.goal(g)+"　◎ 定位","mission_focus")
 	if duel.active and not atlas and not help and confirm=="" and g.result=="":
-		button(Rect2(285,55,235,38),"AI "+duel.tactic+"　·　接手指揮" if duel.autoplay else "親自指揮　·　交給 AI","autoplay","本局不存檔",duel.autoplay,16)
+		button(Rect2(605,94 if classic else 136,235,38),"AI "+duel.tactic+"　·　接手指揮" if duel.autoplay else "親自指揮　·　交給 AI","autoplay","本局不存檔",duel.autoplay,16)
 	if g.rules.practice and not atlas and not help and confirm=="" and g.result=="": Opening.lesson(self)
 	if audio.response_time>1 and not atlas and not muted and not help and confirm=="":
 		panel(Rect2(547,55,260,33),Color("13231cee"),MINT)

@@ -630,19 +630,33 @@ func income() -> Vector2i:
 		total+=Vector2i(record.y,record.z)
 	return total
 
+const SECTORS=["主城","經濟區","野外"]
+static func sector(kind:int,special:=0) -> int:
+	if kind==WORKER or (kind==FARM and special in [0,9,10]): return 1
+	return 0 if kind<=BARRACKS else 2
+
 func report_attack(target:Piece) -> void:
-	# Store only a friendly position. Nearby hits update one report per class.
+	if target.red or target.kind in [TREE,MINE]: return
 	var pos:=target.area.get_center()
-	var fresh:=true
+	var group:=sector(target.kind,target.variant)
+	var hits:=1
 	for i in incidents.size():
 		var report:Dictionary=incidents[i]
-		if report.kind==target.kind and report.pos.distance_squared_to(pos)<=25:
+		if report.get("sector",sector(report.kind))==group and report.pos.distance_squared_to(pos)<=25:
+			hits=mini(999,report.get("hits",1)+1)
 			incidents.remove_at(i)
-			fresh=false
 			break
-	incidents.push_front({"pos":pos,"kind":target.kind,"tick":tick,"lost":target.hp<=0})
-	if incidents.size()>3: incidents.pop_back()
-	if fresh and tick-warning_tick>=15:
+	incidents.push_front({"pos":pos,"kind":target.kind,"sector":group,"tick":tick,"lost":target.hp<=0,"hits":hits})
+	# Keep one slot for each distinct front, then favour newer reports.
+	if incidents.size()>3:
+		var seen_sectors:={}
+		var drop:=3
+		for i in incidents.size():
+			var key:int=incidents[i].get("sector",sector(incidents[i].kind))
+			if seen_sectors.has(key): drop=i
+			seen_sectors[key]=true
+		incidents.remove_at(drop)
+	if hits==1 and tick-warning_tick>=15:
 		warning_tick=tick
 		cue("warning")
 

@@ -117,34 +117,68 @@ static func groups(v) -> void:
 			v.hover="點擊建立編隊 %d  ·  Shift + %d"%[i+4,i+4] if team.is_empty() else "編隊 %d  ·  點選、再點定位，右鍵改編"%[i+4]
 	v.zones.append([rail,"info"])
 
+const SIGNAL=[Color("ff7866"),Color("ffcf58"),Color("9edcff")]
+
+static func badge(v,at:Vector2,group:int,k:float) -> void:
+	var color:Color=SIGNAL[group]
+	v.draw_circle(at,7.5*k,Color("1e1720"))
+	if group==0:
+		v.draw_rect(Rect2(at+Vector2(-4,-2)*k,Vector2(8,6)*k),color)
+		for x in [-4,-1,2]: v.draw_rect(Rect2(at+Vector2(x,-4)*k,Vector2(2,3)*k),color)
+		v.draw_rect(Rect2(at+Vector2(-1,1)*k,Vector2(2,3)*k),v.INK)
+	elif group==1:
+		v.draw_colored_polygon([at+Vector2.UP*5*k,at+Vector2.RIGHT*5*k,at+Vector2.DOWN*5*k,at+Vector2.LEFT*5*k],color)
+	else:
+		for d in [-1,1]: v.draw_line(at+Vector2(-4*d,-4)*k,at+Vector2(4*d,4)*k,color,2*k,true)
+
 static func alarms(v) -> void:
 	var g:S=v.g
 	for i in g.incidents.size():
 		var report:Dictionary=g.incidents[i]
 		var r:=Rect2(278 if v.classic else 81,61+47*i,236,41)
 		var hot:=r.has_point(v.point)
-		v.panel(r,Color("713628f8") if hot else Color("361e21ee"),HOT)
-		v.draw_circle(r.position+Vector2(20,20),11,Color("c8442a"))
-		v.text(r.position+Vector2(9,26),"!",16,Color.WHITE,22)
-		var msg:String=S.NAMES[report.kind]+("受襲" if not report.lost else ("被毀" if report.kind<S.WORKER else "陣亡"))
-		v.text(r.position+Vector2(36,26),location(v,report.pos),14,GOLD,31)
-		v.text(r.position+Vector2(72,26),msg,15,Color("fff3e1"))
-		v.text(r.position+Vector2(174,26),"定位 L" if not i else "定位",14,HOT)
+		var group:int=report.get("sector",S.sector(report.kind))
+		var col:Color=SIGNAL[group]
+		v.panel(r,Color("713628f8") if hot else Color("251c20f4"),col)
+		badge(v,r.position+Vector2(20,20),group,1.6)
+		var state:String="受襲" if not report.lost else ("被毀" if report.kind<S.WORKER else "陣亡")
+		v.text(r.position+Vector2(35,26),S.SECTORS[group],15,col,52)
+		v.text(r.position+Vector2(91,26),state+" ×"+str(report.get("hits",1)),14,Color("fff3e1"),77)
+		v.text(r.position+Vector2(173,26),"定位 L" if not i else "定位",14,col,56)
+		v.draw_rect(Rect2(r.position+Vector2(2,37),Vector2(232.*(1.-float(g.tick-report.tick)/S.REPORT_TIME),2)),col)
 		v.zones.append([r,"alert_"+str(i)])
-		if hot: v.hover="前往受襲地點 (%d, %d)，保留選取的部隊"%[report.pos.x,report.pos.y]
+		if hot: v.hover="最近遇襲地點 (%d, %d)　點擊定位，保留指令"%[report.pos.x,report.pos.y]
 		v.button(Rect2(r.end.x+4,r.position.y,61,41),"支援","aid_"+str(i),"只派目前選取的盾衛趕赴現場",false,15)
+
+# Separate nearby symbols without moving the actual incident.
+static func pin(area:Rect2,at:Vector2,used:Array) -> Vector2:
+	var q:=at
+	for shift in [Vector2.ZERO,Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT,Vector2.ONE,-Vector2.ONE]:
+		q=(at+shift*19).clamp(area.position+Vector2.ONE*9,area.end-Vector2.ONE*9)
+		if not used.any(func(prev):return prev.distance_squared_to(q)<324): break
+	used.append(q)
+	return q
 
 static func pulses(v,overview:bool) -> void:
 	var g:S=v.g
 	var t:=fposmod((g.tick+v.elapsed/S.STEP)*.19,1.)
-	for report in g.incidents:
+	var used:=[]
+	for i in g.incidents.size():
+		var report:Dictionary=g.incidents[i]
 		var at:Vector2=v.loc(report.pos)
+		var group:int=report.get("sector",S.sector(report.kind))
+		var col:Color=SIGNAL[group]
 		if overview:
 			at=v.map_to_overview(at)
-			v.draw_circle(at,4,Color("ed3c23"))
-			v.draw_arc(at,6+6*t,0,TAU,32,Color(1,.43,.25,1.-.6*t),2.5,true)
+			var mark:=pin(v.MAP,at,used)
+			v.draw_line(at,mark,col,1.5,true)
+			v.draw_arc(mark,7+4*t,0,TAU,32,Color(col,1.-.7*t),2,true)
+			badge(v,mark,group,1.)
+			var r:=Rect2(mark-Vector2(9,9),Vector2(18,18))
+			v.zones.append([r,"alert_"+str(i)])
+			if r.has_point(v.point): v.hover=S.SECTORS[group]+"受襲　點擊定位"
 		elif g.tick-report.tick<15:
-			v.ellipse(at,Vector2(44,28)*(1.+t),Color(1,.36,.18,.9-.75*t),3.)
+			v.ellipse(at,Vector2(44,28)*(1.+t),Color(col,.9-.75*t),3.)
 
 static func production(v,b:S.Piece) -> void:
 	var kind:=S.WORKER if b.kind==S.HALL else S.GUARD

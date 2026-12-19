@@ -126,6 +126,13 @@ static func restore(data:Dictionary) -> S:
 		for i in data.tech.size(): g.tech[i]=data.tech[i]
 	if data.version>=6: g.front.control=data.control
 	if not apply_fields(g,GAME,data.game) or not apply_fields(g.front,FRONT,data.front): return null
+	if g.incidents.size()>3: return null
+	for a in g.incidents:
+		if not a is Dictionary or not a.get("pos") is Vector2i or not g.land.bounds.has_point(a.pos): return null
+		if not a.get("kind") is int or a.kind<0 or a.kind>S.RAIDER or not a.get("lost") is bool: return null
+		if not a.get("tick") is int or a.tick<0 or a.tick>g.tick: return null
+		if not a.get("sector",0) is int or a.get("sector",0) not in [0,1,2]: return null
+		if not a.get("hits",1) is int or a.get("hits",1)<1 or a.get("hits",1)>999: return null
 	if data.version>=4:
 		if not data.get("plans") is Array or data.plans.size()>S.PLAN_LIMIT: return null
 		for job in data.plans:
