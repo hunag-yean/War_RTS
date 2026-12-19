@@ -1,6 +1,12 @@
-# 王國邊境 · 河谷守望 V31.3
+# 王國邊境 · 河谷守望 V31.3.1
 
-**[下載 Windows x64 執行版](https://raw.githubusercontent.com/hunag-yean/War_RTS/riverwatch-v31.3-download/Riverwatch-V31.3-Windows.zip)**　·　[操作表與版本說明](village/README.md)
+**[下載 Windows x64 執行版](https://raw.githubusercontent.com/hunag-yean/War_RTS/riverwatch-v31.3.1-download/Riverwatch-V31.3.1-Windows.zip)**　·　[操作表與版本說明](village/README.md)
+
+**V31.3.1 修正樹林閃爍**　固定同排樹冠的前後順序，讓農民往返、部隊移動與視野變化時的樹林保持穩定。伐木、通行與戰爭迷霧規則沿用 V31.3。
+
+[修正前後的實機對照影片](docs/riverwatch-v31.3.1/forest.mp4) 使用種子 60811。兩邊同樣派農民採金，鏡頭固定並關閉特效，以便觀察樹冠交疊處。
+
+## 兵種生產
 
 選擇一棟生產建築，點一次兵種頭像就加入一名。依序點擊盾衛、弓箭手、盾衛，兵營就會依序訓練這三人。馬廄、修道院與飛艇港有各自的佇列，可以同時生產。
 
@@ -19,7 +25,7 @@
 
 網頁版的一般開局由三名農民[蓋好兵營](docs/riverwatch-v31.3/WebBarracks.png)，再[訓練第一名盾衛](docs/riverwatch-v31.3/WebFirst.png)。
 
-解壓縮後執行 `Riverwatch.exe`。原始碼在 `codex/riverwatch-v31.3` 分支，Godot 4.7.2 Standard 專案位於 `village/project.godot`。
+解壓縮後執行 `Riverwatch.exe`。原始碼在 `codex/riverwatch-v31.3.1` 分支，Godot 4.7.2 Standard 專案位於 `village/project.godot`。
 
 [前一版 V31.2 林地與通路](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.2)
 

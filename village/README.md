@@ -1,6 +1,10 @@
-# 王國邊境 · 河谷守望 V31.3
+# 王國邊境 · 河谷守望 V31.3.1
 
 單人即時戰略　·　繁體中文　·　Godot 4.7.2 Standard
+
+## 樹木顯示修正
+
+同一排的樹冠依地圖位置及固定編號決定前後順序。農民採集或視野改變時，樹冠不再來回覆蓋。保留落葉、砍倒動畫與迷霧中的地形記憶，沿用 V31.3 的存檔格式。
 
 ## 四類生產建築
 
@@ -62,6 +66,7 @@ Windows x64 發行包的主程式為 `Riverwatch.exe`，Godot 專案入口為 `p
 godot --headless --editor --import
 godot --headless -s tests/schools.gd
 godot --headless -s tests/production.gd
+godot --headless -s tests/tree_order.gd
 godot --headless -s tests/woodland.gd
 godot --headless -s tests/maps.gd
 godot --headless -s tests/maps.gd -- 0

@@ -724,7 +724,13 @@ func refresh_actors() -> void:
 			if not g.sight.sees(memory.area): actors.append(memory)
 	actors.sort_custom(func(a,b):
 		if a.flying()!=b.flying(): return b.flying()
-		return (a.at.y+.5 if a.kind>=WORKER else a.area.end.y)<(b.at.y+.5 if b.kind>=WORKER else b.area.end.y))
+		var ay:float=a.at.y+.5 if a.kind>=WORKER else a.area.end.y
+		var by:float=b.at.y+.5 if b.kind>=WORKER else b.area.end.y
+		if ay!=by: return ay<by
+		# Godot sort_custom is unstable. Give overlapping crowns on the same
+		# row a fixed order even when moving units or fog change the actor list.
+		if a.at.x!=b.at.x: return a.at.x<b.at.x
+		return a.id<b.id)
 
 	# A logger working at the side of a tree should not disappear behind its crown.
 	if action_preview and royal_style:
