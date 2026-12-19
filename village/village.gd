@@ -30,6 +30,7 @@ const Royal=preload("res://royal_art.gd")
 var royal_style:=true
 var action_preview:=true
 var refined:=true
+var gait=preload("res://footwork.gd").new()
 const Frontier=preload("res://frontier_art.gd")
 var fronts=Frontier.new()
 func refined_art() -> bool: return refined and action_preview and royal_style
@@ -435,6 +436,7 @@ func shadow(pt:Vector2,scale:Vector2) -> void:
 
 func draw_man(p:Sim.Piece,b:Rect2,tint:Color) -> void:
 	var pt:=foot(p)
+	if p.at!=p.prev and gait.active(self) and preload("res://march.gd").walk(self,p,pt,tint): return
 	if royal_style and p.kind>=GUARD and Actions.actor(self,p,pt,tint): return
 	if royal_style and (p.kind==WORKER or p.variant or p.red!=g.rules.clan):
 		Ranks.unit(self,p,pt,tint)
@@ -510,14 +512,18 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 	var enemy:=p.red
 	var natural:=p.kind in [TREE,MINE]
 	var r:=Vector2(b.size.x*.42,b.size.y*(.145 if p.kind>=WORKER else .13))
-	if royal_style: Royal.ground(self,p,pt,b.size)
+	if royal_style:
+		if p.kind<WORKER or not gait.active(self): Royal.ground(self,p,pt,b.size)
 	else: shadow(pt-Vector2(0,r.y*.56),r)
 	if p.shield_until>g.tick and not atlas:
 		ellipse(pt-Vector2(0,5),r*1.22,Color("78f9ff"),2)
 	if chosen or hot:
 		var c:=RED if enemy else (GOLD if natural else (Color("a2ee76") if royal_style else MINT))
-		ellipse(pt-Vector2(0,r.y*.34),r*1.09,Color("1e302caa"),4.3)
-		ellipse(pt-Vector2(0,r.y*.34),r*1.09,c,1.5 if royal_style else 2.0)
+		if p.kind>=WORKER and gait.active(self):
+			gait.ring(self,p,pt,c)
+		else:
+			ellipse(pt-Vector2(0,r.y*.34),r*1.09,Color("1e302caa"),4.3)
+			ellipse(pt-Vector2(0,r.y*.34),r*1.09,c,1.5 if royal_style else 2.0)
 	if p.kind>=WORKER:
 		draw_man(p,b,tone)
 		if not atlas and p.kind>=GUARD:
@@ -781,7 +787,7 @@ func draw_world() -> void:
 			elif royal_style: Ranks.site(self,e.red!=g.rules.clan,15,Rect2(base.x-w*.5,base.y-w*.68,w,w*.68),fade)
 			else: house(5,Rect2(base.x-w*.5,base.y-w*.68,w,w*.68),fade)
 		if e.style=="fall":
-			ellipse(base,Vector2(22,7),Color(.17,.1,.08,.5*(1-t)))
+			if not gait.active(self): ellipse(base,Vector2(22,7),Color(.17,.1,.08,.5*(1-t)))
 			if Actions.falling(self,e,loc(e.pos),t,fade): continue
 			var body:=Rect2(base-Vector2(30,28),Vector2(60,32))
 			if e.kind>=GUARD and e.get("variant",0):
@@ -2167,6 +2173,13 @@ func _input(e:InputEvent) -> void:
 			return
 		if confirm=="setup":
 			setup.key(self,e)
+			return
+		if not locked and not atlas and e.keycode==KEY_F8 and e.ctrl_pressed:
+			gait.enabled=not gait.enabled
+			royal_style=true
+			action_preview=true
+			refined=true
+			refresh_display(0.,[])
 			return
 		if not locked and not atlas and e.keycode==KEY_F9 and e.ctrl_pressed:
 			refined=not refined

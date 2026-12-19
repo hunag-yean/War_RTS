@@ -15,20 +15,26 @@ const BASE=[[290,604,912,1212],[298,613,911,1216],[294,608,917,1221]]
 const SCALE=[.324,.303,.224]
 const ROW=[[1,311,626,942,1253],[1,310,632,944,1253],[1,310,620,924,1253]]
 
-static func draw_pose(canvas,who:int,frame:int,left:bool,foot:Vector2,tint:Color):
-	var row:=frame/4
-	var col:=frame%4
+static func region(who:int,row:int,col:int)->Rect2:
 	var y:int=ROW[who][row]
 	var src:=Rect2(314*col+1,y,311,ROW[who][row+1]-y-1)
 	if who==0 and row==1 and col==2: src.size.x+=10
 	if who==0 and row==1 and col==3:
 		src.position.x+=11
 		src.size.x-=11
+	return src
+
+static func draw_pose(canvas,who:int,frame:int,left:bool,foot:Vector2,tint:Color,v=null,p=null,falling:=false):
+	var row:=frame/4
+	var col:=frame%4
+	var src:=region(who,row,col)
 	var pivot:=Vector2(314*col+PIVOTS[who][frame],BASE[who][row])-src.position
 	if left: pivot.x=src.size.x-pivot.x
 	var rect:=Rect2(foot-pivot*SCALE[who],src.size*SCALE[who])
 	if left: rect.size.x*=-1
-	canvas.draw_texture_rect_region([GUARD,AXE,LABOUR][who],rect,src,tint)
+	var sheet:Texture2D=[GUARD,AXE,LABOUR][who]
+	if v and v.gait.active(v): v.gait.draw(v,p,sheet,rect,src,tint,15+who,row,col,foot if falling else null)
+	else: canvas.draw_texture_rect_region(sheet,rect,src,tint)
 
 static func lateral(p)->bool:
 	return absi(p.facing.x)>absi(p.facing.y)
@@ -84,7 +90,7 @@ static func actor(v,p,at:Vector2,tint:Color)->bool:
 		chips(v,at,-1 if left else 1,(phase-(.75 if row==2 else .53))*4.,row==2)
 	elif not worker: frame=combat_frame(p,t,enemy)
 	if frame<0: return false
-	draw_pose(v.surface,who,frame,left,at,tint)
+	draw_pose(v.surface,who,frame,left,at,tint,v,p)
 	return true
 
 static func falling(v,e,at:Vector2,t:float,tint:Color)->bool:
@@ -93,7 +99,7 @@ static func falling(v,e,at:Vector2,t:float,tint:Color)->bool:
 		Motion.fallen(v,e,at,t,tint)
 		return true
 	var left:bool=e.facing.x<0
-	draw_pose(v.surface,int(e.red!=v.g.rules.clan),12+mini(3,int(t*5.5)),left,at+Vector2(16 if left else -16,0),tint)
+	draw_pose(v.surface,int(e.red!=v.g.rules.clan),12+mini(3,int(t*5.5)),left,at+Vector2(16 if left else -16,0),tint,v,e,true)
 	return true
 
 static func cottage(v,stage:int,r:Rect2,tint:Color):

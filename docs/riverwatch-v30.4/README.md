@@ -1,5 +1,7 @@
 # 王國邊境 · 河谷守望　V30.4 美術預覽
 
+[預覽 2　角色的腳步、接地陰影與倒地動作](feet/)
+
 [下載 23 秒實機影片](review.mp4)　·　[王國聚落](KingdomTown.png)　·　[赤牙聚落](ClanTown.png)　·　[城門交戰](Clash.png)　·　[礦區調度](Dispatch.png)
 
 下載這個目錄，瀏覽器開啟 `index.html` 即可離線觀看影片、半速播放和拖曳新舊畫面對照。GitHub 若只顯示檔案資訊，可按 **Download raw file**。原始專案在 [village](../../village)。遊戲中按 Ctrl + F9 切換本次畫法。F9 和 Shift + F9 仍然保留。

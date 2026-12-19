@@ -44,7 +44,8 @@ static func unit(v,p,at:Vector2,tint:Color):
 	var f:=int(p.red!=v.g.rules.clan)
 	var i:int=11 if p.kind==v.WORKER else p.variant
 	var h:=posmod(roundi(Vector2(p.facing).angle()*4/PI),8)
-	var src:=region(f,i,[2,1,0,1,2,3,4,3][h])
+	var col:int=[2,1,0,1,2,3,4,3][h]
+	var src:=region(f,i,col)
 	var t:float=v.g.tick+v.elapsed/.2
 	var moving:bool=p.at!=p.prev
 	var hit:float=t-p.last_strike
@@ -60,17 +61,21 @@ static func unit(v,p,at:Vector2,tint:Color):
 	var rect:=Rect2(at-Vector2(dim.x*.5,dim.y),dim)
 	if h in [3,4,5]: rect.size.x*=-1
 	if i!=11 or not v.Actions.actor(v,p,v.foot(p),tint):
-		v.surface.draw_texture_rect_region(sheet(SETS[f][i]),rect,src,tint)
+		if v.gait.active(v): v.gait.draw(v,p,sheet(SETS[f][i]),rect,src,tint,SETS[f][i],ROW[f][i],col)
+		else: v.surface.draw_texture_rect_region(sheet(SETS[f][i]),rect,src,tint)
 	if i==11 and p.cargo and not (v.action_preview and not v.atlas and f and p.cargo_kind==v.TREE):
-		var load_at:=at+Vector2(15 if dir.x<0 else -15,-26)
-		for j in 3:
-			var c:=load_at+Vector2(4*j-4,-3*abs(j-1))
-			var end:=c+Vector2(6,-16) if p.cargo_kind==v.TREE else c+Vector2(1,-6)
-			v.surface.draw_line(c,end,Color("4b301a"),8,true)
-			v.surface.draw_line(c,end,Color("935628") if p.cargo_kind==v.TREE else v.GOLD,6,true)
-			v.surface.draw_circle(end,2.6,Color("ffe7aa"))
+		goods(v,p,at,dir)
 	if i==4 and p.deployed:
 		for side in [-1,1]: v.surface.draw_line(at+Vector2(17*side,-18),at+Vector2(35*side,0),v.GOLD,4,true)
+
+static func goods(v,p,at:Vector2,dir:Vector2):
+	var load_at:=at+Vector2(15 if dir.x<0 else -15,-26)
+	for j in 3:
+		var c:=load_at+Vector2(4*j-4,-3*abs(j-1))
+		var end:=c+Vector2(6,-16) if p.cargo_kind==v.TREE else c+Vector2(1,-6)
+		v.surface.draw_line(c,end,Color("4b301a"),8,true)
+		v.surface.draw_line(c,end,Color("935628") if p.cargo_kind==v.TREE else v.GOLD,6,true)
+		v.surface.draw_circle(end,2.6,Color("ffe7aa"))
 
 static func fallen(v,p,at:Vector2,tint:Color):
 	var role:int=p.variant

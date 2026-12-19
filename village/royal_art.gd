@@ -35,7 +35,8 @@ static func soldier(v,p,at:Vector2,tint:Color):
 	if mirror: pivot.x=src.size.x-pivot.x
 	var dest:=Rect2(at-pivot*.258,src.size*.258)
 	if mirror: dest.size.x*=-1
-	v.surface.draw_texture_rect_region(TROOP,dest,src,tint)
+	if v.gait.active(v): v.gait.draw(v,p,TROOP,dest,src,tint,14,row,col)
+	else: v.surface.draw_texture_rect_region(TROOP,dest,src,tint)
 
 static func bust(v,r:Rect2):
 	v.surface.draw_texture_rect_region(TROOP,r,Rect2(393,16,201,193))

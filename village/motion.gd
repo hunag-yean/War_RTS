@@ -39,7 +39,7 @@ static func source(page:int,row:int,col:int)->Rect2:
 	if page==1 and row==4 and col==4: r.position.y+=94; r.size.y-=94
 	return r
 
-static func pose(canvas,page:int,row:int,col:int,at:Vector2,height:float,left:bool,tint:Color):
+static func pose(canvas,page:int,row:int,col:int,at:Vector2,height:float,left:bool,tint:Color,v=null,p=null,falling:=false):
 	var src:=source(page,row,col)
 	var scale:=height/float(BODY[page][row])
 	var base:=float(BASE[page][row])-src.position.y
@@ -48,10 +48,14 @@ static func pose(canvas,page:int,row:int,col:int,at:Vector2,height:float,left:bo
 	if left: x=1.-x
 	var dest:=Rect2(at-Vector2(x*src.size.x,base)*scale,src.size*scale)
 	if left: dest.size.x*=-1
-	canvas.draw_texture_rect_region(SHEETS[page],dest,src,tint)
+	if v and v.gait.active(v): v.gait.draw(v,p,SHEETS[page],dest,src,tint,page+4,row,col,at if falling else null)
+	else: canvas.draw_texture_rect_region(SHEETS[page],dest,src,tint)
+
+static func direction_column(facing:Vector2i)->int:
+	return [2,1,0,1,2,3,4,3][posmod(roundi(Vector2(facing).angle()*4/PI),8)]
 
 static func heading(p)->int:
-	return [2,1,0,1,2,3,4,3][posmod(roundi(Vector2(p.facing).angle()*4/PI),8)]
+	return direction_column(p.facing)
 
 static func extra(v,p,foot:Vector2,tint:Color)->bool:
 	var role:int=11 if p.kind==v.WORKER else p.variant
@@ -65,15 +69,15 @@ static func extra(v,p,foot:Vector2,tint:Color)->bool:
 	var row:=-1
 	if role==11:
 		if clan and p.cargo and p.cargo_kind==v.TREE:
-			pose(v.surface,5,4,h,foot,59,left,tint)
+			pose(v.surface,5,4,h,foot,59,left,tint,v,p)
 			return true
 		if p.work and p.task in ["build","gather"] and (clan or h!=2):
 			var cycle:=4 if p.task=="build" else 5
 			var phase:float=(posmod(p.work-1,cycle)+v.elapsed/.2)/cycle
 			if phase<.85:
 				if clan and h==2 and (p.cargo_kind!=v.MINE or p.task=="build"):
-					pose(v.surface,1,0,2+int(phase>.48),foot,59,left,tint)
-				else: pose(v.surface,5,2*clan+int(phase>.48),h,foot,58,left,tint)
+					pose(v.surface,1,0,2+int(phase>.48),foot,59,left,tint,v,p)
+				else: pose(v.surface,5,2*clan+int(phase>.48),h,foot,58,left,tint,v,p)
 				v.Actions.chips(v,foot,-1 if left else 1,(phase-.48)*4.,p.cargo_kind==v.MINE)
 				return true
 		if not clan: return false
@@ -83,7 +87,7 @@ static func extra(v,p,foot:Vector2,tint:Color)->bool:
 		elif age<1.45 and clan: row=4
 		elif age>2. and age<7. and prep>0. and prep<1.6: row=3 if clan else 1
 		if row<0: return false
-		pose(v.surface,4,row,h,foot,76,left,tint)
+		pose(v.surface,4,row,h,foot,76,left,tint,v,p)
 		return true
 	if h!=2:
 		if moving or role==11 or age<0. or age>=1.5: return false
@@ -92,14 +96,15 @@ static func extra(v,p,foot:Vector2,tint:Color)->bool:
 		var size:=src.size*float(v.Ranks.HEIGHT[role])*1.1/src.size.y
 		var dest:=Rect2(foot-size*Vector2(.5,.97),size)
 		if left: dest.size.x*=-1.
-		v.surface.draw_texture_rect_region(STRIKES[page],dest,src,tint)
+		if v.gait.active(v): v.gait.draw(v,p,STRIKES[page],dest,src,tint,page+10,v.Ranks.ROW[clan][role],h)
+		else: v.surface.draw_texture_rect_region(STRIKES[page],dest,src,tint)
 		return true
 	var col:=-1
 	if moving: col=posmod(floori(t)+p.id,2)
 	elif age>=0. and age<1.5: col=3
 	elif age>2. and age<15. and prep>0 and prep<1.65: col=2
 	if col<0: return false
-	pose(v.surface,v.Ranks.SETS[clan][role],v.Ranks.ROW[clan][role],col,foot,v.Ranks.HEIGHT[role],left,tint)
+	pose(v.surface,v.Ranks.SETS[clan][role],v.Ranks.ROW[clan][role],col,foot,v.Ranks.HEIGHT[role],left,tint,v,p)
 	return true
 
 static func fallen(v,e,at:Vector2,progress:float,tint:Color):
@@ -108,7 +113,7 @@ static func fallen(v,e,at:Vector2,progress:float,tint:Color):
 	var sign_x:float=-1 if e.facing.x>=0 else 1
 	var shift:=Vector2(sign_x*smoothstep(0.,.34,progress)*12.,0)
 	var col:=4 if progress>.13 else 1
-	pose(v.surface,v.Ranks.SETS[clan][role],v.Ranks.ROW[clan][role],col,at+shift,v.Ranks.HEIGHT[role],sign_x>0,tint)
+	pose(v.surface,v.Ranks.SETS[clan][role],v.Ranks.ROW[clan][role],col,at+shift,v.Ranks.HEIGHT[role],sign_x>0,tint,v,e,true)
 
 static func site(v,kind:int,clan:bool,stage:int,r:Rect2,tint:Color):
 	var row:=4 if kind==v.FARM else int(clan)*2+int(kind==v.BARRACKS)

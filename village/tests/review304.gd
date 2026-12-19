@@ -105,6 +105,9 @@ func works(clan:bool):
 		if movie: await snap()
 	assert(not g.forces.has(sites[2].id))
 
+func advance():
+	v._process(.05)
+
 func battle():
 	reset(false)
 	var workers:Array=v.ids(S.WORKER)
@@ -126,7 +129,7 @@ func battle():
 	camera(Vector2i(24,29),1.56,-108.)
 	for i in 3: await process_frame
 	for i in 160:
-		v._process(.05)
+		await advance()
 		match i:
 			5: await snap("March")
 			21: await snap("Arrows")
