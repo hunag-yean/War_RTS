@@ -1,6 +1,12 @@
-# 王國邊境 · 河谷守望 V30.0
+# 王國邊境 · 河谷守望 V30.1
 
-[下載 Windows x64](https://raw.githubusercontent.com/hunag-yean/War_RTS/riverwatch-v30.0-download/Riverwatch-V30.0-Windows.zip)　·　[完整包與截圖](https://github.com/hunag-yean/War_RTS/tree/riverwatch-v30.0-download)
+## V30.1
+
+敵軍撲空後會搜尋舊營地周邊、礦區與外圍，依視野回報，守軍可攔截。斥候與突襲分開計時，允許錯開偵察與進攻。中後期依照收入擴充農舍、補充守軍，視資源與戰損調整出兵。保留自由開戰、重建和據點牽制。
+
+測試使用 Godot 4.7.2，從 village 目錄以 `godot --headless -s tests/patrol.gd -- 1` 重現種子 60811 普通守城，9 分 22 秒第 8 次出兵後守方落敗。參數 0 到 35 涵蓋 12 個種子 × 3 種難度，每場至多 30 分鐘。簡單有 6 場仍交戰，普通與困難均已結束，36 場通過。這是固定防守腳本，無法代表玩家勝率。另用 search.gd 檢查單一農民在遠處躲藏，endurance.gd 改以簡單難度連續跑兩小時，記錄到 67 次突襲且每十分鐘檢查存讀檔。
+
+[前版 V30.0 Windows x64](https://raw.githubusercontent.com/hunag-yean/War_RTS/riverwatch-v30.0-download/Riverwatch-V30.0-Windows.zip)　·　[完整包與截圖](https://github.com/hunag-yean/War_RTS/tree/riverwatch-v30.0-download)
 
 ## V30.0
 

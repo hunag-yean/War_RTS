@@ -7,6 +7,9 @@ func run():
 	v.saves.enabled=false
 	root.add_child(v)
 	v.set_process(false)
+	# Use easy for the uninterrupted two-hour soak. The former normal fixture
+	# now ends in defeat, and is covered by patrol.gd with the same opening.
+	v.activate("difficulty_0")
 	v.activate("play")
 	v.activate("quick_gather")
 	var g:S=v.g

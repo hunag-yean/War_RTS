@@ -21,6 +21,45 @@ var sightings:=0
 var attacks:=0
 var eyes:Vision
 var extra_travel:=0
+# Unlike departed (the assault), each patrol owns its own timer.
+var scout_start:=0
+var search_step:=0
+var decision:="opening"
+var last_attack:=-1
+
+func army_goal(g,has_depot:bool)->int:
+	var base:int=g.RED_ARMY_LIMIT+(3 if has_depot else 0)
+	if g.rules.mission or level==0: return base
+	var growth:=mini(level*2+3,mini(g.tick/250,g.red_delivered/260))
+	return base+growth
+
+func expand_housing(g,goal:int):
+	# Finish a partially built farm even if the original worker has died.
+	for farm in g.forces.values():
+		if farm.red and not farm.banner and farm.kind==g.FARM and farm.variant==0 and farm.progress<1: return farm
+	if g.tick%75 or g.pop(true)<g.cap(true)-1 or g.cap(true)>=goal+g.count(g.WORKER,false,true): return null
+	if g.red_gold<300 or g.red_wood<145 or g.tick<g.rebuild_after: return null
+	var origin:Vector2i=g.land.red.center
+	for delta in [Vector2i(-3,10),Vector2i(-3,-8),Vector2i(-11,-10),Vector2i(6,-10),Vector2i(8,12),Vector2i(-10,13)]:
+		var c:Vector2i=origin+delta
+		if g.site_problem(g.FARM,c,true)!="": continue
+		if g.route(Rect2i(c,g.SIZE[g.FARM])).distance_at(g.land.red.gate)==g.Flow.INF_COST: continue
+		return g.red_project(g.FARM,c)
+	return null
+
+# Terrain landmarks only. Never consult hidden forces to choose a search area.
+func search_site(g)->Vector2i:
+	var base:Vector2i=g.land.blue.gate
+	var route:=[base+Vector2i(-16,0),base+Vector2i(16,0),g.land.blue.mine,
+		base+Vector2i(0,-16),base+Vector2i(0,16)]
+	route.append_array(g.land.mines)
+	var width:=ceili(g.land.side/12.0)
+	var index:=search_step%(route.size()+width*width)
+	search_step+=1
+	var i:=index-route.size()
+	var pos:Vector2i=route[index] if i<0 else Vector2i(i%width*12+5,i/width*12+5)
+	return pos.clamp(Vector2i.ZERO,Vector2i.ONE*(g.land.side-1))
+
 
 func _init(land,mode:int) -> void:
 	eyes=Vision.new(land)
@@ -129,29 +168,39 @@ func defend(g)->bool:
 	return true
 
 func plan(g,camp) -> void:
+	decision="home_defence"
 	if level>=3 and defend(g): return
+	decision="rebuild"
 	if not camp or camp.progress<1 or not g.count(g.WORKER,false,true): return
 	var ready:=[]
+	var scouting:=false
+	var active:=0
 	for p in g.forces.values():
 		if p.banner or p.kind!=g.RAIDER: continue
-		if p.task in ["raid","flank","recon"]: return
-		if p.task=="idle" and p.last_strike>=g.tick-15: return
-		if p.task=="idle" and p.hp*2>=p.total: ready.append(p)
+		if p.task=="recon": scouting=true
+		if p.task in ["raid","flank"]: active+=1
+		if p.task=="idle" and p.hp*2>=p.total and p.last_strike<g.tick-15: ready.append(p)
 	if report_at>=0 and g.tick-report_at>120: report_at=-1
 	if report_at<0:
-		if g.tick<next_scout or ready.size()<3: return
+		decision="scouting" if scouting else ("reserve" if ready.size()<3 else "regroup")
+		if scouting or g.tick<next_scout or ready.size()<3: return
 		var scout=ready.back()
-		if level>=3:
-			for runner in ready:
-				if runner.variant in [3,7]: scout=runner
+		for runner in ready:
+			if runner.variant in [3,7]:
+				scout=runner
+				break
+			if scout.variant in [4,5,10] and runner.variant not in [4,5,10]: scout=runner
 		scout.stop()
 		scout.task="recon"
 		scout.goal=g.land.posts[lane]
 		scout.home=g.land.blue.gate
 		lane=1-lane
-		departed=g.tick
+		scout_start=g.tick
 		next_scout=g.tick+110
+		decision="depart_scout"
 		return
+	decision="deployed"
+	if active>DETACHMENT[level] or (last_attack>=0 and g.tick-last_attack<65): return
 	# Stockpiles, field control and a home defence are all required to leave.
 	var size:int=DETACHMENT[level]
 	if profile==3: size=1
@@ -160,7 +209,14 @@ func plan(g,camp) -> void:
 		size+=2
 		# Send one mobile and one ranged detachment alongside the front line.
 		ready.sort_custom(func(a,b):return a.variant<b.variant)
-	if g.tick-report_at<15 or ready.size()<size+1 or g.red_gold<(85 if profile==2 else 180) or g.red_wood<40: return
+	decision="await_report"
+	if g.tick-report_at<15: return
+	decision="reserve"
+	if ready.size()<size+1:
+		if not attacks or ready.size()<3 or g.tick-report_at<60: return
+		size=ready.size()-1
+	decision="supplies"
+	if g.red_gold<(85 if profile==2 else 180) or g.red_wood<40: return
 	if level>=3:
 		# Wait briefly for a siege crew when the scout found masonry.
 		if counter==4 and g.tick-report_at<60 and not ready.any(func(u):return u.variant in [4,10]): return
@@ -168,6 +224,7 @@ func plan(g,camp) -> void:
 	if profile==5 or counter==4:
 		var role:=4 if counter==4 else 3
 		ready.sort_custom(func(a,b):return a.variant!=role and b.variant==role)
+	decision="contest_beacon"
 	if level<3 and not g.front.posts.any(func(post):return post.side==g.Front.RED): return
 	for i in size:
 		var soldier=ready.pop_back()
@@ -180,7 +237,9 @@ func plan(g,camp) -> void:
 		soldier.task="flank" if side else "raid"
 		soldier.goal=g.land.posts[1 if side else 0]
 		soldier.home=economic if side else objective
+	decision="attack"
 	departed=g.tick
+	last_attack=g.tick
 	attacks+=1
 	report_at=-1
 	next_scout=g.tick+maxi(90,REST[level]+[0,50,-60,80,0,-65][profile])
@@ -208,7 +267,7 @@ func survey(g,p) -> bool:
 		if q.kind==g.HALL or not sighting: sighting=q
 		if q.kind==g.WORKER or (not vulnerable and q.kind in [g.FARM,g.BARRACKS]): vulnerable=q
 	if not sighting: return false
-	if not vulnerable and sighting.kind==g.GUARD and p.at.distance_squared_to(p.home)>100: return false
+	if not vulnerable and sighting.kind==g.GUARD and not search_step and p.at.distance_squared_to(p.home)>100: return false
 	counter=response
 	if level>=3 and defended: sighting=defended
 	objective=sighting.area.get_center()
@@ -254,7 +313,7 @@ func act(g,p):
 		withdraw(g,p)
 		return null
 	if p.task=="recon":
-		if survey(g,p) or g.tick-departed>125+extra_travel:
+		if survey(g,p) or g.tick-scout_start>310+extra_travel or p.hp*3<p.total:
 			withdraw(g,p)
 			return null
 	elif p.task=="withdraw":
@@ -267,8 +326,12 @@ func act(g,p):
 			return null
 		var target=local_target(g,p)
 		if target: return target
+	if p.task=="recon" and (p.blocked>=6 or (p.goal==p.home and p.at.distance_squared_to(p.goal)<=4)):
+		p.goal=search_site(g)
+		p.home=p.goal
+		p.blocked=0
 	# Each column passes through a different beacon before converging on a sighting.
-	if p.at.distance_squared_to(p.goal)<=4:
+	if p.at.distance_squared_to(p.goal)<=4 and not (p.task=="recon" and p.goal==p.home):
 		if p.goal==p.home:
 			withdraw(g,p)
 			return null

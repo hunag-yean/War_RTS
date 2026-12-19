@@ -879,7 +879,9 @@ func red_strategy() -> void:
 	var project:Piece
 	var outpost:Piece=ai.expansion(self) if laborers>0 and camp and farm else null
 	var fort:Piece=ai.fortify(self) if laborers and farm else null
-	for b:Piece in [camp,farm,keep,fort,outpost]:
+	var limit:=ai.army_goal(self,outpost!=null and outpost.progress>=1)
+	var extra:Piece=ai.expand_housing(self,limit) if laborers and farm and not rules.mission else null
+	for b:Piece in [camp,farm,keep,fort,outpost,extra]:
 		if b and (b.progress<1 or b==fort):
 			project=b
 			break
@@ -924,7 +926,7 @@ func red_strategy() -> void:
 		red_gold-=COST[WORKER][0]
 		keep.queue=1
 		return
-	if not camp or camp.progress<1 or camp.queue>0 or army>=RED_ARMY_LIMIT+(3 if outpost else 0): return
+	if not camp or camp.progress<1 or camp.queue>0 or army>=limit: return
 	var role:int=ai.recruit_role(self)
 	var price:Array=Corps.PRICE[role] if role else RED_COST
 	if red_gold>=price[0] and red_wood>=price[1]:
