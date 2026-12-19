@@ -54,7 +54,7 @@ static func capture(v) -> Dictionary:
 	var loads:={}
 	for p:S.Piece in g.forces.values():
 		if p.source_mine or p.trip_started>=0: loads[p.id]=Vector2i(p.source_mine,p.trip_started)
-	return {"receipts":g.receipts.duplicate(),"loads":loads,"patrol":Vector3i(g.ai.scout_start,g.ai.search_step,g.ai.last_attack),"journal":g.journal.duplicate(),"auto_transfer":g.auto_transfer,"income_history":g.income_history.duplicate(),"mission":g.rules.mission,"chapter":[g.chapter.stage,g.chapter.marked.duplicate(),g.chapter.rescued.duplicate(),g.chapter.stars],"biome":g.rules.biome,"deck":[g.broken,g.bridge_job,g.deck_progress],"ruins":g.claimed.duplicate(),"field_orders":g.field_orders.capture(g),"works":g.works.capture(g),"clan":g.rules.clan,"command_tick":g.command_tick,"profile":g.rules.style,"counter":g.ai.counter,"tactics":tactics,"maintenance":g.maintenance,"exhausted":g.exhausted.duplicate(),"blocked":blocked,"flags":flags,"wings":g.wings.duplicate(true),"teams":g.rules.teams,"spawn":g.rules.spawn,"shots":g.shots.duplicate(true),"stumps":g.stumps.duplicate(),"tech":g.tech.duplicate(),"orders":extra,"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
+	return {"history":g.history.capture(),"receipts":g.receipts.duplicate(),"loads":loads,"patrol":Vector3i(g.ai.scout_start,g.ai.search_step,g.ai.last_attack),"journal":g.journal.duplicate(),"auto_transfer":g.auto_transfer,"income_history":g.income_history.duplicate(),"mission":g.rules.mission,"chapter":[g.chapter.stage,g.chapter.marked.duplicate(),g.chapter.rescued.duplicate(),g.chapter.stars],"biome":g.rules.biome,"deck":[g.broken,g.bridge_job,g.deck_progress],"ruins":g.claimed.duplicate(),"field_orders":g.field_orders.capture(g),"works":g.works.capture(g),"clan":g.rules.clan,"command_tick":g.command_tick,"profile":g.rules.style,"counter":g.ai.counter,"tactics":tactics,"maintenance":g.maintenance,"exhausted":g.exhausted.duplicate(),"blocked":blocked,"flags":flags,"wings":g.wings.duplicate(true),"teams":g.rules.teams,"spawn":g.rules.spawn,"shots":g.shots.duplicate(true),"stumps":g.stumps.duplicate(),"tech":g.tech.duplicate(),"orders":extra,"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
 		"rules":fields(g.rules,S.Rules.SAVED),"control":g.front.control,
 		"delivered_gold":g.delivered_gold,"guards":g.guard_history.duplicate(),
 		"plans":g.plans.duplicate(true),"memory":memory,"explored":g.sight.explored,"front":fields(g.front,FRONT),
@@ -282,6 +282,7 @@ static func restore(data:Dictionary) -> S:
 		if not entry is Vector3i or entry.x<=previous_tick or entry.x>g.tick or entry.y<0 or entry.z<0: return null
 		g.income_history.append(entry)
 		previous_tick=entry.x
+	if not g.history.restore(g,data.get("history")): return null
 	if not g.restore_journal(data.get("journal",[])): return null
 	if not g.chapter.restore(g,data.get("chapter",[0,[],[],0])): return null
 	g.sight=S.Vision.new(g.land)

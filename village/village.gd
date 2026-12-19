@@ -1294,6 +1294,9 @@ func hud() -> void:
 
 func modal() -> void:
 	zones.clear()
+	if confirm in ["history","history_focus"]:
+		g.history.draw(self)
+		return
 	draw_rect(Rect2(Vector2.ZERO,VIEW),Color("071323a1"))
 	if confirm=="allies":
 		Sim.Coalition.menu(self)
@@ -1615,6 +1618,9 @@ func filter_role(role:int):
 	by_role=false
 
 func activate(key:String) -> void:
+	if key.begins_with("history") and (confirm in ["report","history","history_focus"] or g.result!=""):
+		g.history.act(self,key)
+		return
 	if duel.active:
 		if key=="next_map" and g.result!="":
 			lobby.enter(self)
@@ -2191,6 +2197,9 @@ func _input(e:InputEvent) -> void:
 		return
 	var locked:=help or confirm!="" or g.result!=""
 	if e is InputEventKey and e.pressed and not e.echo:
+		if confirm in ["history","history_focus"]:
+			if e.keycode in [KEY_TAB,KEY_ESCAPE]: confirm="report"
+			return
 		if confirm=="bindings" and e.keycode!=KEY_ESCAPE:
 			if e.keycode in range(KEY_A,KEY_Z+1): controls.bind(String.chr(e.keycode))
 			return

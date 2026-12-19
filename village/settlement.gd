@@ -165,7 +165,11 @@ var guard_history:Array=[]
 const EVENTS=["出發建立營地","首次擊退敵軍","我方首次傷亡","新建築完工","發現敵方主堡","主路烽火臺點亮","側路烽火臺點亮","敵軍佔領主路","敵軍佔領側路","我方取得補給","敵軍取得補給","發動盾陣","發動齊射","發動戰吼","發動破城","發現古蹟"]
 var journal:Array=[Vector2i.ZERO]
 
-func log_event(code:int):
+var history=preload("res://timeline.gd").new()
+
+func log_event(code:int,at:=INVALID):
+	if code in [5,6,7,8]: at=land.posts[(code-5)%2]
+	history.mark(self,code,at)
 	journal.append(Vector2i(tick,code))
 	if journal.size()>5: journal.pop_front()
 
@@ -258,7 +262,7 @@ func update_sight() -> void:
 		if p.kind>=WORKER or (not p.red and p.kind<=BARRACKS) or not seen(p): continue
 		if p.red and p.kind==HALL and not keep_found:
 			keep_found=true
-			log_event(4)
+			log_event(4,p.area.get_center())
 			alert("發現赤牙主堡！按 End 定位")
 		if not known.has(p.id):
 			var copy:=Piece.new(p.id,p.kind,p.at,p.area.size)
@@ -1001,6 +1005,7 @@ func victory() -> void:
 
 func destroy(p: Piece, demolish:=false) -> void:
 	if not things.has(p.id) or (demolish and p.red): return
+	if not demolish and not p.red and not p.banner and p.kind==FARM and p.variant==10: history.mark(self,18,p.at)
 	things.erase(p.id)
 	forces.erase(p.id)
 	exhausted.erase(p.id)
@@ -1011,10 +1016,11 @@ func destroy(p: Piece, demolish:=false) -> void:
 		effects.back().variant=p.variant
 		if p.red:
 			slain+=1
-			if slain==1: log_event(1)
+			if slain==1: log_event(1,p.at if sight.visible(p.at) else INVALID)
 		elif not demolish:
 			losses+=1
-			if losses==1: log_event(2)
+			if losses==1: log_event(2,p.at)
+			if not p.banner: history.loss(self,p.at)
 		return
 	if p.kind==TREE:
 		stumps[p.at]=tick
@@ -1287,6 +1293,7 @@ func labor(p: Piece) -> void:
 				p.source_mine=node.id
 				if node.hp==200: alert("金礦僅剩 200 金，請準備分礦","warning")
 				if node.hp==0:
+					history.mark(self,17,node.at)
 					for w:Piece in forces.values():
 						if w.resource==node.id and w.kind==WORKER and not w.red and not w.banner and w.id not in exhausted: exhausted.append(w.id)
 					alert("金礦耗盡，正在尋找可達的金礦" if auto_transfer else "金礦耗盡，可從經濟面板轉派礦工","warning")
@@ -1310,7 +1317,7 @@ func labor(p: Piece) -> void:
 		site.hp=mini(site.total,site.hp+ceili(.9*site.total*site.progress)-before)
 		if site.progress>=1.0 and not p.red:
 			built+=1
-			log_event(3)
+			log_event(3,site.area.get_center())
 			alert((Industry.title(site.variant,rules.clan) if site.kind==FARM else NAMES[site.kind])+"完工！","done")
 	elif p.work%3==1:
 		if (red_wood if p.red else wood)==0:
@@ -1627,6 +1634,9 @@ func fight(p: Piece) -> void:
 	if not ranged_position(p,target): return
 	p.facing=target.area.get_center()-p.at
 	if p.wait>tick: return
+	if not history.first and (seen(p) or seen(target)):
+		history.first=true
+		history.mark(self,16,target.at if seen(target) else p.at)
 	var charge:=tick-p.last_strike>12
 	p.wait=tick+(5 if p.kind==GUARD else 6)
 	p.last_strike=tick
@@ -1762,7 +1772,7 @@ func landmarks():
 			for p:Piece in forces.values():
 				if p.red or p.banner or p.kind<WORKER or p.near(ruin)>1: continue
 				claimed.append(ruin)
-				log_event(15)
+				log_event(15,ruin)
 				gold+=65
 				wood+=35
 				alert("探索古蹟　＋65 金　＋35 木","supply")
@@ -1909,6 +1919,7 @@ func step() -> void:
 		else:
 			fight(p)
 	sectors.clear()
+	if tick%5==0: history.sample(self)
 	if tick%50==0:
 		var rates:=income()
 		income_history.append(Vector3i(tick,rates.x,rates.y))

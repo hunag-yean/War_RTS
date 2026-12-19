@@ -109,7 +109,8 @@ static func draw(v) -> void:
 	var title:="攻下赤牙主堡" if won else ("村莊失守" if ended else "即時戰報")
 	if ended and g.front.objective_won(): title="王國守住雙臺" if won else "赤牙控制雙臺"
 	if g.rules.mission: title=g.chapter.NAMES[g.rules.mission]+("　"+("★".repeat(g.chapter.stars) if won else "失守") if ended else "")
-	v.panel(Rect2(267,89,746,542),v.INK,v.GOLD,13)
+	v.panel(Rect2(267,89,746,575),v.INK,v.GOLD,13)
+	v.button(Rect2(519,610,242,39),"戰局時間軸","history")
 	v.sprite(1,Rect2(296,102,68,69))
 	v.text(Vector2(379,148),title,30,v.RED if ended and not won else v.GOLD)
 	v.text(Vector2(668,155),g.rules.label(),14,SOFT,310)
