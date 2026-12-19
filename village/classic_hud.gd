@@ -401,7 +401,7 @@ func ledger(v):
 func resources(v) -> void:
 	for wing in v.g.wings:
 		if wing.side==1:
-			keycap(v,Rect2(277,6,126,29),"盟軍 "+["自動","支援","進攻"][wing.get("directive",0)],"allies","切換盟軍命令，自動回應警報、保衛主城或進攻敵營")
+			keycap(v,Rect2(277,6,126,29),"盟軍 "+S.Coalition.CALLS[wing.get("directive",0)],"allies","指定集結、求援、同步進攻與撤回")
 	keycap(v,Rect2(411,6,51,29),"經濟","ledger","查看收支、分派人手、維修與切換分城")
 	var g:S=v.g
 	keycap(v,Rect2(466,6,54,29),"生產","production","F3　查看佇列、切換避難、定位建築")

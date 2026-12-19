@@ -184,7 +184,12 @@ static func restore(data:Dictionary) -> S:
 		if not w is Dictionary: return null
 		for key in ["side","base","mine","money","trained","next"]:
 			if not w.get(key) is int: return null
-		if w.side not in [1,2] or w.get("directive",0) not in [0,1,2]: return null
+		if w.side not in [1,2] or w.get("directive",0) not in [0,1,2,3,4,5,6]: return null
+		if w.get("directive",0)>=3:
+			if w.side!=1 or not w.get("point") is Vector2i or not g.land.bounds.has_point(w.point): return null
+			if not w.get("go") is int or not w.get("expire") is int or not w.get("party") is Array or not w.get("sync") is Dictionary: return null
+			for id in w.sync:
+				if not id is int or not w.sync[id] is Array or w.sync[id].size()!=3: return null
 	for id in data.get("flags",{}):
 		if not g.forces.has(id) or data.flags[id] not in [1,2]: return null
 		g.forces[id].banner=data.flags[id]
