@@ -35,6 +35,7 @@ const HEALTH := [1150,360,670,2200,100,74,160,116]
 const RED_ARMY_LIMIT := 9
 const GAME_LIMIT := 100
 var stumps:Dictionary={}
+var clearings:Dictionary={}
 var works=preload("res://works.gd").new()
 
 class Piece:
@@ -53,6 +54,7 @@ class Piece:
 	var target := 0
 	var resource := 0
 	var resume_gather:=0
+	var single_tree:=false
 	var cargo := 0
 	var cargo_kind := 0
 	# A new order can change resource while this load is still in transit.
@@ -114,6 +116,7 @@ class Piece:
 		target = 0
 		resource = 0
 		resume_gather=0
+		single_tree=false
 		work = 0
 		goal = INVALID
 		intercept = INVALID
@@ -198,7 +201,7 @@ var ai:Opponent
 var arena=preload("res://arena.gd").new()
 var chapter=preload("res://chapter.gd").new()
 
-func _init(number:=Map.DEMO,level:=1,options:Rules=null,dimension:=Map.SIDE) -> void:
+func _init(number:=Map.DEMO,level:=1,options:Rules=null,dimension:=Map.SIDE,groves:=true) -> void:
 	rules=options.copy() if options else Rules.new()
 	# Give both sides the same change from their original starting treasury.
 	var stock:Vector2i=Rules.RESOURCES[rules.stock]
@@ -206,7 +209,7 @@ func _init(number:=Map.DEMO,level:=1,options:Rules=null,dimension:=Map.SIDE) -> 
 	wood=stock.y
 	red_gold=gold-30
 	red_wood=wood-45
-	land=Map.new(number,dimension,rules.spawn,rules.biome)
+	land=Map.new(number,dimension,rules.spawn,rules.biome,groves and not rules.mission)
 	ai=Opponent.new(land,level)
 	ai.profile=rules.style
 	ai.configure(level)
@@ -254,6 +257,10 @@ func update_sight() -> void:
 			var c:=land.posts[i]
 			observers[Vector3i(c.x,c.y,11)]=true
 	sight.update(observers)
+	# Only record a change to the forest when our own observers can see it.
+	if clearings.size()<stumps.size():
+		for cell:Vector2i in stumps:
+			if not clearings.has(cell) and sight.sees(Rect2i(cell,Map.TREE_SIZE)): clearings[cell]=true
 	# Remember the appearance of stationary objects, never live data or enemy units.
 	for id in known.keys():
 		if (conquered and known[id].red) or (not things.has(id) and sight.sees(known[id].area)):
@@ -424,14 +431,14 @@ func site_problem(k: int, corner: Vector2i, red:=false,skip:=-1,special:=0) -> S
 	if not red:
 		for i in plans.size():
 			var job:Dictionary=plans[i]
-			if i!=skip and Rect2i(job.at,SIZE[job.kind]).grow(1).intersects(site): return "與預排工地之間需留一格"
+			if i!=skip and Rect2i(job.at,SIZE[job.kind]).intersects(site): return "已有預排工地"
 	if land.bridge.has_area() and land.bridge.grow(1).intersects(site): return "橋面與橋頭需保持暢通"
 	if not red and not conquered and site.intersects(Rect2i(land.red.hall,SIZE[HALL]).grow(4)):
 		return "離赤牙主堡太近"
 	for p: Piece in things.values():
 		if p.kind < WORKER:
-			if special in [11,12] and p.kind==FARM and p.variant>=11 and not p.area.intersects(site): continue
-			if p.area.grow(1).intersects(site): return "與建築、樹木或金礦之間需留一格"
+			if p.area.intersects(site): return "位置已佔用"
+			if p.kind==MINE and p.area.grow(1).intersects(site): return "金礦入口需保持暢通"
 		elif site.has_point(p.at) or site.has_point(p.prev):
 			return "有單位佔用"
 	return ""
@@ -722,7 +729,7 @@ func march(ids:Array,cell:Vector2i,append:bool) -> void:
 	if troops.is_empty(): return
 	if arrange(troops,cell,"move",true)>0: alert("已加入行軍路線","order")
 
-func order(ids: Array, cell: Vector2i, target_id:=0) -> void:
+func order(ids: Array, cell: Vector2i, target_id:=0, single_tree:=false) -> void:
 	var target: Piece=things.get(target_id)
 	if target and not seen(target): return
 	# Ground orders into fog should not reveal whether the clicked cell is occupied.
@@ -752,12 +759,15 @@ func order(ids: Array, cell: Vector2i, target_id:=0) -> void:
 			exhausted.erase(p.id)
 			p.stop()
 			p.resource=target.id
+			p.single_tree=single_tree and target.kind==TREE
 			if not p.cargo: p.cargo_kind=target.kind
 			p.task="gather" if not p.cargo else "return"
 		elif target and p.kind==WORKER and target.kind<=BARRACKS and (target.hp<target.total or p.cargo and target.kind==HALL):
 			var previous:=p.resource
+			var selective:=p.single_tree
 			p.stop()
 			p.resume_gather=previous
+			p.single_tree=selective
 			p.target=target.id
 			p.task="return" if p.cargo and target.kind==HALL and target.progress>=1 and target.hp==target.total else "build"
 		elif graph.open(cell) or target:
@@ -1272,7 +1282,7 @@ func labor(p: Piece) -> void:
 	if p.task=="gather":
 		var node: Piece=things.get(p.resource)
 		if not node:
-			if p.id in exhausted and p.cargo_kind==MINE:
+			if p.single_tree or (p.id in exhausted and p.cargo_kind==MINE):
 				p.stop()
 				return
 			node=closest(p,p.cargo_kind)
@@ -1340,9 +1350,10 @@ func labor(p: Piece) -> void:
 
 func resume_work(p:Piece) -> void:
 	var resume:Piece=things.get(p.resume_gather)
+	var selective:=p.single_tree
 	p.stop()
 	if p.red: return
-	if resume: order([p.id],resume.at,resume.id)
+	if resume: order([p.id],resume.at,resume.id,selective)
 	elif p.cargo: p.task="return"
 
 func train(b: Piece) -> void:
@@ -1632,6 +1643,10 @@ func fight(p: Piece) -> void:
 		p.flank=INVALID
 	if target.near(p.at)>Corps.REACH[p.variant]:
 		approach(p,target)
+		return
+	# Diagonal contact through a solid corner cannot deliver a melee hit.
+	if target.kind>=WORKER and Corps.REACH[p.variant]==1 and not graph.can_step(p.at,target.at):
+		if p.task!="hold": advance(p,route(target.area,true,detour(p)))
 		return
 	if not ranged_position(p,target): return
 	p.facing=target.area.get_center()-p.at

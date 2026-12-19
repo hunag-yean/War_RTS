@@ -72,6 +72,8 @@ func alerts():
 	check(v.CommandHud.location(v,g.land.red.center)!="敵營","no hidden landmark")
 	var foe:=g.add(S.RAIDER,hall.area.position+Vector2i(4,-1))
 	foe.task="raid"
+	# Opening selection is empty in manual play. Preserve an actual move order.
+	v.activate("guards")
 	var current:Array=v.selected.duplicate()
 	v._process(.21)
 	check(g.incidents.size()==1 and hall.hp<hall.total and g.warning_tick==1,"real attack raises alarm")

@@ -7,7 +7,8 @@ func _initialize():
 	var tower=g.add(S.FARM,g.land.blue.farm)
 	tower.variant=15
 	assert(not g.ai.survey(g,scout))
-	var patrol=g.add(S.RAIDER,tower.at+Vector2i(1,4),true)
+	var patrol=g.add(S.RAIDER,tower.at+Vector2i(1,-1),true)
+	assert(g.graph.open(patrol.at))
 	assert(g.ai.survey(g,patrol) and g.ai.counter==4 and g.ai.objective==tower.area.get_center())
 	g.tick=340
 	g.red_wood=200

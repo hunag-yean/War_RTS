@@ -40,8 +40,13 @@ func expand_housing(g,goal:int):
 	if g.tick%75 or g.pop(true)<g.cap(true)-1 or g.cap(true)>=goal+g.count(g.WORKER,false,true): return null
 	if g.red_gold<300 or g.red_wood<145 or g.tick<g.rebuild_after: return null
 	var origin:Vector2i=g.land.red.center
-	for delta in [Vector2i(-3,10),Vector2i(-3,-8),Vector2i(-11,-10),Vector2i(6,-10),Vector2i(8,12),Vector2i(-10,13)]:
-		var c:Vector2i=origin+delta
+	var plots:=[]
+	if g.land.sheltered:
+		for x in [-10,0,-5]: plots.append(g.land.red.local_site(x,-7,5))
+	else:
+		for delta in [Vector2i(-3,10),Vector2i(-3,-8),Vector2i(-11,-10),Vector2i(6,-10),Vector2i(8,12),Vector2i(-10,13)]:
+			plots.append(origin+delta)
+	for c:Vector2i in plots:
 		if g.site_problem(g.FARM,c,true)!="": continue
 		if g.route(Rect2i(c,g.SIZE[g.FARM])).distance_at(g.land.red.gate)==g.Flow.INF_COST: continue
 		return g.red_project(g.FARM,c)
@@ -128,7 +133,12 @@ func fortify(g):
 	var variant:=11 if tower else 7
 	var fee:Array=g.Industry.PRICE[variant]
 	if g.red_gold<maxi(fee[0],80) or g.red_wood<maxi(fee[1],65) or g.tick%25: return null
-	for delta in [Vector2i(-2,7),Vector2i(-8,8),Vector2i(6,8),Vector2i(4,-4),Vector2i(-7,-6)]:
+	var offsets:=[Vector2i(-2,7),Vector2i(-8,8),Vector2i(6,8),Vector2i(4,-4),Vector2i(-7,-6)]
+	if g.land.sheltered:
+		var base=g.land.red
+		# Cover the main approach with a tower. Wall off only the side lane.
+		offsets=[base.local_site(1,8,5)-base.gate] if not tower else [base.alley-base.gate]
+	for delta in offsets:
 		var site=g.red_project(g.FARM,g.land.red.gate+delta)
 		if not site: continue
 		site.variant=variant
@@ -286,6 +296,7 @@ func local_target(g,p):
 		if q.red or q.kind in [g.MINE,g.TREE]: continue
 		var d:int=q.near(p.at)
 		if d>radius: continue
+		if d==1 and q.kind>=g.WORKER and g.Corps.REACH[p.variant]==1 and not g.graph.can_step(p.at,q.at): continue
 		if d>1:
 			eyes.update({Vector3i(p.at.x,p.at.y,radius):true})
 			if not eyes.sees(q.area) or g.route(q.area).distance_at(p.at)>radius+2: continue
@@ -303,6 +314,23 @@ func local_target(g,p):
 			score=cost
 			best=q
 	return best
+
+# A sealed town has no route to its interior. Approach a reachable mouth
+# using map geometry only. Ordinary sight and combat choose any target there.
+func approach_entrance(g,p) -> bool:
+	var base=g.land.blue
+	if not g.land.sheltered or p.task=="withdraw" or not base.yard.has_point(p.goal): return false
+	var distance:int=g.Flow.INF_COST
+	var path=null
+	for corner in [base.entrance,base.alley]:
+		var field=g.route(Rect2i(corner,g.SIZE[g.FARM]))
+		var length:int=field.distance_at(p.at)
+		if length<distance:
+			distance=length
+			path=field
+	if not path or distance==0: return false
+	g.advance(p,path)
+	return true
 
 func act(g,p):
 	# The three chapter guards defend a fixed ambush, without a rear camp
@@ -350,7 +378,9 @@ func act(g,p):
 		p.stop()
 		return null
 	var f=g.route(Rect2i(at,Vector2i.ONE),true)
-	if f.distance_at(p.at)==g.Flow.INF_COST or (p.at==at and p.goal==p.home):
+	var blocked:bool=f.distance_at(p.at)==g.Flow.INF_COST
+	if blocked and approach_entrance(g,p): return null
+	if blocked or (p.at==at and p.goal==p.home):
 		if p.task=="withdraw": p.stop()
 		else: withdraw(g,p)
 	else: g.advance(p,f)

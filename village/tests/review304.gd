@@ -15,7 +15,8 @@ func reset(clan:bool):
 	v.lobby.page=""
 	var rules:=S.Rules.new()
 	rules.clan=clan
-	v.restart(60811,null,rules,1)
+	# V30.4 capture coordinates refer to the original road and staging area.
+	v.restart(60811,S.new(60811,1,rules,S.Map.SIDE,false))
 	v.activate("play")
 	v.layout(true)
 	v.front_open=true

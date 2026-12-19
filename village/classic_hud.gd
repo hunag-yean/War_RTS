@@ -280,6 +280,9 @@ func glyph(v,key:String,at:Vector2,p:S.Piece) -> void:
 			v.show_house(1,dest,false)
 			for d in [-1,1]:
 				v.draw_line(at-Vector2(d,1)*14,at+Vector2(d,1)*14,v.RED,4,true)
+		"fell":
+			v.show_tree(1,dest)
+			v.icon("work",at+Vector2(8,5))
 		"plan_mode": v.icon("build",at)
 		"overview","help": v.icon("star",at)
 		_: v.icon(key,at)
@@ -292,6 +295,7 @@ const ACTIONS:={
 	"defend":["回防","C","回到主城前方集結"],"split":["分兵","Z","兩隊搶烽火臺，一隊守家"],
 	"supply":["補給","Y","派盾衛前往補給車"],"assault":["進軍","X","尋找並進攻赤牙主堡"],
 	"follow":["跟隨","","跟隨進攻中的盾衛"],"workers":["農民","F","選取所有農民"],"guards":["盾衛","G","選取所有盾衛"],
+	"fell":["單棵","","只砍指定樹木，送回後待命"],
 	"work":["工作","E","採集、施工或維修"],
 	"site1":["農舍","1","增加人口上限"],"site2":["兵營","2","訓練盾衛"],"site0":["主城","3","城鎮中心"],
 	"plan_mode":["預排","","切換預排模式，最多預排三座建築"],
@@ -311,7 +315,7 @@ func commands(v,p:S.Piece) -> void:
 			if v.g.conquered: keys=keys.slice(0,6)
 			elif not v.marching().is_empty(): keys[7]="follow"
 		elif p.kind==S.WORKER:
-			keys=["move","stop","work","site1","site2","site0","plan_mode","industry"]
+			keys=["move","stop","work","site1","site2","site0","plan_mode","industry","fell"]
 		else:
 			keys=["","","","","","","","","demolish"]
 			if p.progress>=1 and p.kind!=S.FARM:

@@ -7,9 +7,13 @@ const CELL:=Vector2i(32,24)
 enum { MEADOW, TRAIL, LAKE, RIVER, BRIDGE, MOUNTAIN, CLIFF }
 const NAMES:=["草地","道路","湖泊","河流","橋面","山脈","懸崖"]
 var world_size:Vector2
+var coast:Image
+var water_and_paths:ImageTexture
+var clearings:={}
 var brush:=ShaderMaterial.new()
 
 func setup(land:Land,ground:Texture2D) -> void:
+	clearings.clear()
 	world_size=Vector2(CELL*land.side)
 	tile_set=TileSet.new()
 	tile_set.tile_size=CELL
@@ -37,14 +41,28 @@ func setup(land:Land,ground:Texture2D) -> void:
 	for rect in land.cliffs: region(rect,CLIFF)
 	# Interpolate river strength beyond tile edges, so reflected light does not
 	# stop at square boundaries when the painted shoreline curves into another tile.
-	var coast:=Image.create_empty(land.side,land.side,false,Image.FORMAT_RG8)
+	coast=Image.create_empty(land.side,land.side,false,Image.FORMAT_RGBA8)
 	for pos in get_used_cells():
 		var kind:=get_cell_atlas_coords(pos).x
 		coast.set_pixelv(pos,Color(float(kind in [RIVER,LAKE,BRIDGE]),float(kind in [RIVER,BRIDGE]),0))
 	brush.shader=Surface
-	brush.set_shader_parameter("coast",ImageTexture.create_from_image(coast))
+	water_and_paths=ImageTexture.create_from_image(coast)
+	brush.set_shader_parameter("coast",water_and_paths)
 	brush.set_shader_parameter("ground",ground)
 	material=brush
+
+# Only reveal a clearing once seen. Updating a tiny control texture avoids
+# rebaking the 4096 x 3072 base texture each time a worker finishes a tree.
+func reveal_clearings(observed:Dictionary) -> void:
+	if clearings.size()==observed.size(): return
+	for cell:Vector2i in observed:
+		if clearings.has(cell): continue
+		clearings[cell]=true
+		for offset in [Vector2i.ZERO,Vector2i.RIGHT,Vector2i.DOWN,Vector2i.ONE]:
+			var color:=coast.get_pixelv(cell+offset)
+			color.b=1.
+			coast.set_pixelv(cell+offset,color)
+	water_and_paths.update(coast)
 
 func paint(pos:Vector2i,kind:int) -> void:
 	set_cell(pos,0,Vector2i(kind,0))

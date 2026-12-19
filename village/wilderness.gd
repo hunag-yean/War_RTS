@@ -32,6 +32,13 @@ class Village:
 	var side:int
 	var yard:Rect2i
 	var gate:Vector2i
+	# x runs from the barracks towards the mine, independently of spawn side.
+	var entrance:Vector2i
+	var alley:Vector2i
+	var back_trees:Array[Vector2i]=[]
+
+	func local_site(x:int,y:int,width:int) -> Vector2i:
+		return center+Vector2i(x if side>0 else 1-x-width,y)
 
 	func _init(c:Vector2i, direction:int) -> void:
 		center=c
@@ -83,7 +90,9 @@ var biome:=0
 var heights:={}
 var ruins:Array[Vector2i]=[]
 var start_region:=0
-func _init(map_number:=DEMO,dimension:=SIDE,region:=0,climate:=0) -> void:
+var sheltered:=false
+func _init(map_number:=DEMO,dimension:=SIDE,region:=0,climate:=0,groves:=true) -> void:
+	sheltered=groves and dimension==SIDE
 	start_region=region
 	biome=climate
 	# The smaller dimension is only used to replay saved terrain from V25.1–7.
@@ -102,6 +111,8 @@ func _init(map_number:=DEMO,dimension:=SIDE,region:=0,climate:=0) -> void:
 		if not resources(): continue
 		if not waterways(): continue
 		if not carve_river(): continue
+		if sheltered:
+			for base in [blue,red]: woodland(base)
 		if not roads(): continue
 		if not highlands(): continue
 		forest()
@@ -144,6 +155,7 @@ func reset() -> void:
 		terrain.append(row)
 
 func location() -> Vector2i:
+	if sheltered: return Vector2i(rng.randi_range(21,side-21),rng.randi_range(16,side-19))
 	return Vector2i(rng.randi_range(14,side-14),rng.randi_range(9,side-15))
 
 func bases() -> bool:
@@ -160,6 +172,9 @@ func bases() -> bool:
 	if a.distance_squared_to(b)<gap*gap: return false
 	blue=Village.new(a,1 if rng.randi()%2 else -1)
 	red=Village.new(b,1 if rng.randi()%2 else -1)
+	if sheltered:
+		for base:Village in [blue,red]:
+			base.yard=Rect2i(base.center-Vector2i(18,13),Vector2i(37,29))
 	if blue.yard.grow(1).intersects(red.yard): return false
 	for base:Village in [blue,red]:
 		footprints.append(Rect2i(base.hall,HALL_SIZE))
@@ -170,6 +185,43 @@ func bases() -> bool:
 		for offset in [Vector2i.ZERO,Vector2i(0,2),Vector2i(-base.side*2,3),Vector2i(0,4)]:
 			plant(base.timber+offset)
 	return true
+
+# These are ordinary resource footprints. Only the two rock shoulders are
+# permanent. Generate before routing so neither cart tracks nor mines are buried.
+func woodland(base:Village) -> void:
+	var front:=rng.randi_range(-3,-1)
+	base.entrance=base.local_site(front,10,5)
+	base.alley=base.local_site(-14,-2,5)
+	for x in range(-16,16,2):
+		var rise:=1 if x in [-12,-10,-6,-4,-2,0,2,4,6] else 0
+		for y in [-8,-10]:
+			var at:=base.local_site(x,y-rise,2)
+			plant(at)
+			if x==4: base.back_trees.append(at)
+		if x!=4 and rng.randf()<.52: plant(base.local_site(x,-12-rise,2))
+	# The break opposite the mine is three tiles high. The two flanks
+	# are staggered to meet the existing tree patch inside the settlement.
+	for y in [-6,-4,1,3,5,7,9,11]:
+		plant(base.local_site(-16,y,2))
+		if rng.randf()<.58: plant(base.local_site(-18,y,2))
+	for y in range(-6,13,2):
+		plant(base.local_site(14,y,2))
+		if rng.randf()<.72: plant(base.local_site(16,y,2))
+	for x in range(-14,-8,2):
+		plant(base.local_site(x,11,2))
+		if rng.randf()<.55: plant(base.local_site(x,13,2))
+	for x in range(8,14,2):
+		plant(base.local_site(x,10,2))
+		if rng.randf()<.55: plant(base.local_site(x,12,2))
+	# The five-tile opening accepts a farm, a gate or a wall segment.
+	for span in [Vector2i(-8,front),Vector2i(front+5,8)]:
+		var width:int=span.y-span.x
+		var shelf:=Rect2i(base.local_site(span.x,11,width),Vector2i(width,2))
+		cliffs.append(shelf)
+		for y in range(shelf.position.y,shelf.end.y):
+			for x in range(shelf.position.x,shelf.end.x):
+				opaque[Vector2i(x,y)]=true
+				terrain[y][x]=1
 
 func resources() -> bool:
 	# One guaranteed mine per base and four wild deposits per 64×64 of terrain.
@@ -407,6 +459,23 @@ func connected() -> bool:
 	if trees.size()<135*density: return false
 	for m in mines:
 		if grid.get_id_path(blue.gate,m+MINE_GATE).is_empty(): return false
+	if sheltered:
+		for home in [blue,red]:
+			var away:Village=red if home==blue else blue
+			var front:=Rect2i(home.entrance,Vector2i(5,3))
+			var lane:=Rect2i(home.alley,Vector2i(5,3))
+			# A path that merely reaches the edge of the woods could be
+			# a dead end in the hills. Check all the way to the other town.
+			for mouth in [front,lane]:
+				grid.fill_solid_region(mouth)
+				if grid.get_id_path(home.gate,away.gate).is_empty(): return false
+				grid.fill_solid_region(mouth,false)
+			grid.fill_solid_region(front)
+			grid.fill_solid_region(lane)
+			var outside:Vector2i=home.local_site(4,-12,1)
+			if grid.get_id_path(outside,away.gate).is_empty(): return false
+			grid.fill_solid_region(front,false)
+			grid.fill_solid_region(lane,false)
 	return not grid.get_id_path(blue.gate,red.gate).is_empty()
 
 # Put the beacon beside the path and the wagon on the path. Both are walkable.
@@ -421,6 +490,7 @@ func place_posts() -> bool:
 		for i in range(5,path.size()-5):
 			var c:Vector2i=path[i]
 			if c.distance_to(blue.gate)<10 or c.distance_to(red.gate)<10: continue
+			if sheltered and (blue.yard.has_point(c) or red.yard.has_point(c)): continue
 			for d:Vector2i in DIRS:
 				var spot:=c+d
 				if grid.is_point_solid(spot) or terrain[spot.y][spot.x] or spot in path: continue
@@ -451,4 +521,3 @@ func decorate() -> void:
 			rocks.append(p)
 			forbid(Rect2i(p,TREE_SIZE))
 		else: grass.append(p)
-

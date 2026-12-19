@@ -11,9 +11,15 @@ void vertex() {
 	map_uv = ((MODEL_MATRIX * vec4(VERTEX,0.,1.)).xy-origin)/span;
 }
 void fragment() {
-	vec2 flags=texture(coast,map_uv).rg;
+	vec3 flags=texture(coast,map_uv).rgb;
 	vec3 base=texture(ground,map_uv).rgb;
 	vec3 col=base;
+	if(flags.b>0.0) {
+		float light=dot(base,vec3(0.28,0.56,0.16));
+		float worn=smoothstep(0.16,0.79,flags.b+(light-0.3)*0.65);
+		vec3 soil=vec3(0.58,0.39,0.17)*(0.55+light*1.75);
+		col=mix(base,soil,worn*0.87);
+	}
 	if(enhanced){
 		vec2 p=map_uv*vec2(textureSize(ground,0));
 		float t=seconds;

@@ -2,7 +2,7 @@ extends RefCounted
 ## Two alternating local records. Verify the payload before decoding any values.
 ## The map is deterministic. Only data is stored, never scripts, resources or nodes.
 const S=preload("res://settlement.gd")
-const FORMAT:=11
+const FORMAT:=12
 const CURRENT:="riverwatch_286_"
 const GAME:=["uid","gold","wood","tick","slain","losses","result","formations","recruited",
 	"built","delivered","red_gold","red_wood","red_delivered","red_trained","conquered",
@@ -52,9 +52,12 @@ static func capture(v) -> Dictionary:
 	for p:S.Piece in g.forces.values():
 		if p.stance or p.priority or p.deployed: tactics[p.id]=Vector3i(p.stance,p.priority,p.deployed)
 	var loads:={}
+	var selective:=[]
 	for p:S.Piece in g.forces.values():
+		if p.single_tree: selective.append(p.id)
 		if p.source_mine or p.trip_started>=0: loads[p.id]=Vector2i(p.source_mine,p.trip_started)
-	return {"manual":true,"history":g.history.capture(),"receipts":g.receipts.duplicate(),"loads":loads,"patrol":Vector3i(g.ai.scout_start,g.ai.search_step,g.ai.last_attack),"journal":g.journal.duplicate(),"auto_transfer":g.auto_transfer,"income_history":g.income_history.duplicate(),"mission":g.rules.mission,"chapter":[g.chapter.stage,g.chapter.marked.duplicate(),g.chapter.rescued.duplicate(),g.chapter.stars],"biome":g.rules.biome,"deck":[g.broken,g.bridge_job,g.deck_progress],"ruins":g.claimed.duplicate(),"field_orders":g.field_orders.capture(g),"works":g.works.capture(g),"clan":g.rules.clan,"command_tick":g.command_tick,"profile":g.rules.style,"counter":g.ai.counter,"tactics":tactics,"maintenance":g.maintenance,"exhausted":g.exhausted.duplicate(),"blocked":blocked,"flags":flags,"wings":g.wings.duplicate(true),"teams":g.rules.teams,"spawn":g.rules.spawn,"shots":g.shots.duplicate(true),"stumps":g.stumps.duplicate(),"tech":g.tech.duplicate(),"orders":extra,"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
+	return {"groves":g.land.sheltered,"clearings":g.clearings.keys(),"selective":selective,
+		"manual":true,"history":g.history.capture(),"receipts":g.receipts.duplicate(),"loads":loads,"patrol":Vector3i(g.ai.scout_start,g.ai.search_step,g.ai.last_attack),"journal":g.journal.duplicate(),"auto_transfer":g.auto_transfer,"income_history":g.income_history.duplicate(),"mission":g.rules.mission,"chapter":[g.chapter.stage,g.chapter.marked.duplicate(),g.chapter.rescued.duplicate(),g.chapter.stars],"biome":g.rules.biome,"deck":[g.broken,g.bridge_job,g.deck_progress],"ruins":g.claimed.duplicate(),"field_orders":g.field_orders.capture(g),"works":g.works.capture(g),"clan":g.rules.clan,"command_tick":g.command_tick,"profile":g.rules.style,"counter":g.ai.counter,"tactics":tactics,"maintenance":g.maintenance,"exhausted":g.exhausted.duplicate(),"blocked":blocked,"flags":flags,"wings":g.wings.duplicate(true),"teams":g.rules.teams,"spawn":g.rules.spawn,"shots":g.shots.duplicate(true),"stumps":g.stumps.duplicate(),"tech":g.tech.duplicate(),"orders":extra,"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
 		"rules":fields(g.rules,S.Rules.SAVED),"control":g.front.control,
 		"delivered_gold":g.delivered_gold,"guards":g.guard_history.duplicate(),
 		"plans":g.plans.duplicate(true),"memory":memory,"explored":g.sight.explored,"front":fields(g.front,FRONT),
@@ -106,7 +109,10 @@ static func restore(data:Dictionary) -> S:
 		if not apply_fields(rules,S.Rules.SAVED,data.get("rules")) or not rules.valid(): return null
 		if not data.get("control") is int or data.control < -S.Rules.HOLD_SECONDS*5 or data.control>S.Rules.HOLD_SECONDS*5: return null
 		if not rules.beacons and data.control!=0: return null
-	var g:=S.new(data.seed,1,rules,side)
+	# Old maps must use their original terrain even after subsequent saves.
+	if data.version>=12 and not data.has_all(["groves","clearings","selective"]): return null
+	if not data.get("groves",false) is bool: return null
+	var g:=S.new(data.seed,1,rules,side,data.get("groves",false))
 	g.command_tick=data.get("command_tick",-300)
 	g.ai.counter=data.get("counter",0)
 	if data.has("shots"):
@@ -118,10 +124,15 @@ static func restore(data:Dictionary) -> S:
 			if shot[3]<1 or shot[3]>6 or shot[6]<0 or shot[6]>200: return null
 		g.shots=data.shots.duplicate(true)
 	if data.has("stumps"):
-		if not data.stumps is Dictionary or data.stumps.size()>1024: return null
+		if not data.stumps is Dictionary or data.stumps.size()>g.land.trees.size(): return null
 		for cell in data.stumps:
-			if not cell is Vector2i or not g.land.bounds.has_point(cell): return null
+			if not cell is Vector2i or cell not in g.land.trees: return null
 		g.stumps=data.stumps.duplicate()
+	var observed=data.get("clearings",[])
+	if not observed is Array or observed.size()>g.stumps.size(): return null
+	for cell in observed:
+		if not cell is Vector2i or not g.stumps.has(cell): return null
+		g.clearings[cell]=true
 	if data.has("tech"):
 		if not data.tech is Array or data.tech.size() not in [3,6,8]: return null
 		for t in data.tech:
@@ -177,6 +188,12 @@ static func restore(data:Dictionary) -> S:
 		if p.kind>=S.WORKER:
 			if g.occupied.has(p.at): return null
 			g.occupied[p.at]=p.id
+	var selective=data.get("selective",[])
+	if not selective is Array or selective.size()>g.forces.size(): return null
+	for id in selective:
+		var worker:S.Piece=g.forces.get(id)
+		if not id is int or not worker or worker.kind!=S.WORKER or worker.red: return null
+		worker.single_tree=true
 	if not data.get("wings",[]) is Array or not data.get("flags",{}) is Dictionary: return null
 	g.wings=data.get("wings",[]).duplicate(true)
 	if g.wings.size()>2: return null

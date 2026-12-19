@@ -1,10 +1,10 @@
-# 王國邊境 · 河谷守望 V31.1
+# 王國邊境 · 河谷守望 V31.2
 
-**[Windows x64](https://raw.githubusercontent.com/hunag-yean/War_RTS/riverwatch-v31.1-download/Riverwatch-V31.1-Windows.zip)**　·　[完整包 ZIP](https://github.com/hunag-yean/War_RTS/archive/refs/heads/riverwatch-v31.1-download.zip)　·　[操作表與版本說明](village/README.md)
+**[Windows x64](https://raw.githubusercontent.com/hunag-yean/War_RTS/riverwatch-v31.2-download/Riverwatch-V31.2-Windows.zip)**　·　[完整包 ZIP](https://github.com/hunag-yean/War_RTS/archive/refs/heads/riverwatch-v31.2-download.zip)　·　[操作表與版本說明](village/README.md)
 
-新局開始時，全軍待命，沒有預選單位或開局任務卡。玩家決定工人的分工、建築位置、訓練佇列與作戰時機。戰場只顯示現況、事件和操作結果。
+樹林保護採集區，也藏著往敵城的路。雙方可用農舍、兵營、城牆和城門配合地形封住路口。砍通林帶後，兩軍都能穿過。開局全軍待命，建設與分工由玩家決定。
 
-![開局時的城鎮與待命部隊](docs/riverwatch-v31.1/Opening.png)
+![兩座農舍分別封住前方與側面通道](docs/riverwatch-v31.2/Closed.png)
 
 | 模式 | 內容 |
 | --- | --- |
@@ -13,11 +13,13 @@
 | 河谷戰役 | 兩族共十關，顯示任務進度 |
 | 自由練習 | 無教學步驟，不覆蓋正式存檔 |
 
-[農民](docs/riverwatch-v31.1/Workers.png)　·　[建築選址](docs/riverwatch-v31.1/Building.png)　·　[AI 對戰](docs/riverwatch-v31.1/Duel.png)　·　[戰報](docs/riverwatch-v31.1/Report.png)
+[開局](docs/riverwatch-v31.2/Opening.png)　·　[單棵伐木](docs/riverwatch-v31.2/Before.png)　·　[只砍一層](docs/riverwatch-v31.2/Half.png)　·　[完全打通](docs/riverwatch-v31.2/Cut.png)　·　[盾衛出城](docs/riverwatch-v31.2/Passage.png)　·　[敵兵入城](docs/riverwatch-v31.2/Incursion.png)　·　[再度封路](docs/riverwatch-v31.2/Sealed.png)
 
-Windows 壓縮檔內的執行檔為 `Riverwatch.exe`。原始碼分支為 `codex/riverwatch-v31.1`，Godot 4.7.2 Standard 專案位於 `village/project.godot`。
+以上為 Godot 遊戲畫面。開路示範使用種子 60811 的自由練習，敵兵入城畫面由測試腳本在林外放置一名突襲兵，交由遊戲尋路與作戰。
 
-[上一版 V31.0](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.0) 保留教學、AI 代打與歷史紀錄。
+Windows 壓縮檔內的執行檔為 `Riverwatch.exe`。原始碼分支為 `codex/riverwatch-v31.2`，Godot 4.7.2 Standard 專案位於 `village/project.godot`。
+
+[上一版 V31.1](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.1)
 
 ## 歷史版本
 

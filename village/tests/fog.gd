@@ -60,7 +60,10 @@ func fog() -> void:
 		check(not g.graph.open(rect.get_center()),"blocked movement")
 
 func scouting_route(dry:bool) -> void:
-	var g:=S.new()
+	# The 60811 land route is now shorter than its bridge detour. Exercise
+	# both preferences on a sheltered map with a genuine bridge shortcut.
+	var g:=S.new(60816)
+	check(g.land.scout_path.size()<g.land.main_path.size(),"shorter bridge route")
 	g.avoid_bridge=dry
 	# Use a full formation so the defenders at the far bank cannot stop a lone scout.
 	var guards:=[]

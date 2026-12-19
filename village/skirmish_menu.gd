@@ -19,7 +19,7 @@ func open(g:S) -> void:
 	options.mission=0
 	options.practice=false
 	level=g.ai.level
-	load_map(g.land if g.land.side==S.W else S.Map.new(g.land.number))
+	load_map(g.land if g.land.sheltered else S.Map.new(g.land.number,S.W,options.spawn,options.biome))
 
 func load_map(m:S.Map) -> void:
 	digits=str(m.number)

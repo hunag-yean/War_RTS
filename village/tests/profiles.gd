@@ -26,7 +26,8 @@ func _initialize():
 	var scout:=sim.find_red(S.RAIDER)
 	var gate:=sim.add(S.FARM,sim.land.blue.farm)
 	gate.variant=12
-	scout.at=gate.at+Vector2i(1,4)
+	scout.at=gate.at+Vector2i(1,-1)
+	assert(sim.graph.open(scout.at))
 	assert(sim.ai.survey(sim,scout) and sim.ai.counter==4)
 	sim.tick=500
 	assert(sim.ai.recruit_role(sim)==4)

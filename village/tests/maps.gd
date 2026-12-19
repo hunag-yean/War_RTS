@@ -14,6 +14,22 @@ func verify(value:bool, number:int, reason:String) -> void:
 		push_error("%d %s"%[number,reason])
 		failed=true
 
+# A farm at either mouth must still leave the other exit usable. With
+# both mouths sealed, neither a diagonal gap nor a third route may exist.
+func escapes(free:Array,base:Land.Village,blocked:Array) -> bool:
+	var seen:={base.gate:true}
+	var stack:=[base.gate]
+	while stack:
+		var here:Vector2i=stack.pop_back()
+		for delta in Land.DIRS:
+			var cell:Vector2i=here+delta
+			if seen.has(cell) or free[cell.y][cell.x]: continue
+			if blocked.any(func(area):return area.has_point(cell)): continue
+			if not base.yard.has_point(cell): return true
+			seen[cell]=true
+			stack.append(cell)
+	return false
+
 func check_layout(m:Land) -> void:
 	var n:=m.number
 	var free:=m.terrain.duplicate(true)
@@ -51,6 +67,14 @@ func check_layout(m:Land) -> void:
 				verify(free[y][x]==0,n,"overlap at (%s, %s)"%[x,y])
 				free[y][x]=1
 	for base:Land.Village in [m.blue,m.red]:
+		var front:=Rect2i(base.entrance,S.SIZE[S.FARM])
+		var side:=Rect2i(base.alley,S.SIZE[S.FARM])
+		for plot in [front,side]:
+			for x in range(plot.position.x,plot.end.x):
+				for y in range(plot.position.y,plot.end.y):
+					verify(free[y][x]==0,n,"blocked construction site")
+			verify(escapes(free,base,[plot]),n,"one building seals both routes")
+		verify(not escapes(free,base,[front,side]),n,"hole in perimeter")
 		for i in 3:
 			var c:=base.worker(i)
 			verify(free[c.y][c.x]==0,n,"worker access")

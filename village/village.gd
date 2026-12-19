@@ -310,6 +310,7 @@ func refresh_display(dt:float,impacts:Array) -> void:
 	display_origin=offset
 	fx.position=display_origin
 	fx.scale=Vector2.ONE*zoom
+	tiles.reveal_clearings(g.clearings)
 	tiles.update_view(display_origin,zoom,now,enhanced)
 	refresh_actors()
 	field.queue_redraw()
@@ -340,13 +341,17 @@ func avatar_bounds(p:Sim.Piece) -> Rect2:
 		RAIDER: size=Vector2(68,77)
 	return Rect2(foot(p)-Vector2(size.x*.5,size.y),size)
 
-func pick(p:Vector2) -> Sim.Piece:
+func single_cut(shift:bool) -> bool:
+	return action=="fell" or (shift and action in ["","work"] and not filtered(WORKER).is_empty())
+
+func pick(p:Vector2,tree_first:=false) -> Sim.Piece:
 	var best:Sim.Piece
 	var cell:=tile(p)
 	var depth:=-1.0
 	var dist:=INF
 	for a:Sim.Piece in g.things.values():
 		if absi(a.at.x-cell.x)>10 or absi(a.at.y-cell.y)>13 or not g.seen(a): continue
+		if tree_first and a.kind==TREE and a.area.has_point(cell): return a
 		var b:=avatar_bounds(a)
 		if a.kind>=WORKER:
 			if not b.grow(clampf(5/zoom,2,14)).has_point(p): continue
@@ -741,8 +746,11 @@ func draw_world() -> void:
 	surface.draw_set_transform(display_origin,0,Vector2.ONE*zoom)
 	scenery()
 	g.works.draw_roads(self)
-	for cell:Vector2i in g.stumps:
-		if g.sight.visible(cell): sprite(15,Rect2(loc(cell)-Vector2(10,16),Vector2(38,28)))
+	for cell:Vector2i in tiles.clearings:
+		# Leave the middle clear so a column can be read between the stumps.
+		if not g.sight.visible(cell) or g.graph.open(cell):
+			var shift:=Vector2(-4 if (cell.x+cell.y)%3==0 else 17,6)
+			sprite(15,Rect2(loc(cell)+shift-Vector2(10,8),Vector2(23,17)))
 	FrontView.terrain(self)
 	if not atlas: CommandHud.route(self)
 	for e in g.effects:
@@ -782,7 +790,8 @@ func draw_world() -> void:
 				var tex:=frames.get_frame_texture("fall_se",mini(3,int(t*9))) as AtlasTexture
 				surface.draw_texture_rect_region(tex.atlas,body,tex.region,fade)
 			else: Painted.troop(self,e,base,fade,true)
-	var hot:=pick(world(point)) if not atlas and place<0 and FIELD.has_point(point) else null
+	var precise:=single_cut(Input.is_key_pressed(KEY_SHIFT))
+	var hot:=pick(world(point),precise) if not atlas and place<0 and FIELD.has_point(point) else null
 	var visible_world:=Rect2(Vector2.ZERO,WORLD) if atlas else Rect2(world(FIELD.position),FIELD.size/zoom)
 	fronts.begin(g)
 	var marked:={}
@@ -803,6 +812,10 @@ func draw_world() -> void:
 					surface.draw_circle(c,10/zoom,INK)
 					surface.draw_arc(c,9/zoom,0,TAU,18,ink,2/zoom,true)
 					surface.draw_circle(c,4/zoom,ink)
+	if precise and hot and hot.kind==TREE:
+		var plot:=Rect2(Vector2(hot.area.position)*CELL,Vector2(hot.area.size)*CELL)
+		surface.draw_rect(plot,Color(MINT,.16))
+		surface.draw_rect(plot,MINT,false,1.5/zoom)
 	missiles()
 	if refined_art(): fronts.finish(self)
 	for e in g.effects:
@@ -998,6 +1011,8 @@ func hud_map() -> void:
 		draw_rect(Rect2(map_to_overview(Vector2(rect.position)*CELL),MAP.size*Vector2(rect.size)/g.land.side),Color("908579"))
 	if g.land.bridge.has_area() and not g.broken:
 		draw_rect(Rect2(map_to_overview(loc(g.land.bridge.get_center()))-Vector2(5,2),Vector2(10,4)),GOLD)
+	for cell:Vector2i in tiles.clearings:
+		draw_rect(Rect2(map_to_overview(Vector2(cell)*CELL),MAP.size*CELL*2./WORLD),Color("b48a4c"))
 	for a:Sim.Piece in actors:
 		var pos:=map_to_overview(foot(a))
 		if a.kind==TREE: draw_circle(pos,1.65 if g.land.side==Sim.Map.SIDE else 3,Color("23572d"))
@@ -1109,7 +1124,8 @@ func hud_selection() -> void:
 		building_btn(696,FARM,"1")
 		building_btn(851,BARRACKS,"2")
 		building_btn(1006,HALL,"3")
-		button(Rect2(1160,624,108,78),"採集  E","work","採集或維修",action=="work")
+		button(Rect2(1160,624,108,36),"採集  E","work","採集或維修",action=="work")
+		button(Rect2(1160,666,108,36),"單棵伐木","fell","只砍指定樹木，送回後待命",action=="fell")
 	elif guard:
 		panel(Rect2(699,618,202,90),Color("0c1b2be0"))
 		text(Vector2(710,643),"隊形",15,GOLD)
@@ -1162,7 +1178,7 @@ func battle_status() -> String:
 			if reason!="": return reason
 		return build_hint()
 	if action.begins_with("wing_"): return Sim.Coalition.CALLS[int(action.right(1))]
-	if action!="": return {"escort":"護衛","retreat":"撤退","move":"移動","attack":"攻擊","work":"工作","patrol":"巡邏"}.get(action,"")
+	if action!="": return {"escort":"護衛","retreat":"撤退","move":"移動","attack":"攻擊","work":"工作","fell":"單棵伐木","patrol":"巡邏"}.get(action,"")
 	return g.note if g.tick<g.note_time else ""
 
 func hud() -> void:
@@ -1435,10 +1451,10 @@ func _draw() -> void:
 		var symbol:=intent()
 		if symbol and symbol!="移動":
 			var at:Vector2=(point+Vector2(15,14)).min(VIEW-Vector2(77,33))
-			var color:=RED if symbol=="攻擊" else GOLD if symbol in ["採金","伐木"] else MINT
+			var color:=RED if symbol=="攻擊" else GOLD if symbol in ["採金","伐木","單棵"] else MINT
 			panel(Rect2(at,Vector2(72,28)),Color("111c21eb"),color,3)
 			draw_set_transform(at+Vector2(15,14),0,Vector2.ONE*.67)
-			icon({"採金":"gold","伐木":"wood","攻擊":"attack","建造":"build","施工":"build","維修":"build","護衛":"hold"}.get(symbol,"move"),Vector2.ZERO)
+			icon({"採金":"gold","伐木":"wood","單棵":"wood","攻擊":"attack","建造":"build","施工":"build","維修":"build","護衛":"hold"}.get(symbol,"move"),Vector2.ZERO)
 			draw_set_transform(Vector2.ZERO)
 			text(at+Vector2(27,19),symbol,14,color,41)
 
@@ -1454,7 +1470,9 @@ func intent()->String:
 	if not first or first.red or first.banner: return ""
 	if first.kind in [HALL,BARRACKS]: return "集結"
 	if first.kind==FARM: return ""
-	var a:Sim.Piece=pick(world(point))
+	var precise:=single_cut(Input.is_key_pressed(KEY_SHIFT))
+	var a:Sim.Piece=pick(world(point),precise)
+	if action=="fell" or (precise and a and a.kind==TREE): return "單棵"
 	if action=="attack" or (a and a.red): return "攻擊"
 	if a and filtered(WORKER):
 		if a.kind==TREE: return "伐木"
@@ -1899,6 +1917,8 @@ func activate(key:String) -> void:
 		"patrol":
 			if filtered(GUARD).is_empty(): g.alert("未選取盾衛")
 			else: action=key
+		"fell":
+			if filtered(WORKER): action=key
 		"move","attack","work":
 			if key=="work" and filtered(WORKER).is_empty(): selected=ids(WORKER)
 			if selected.is_empty(): g.alert("未選取部隊")
@@ -1998,7 +2018,18 @@ func command(append:=false) -> void:
 	if action.begins_with("wing_"):
 		signal_ally(tile(p))
 		return
-	var target:=pick(p)
+	var precise:=single_cut(append)
+	var target:=pick(p,precise)
+	if action=="fell" or (precise and target and target.kind==TREE):
+		if not target or target.kind!=TREE:
+			g.alert("目標不是樹木")
+			return
+		g.order(filtered(WORKER),target.at,target.id,true)
+		save_delay=.4
+		tag_pos=p
+		tag_time=.76
+		cancel()
+		return
 	if action=="escort":
 		if g.field_orders.protect(g,filtered(GUARD),target):
 			cancel()
