@@ -68,7 +68,7 @@ func verify() -> void:
 	await press("layout")
 	check(v.classic and g.plans.size()==1,"return to left panel")
 	v.selected=[1]
-	await press("train")
+	await press("role_0")
 	check(g.things[1].queue==1,"training")
 	await press("refund")
 	check(g.things[1].queue==0,"refund")

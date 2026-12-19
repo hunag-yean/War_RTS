@@ -60,13 +60,12 @@ func exercise():
 	v.activate("play")
 	v.activate("fold")
 	v.selected=[1]
-	v.activate("repeat")
-	v.activate("batch")
+	v.activate("train")
 	var hall:Sim.Piece=v.g.things[1]
 	var foe:Sim.Piece=v.g.add(Sim.RAIDER,hall.area.position+Vector2i(4,-1))
 	foe.task="raid"
 	v._process(Sim.STEP)
-	check(hall.repeating and hall.trained==1 and not v.g.incidents.is_empty(),"queue and alarm fixture")
+	check(not hall.repeating and hall.queue==1 and hall.trained==1 and not v.g.incidents.is_empty(),"queue and alarm fixture")
 	v.activate("save")
 	expected=Save.capture(v).duplicate(true)
 	v.pending_save=v.saves.latest(v)

@@ -32,27 +32,24 @@ func labour() -> void:
 func production() -> void:
 	var g:=S.new()
 	var hall:S.Piece=g.things[1]
-	g.recruit(hall,false,5)
-	check(hall.queue==1 and g.gold==225,"batch respects population")
+	for once in 5: g.recruit(hall)
+	check(hall.queue==1 and g.gold==225,"repeated clicks respect population")
 	g.recruit(hall,true)
 	g.add(S.FARM,g.land.blue.farm)
 	var camp:=g.add(S.BARRACKS,g.land.blue.camp)
 	g.refresh_graph()
-	g.recruit(camp,false,5)
-	check(camp.queue==3 and g.gold==40 and g.wood==180,"batch respects costs")
+	for once in 5: g.recruit(camp)
+	check(camp.queue==3 and g.gold==40 and g.wood==180,"repeated clicks respect costs")
 	g.gold=1000
-	g.recruit(camp,false,5)
+	for once in 5: g.recruit(camp)
 	check(camp.queue==5 and g.gold==840,"queue limit")
 	while camp.queue>0: g.recruit(camp,true)
-	camp.repeating=true
-	g.gold=0
-	for i in 5: g.step()
-	check(camp.queue==0 and g.gold==0,"no free reinforcements")
 	g.gold=160
 	for i in 50: g.step()
-	check(camp.queue==1 and g.recruited==1 and g.gold==0,"automatic training and resupply")
-	g.recruit(camp,true)
-	check(camp.queue==0 and g.gold==80 and not camp.repeating,"cancel automatic training")
+	check(camp.queue==0 and g.recruited==0 and g.gold==160,"no automatic training")
+	g.recruit(camp)
+	for i in 50: g.step()
+	check(camp.queue==0 and g.recruited==1 and g.gold==80,"one click, one recruit")
 
 func _initialize():
 	labour()

@@ -177,26 +177,16 @@ static func pulses(v,overview:bool) -> void:
 			v.ellipse(at,Vector2(30,18)*(1.+t),Color(col,.66-.57*t),1.7)
 
 static func production(v,b:S.Piece) -> void:
-	var kind:=S.WORKER if b.kind==S.HALL else S.GUARD
-	var duration:int=S.TIMES[kind] if b.kind==S.HALL else S.Corps.TIME[b.first_role()]
-	v.button(Rect2(697,622,186,80),"","train","訓練 1 名　T")
-	v.sprite(8 if kind==S.WORKER else 1,Rect2(704,636,50,52))
-	v.text(Vector2(758,654),"訓練"+("農民" if kind==S.WORKER else (S.Corps.RED if v.g.rules.clan else S.Corps.BLUE)[b.variant])+"  "+v.controls.label("T"),15,v.CREAM)
-	v.text(Vector2(758,680),"%d 金 %d 木"%v.g.train_cost(b),13,GOLD)
-	v.button(Rect2(892,622,109,38),"批量 ×5","batch","依資源和人口，最多補到 5 名",false,15)
-	v.button(Rect2(892,665,109,37),"連訓開啟" if b.repeating else "連訓關閉","repeat","佇列空時自動支付一名",b.repeating,14)
-	v.panel(Rect2(1010,622,151,80),CARD)
-	var line:="每名 %d 秒"%duration
-	if b.queue:
-		line="剩 %d 秒"%maxi(0,ceili(duration-b.trained*S.STEP))
-		if v.g.pop()>v.g.cap(): line="等待人口"
-		elif b.trained>=duration*5: line="出口受阻"
-	elif b.repeating: line="等待人口" if v.g.pop()>=v.g.cap() else "等待資源或排程"
-	v.text(Vector2(1011,646),"佇列  %d / 5"%b.queue,15,v.CREAM,149)
-	v.draw_rect(Rect2(1025,657,120,6),Color("304556"))
-	v.draw_rect(Rect2(1025,657,120*minf(1.,b.trained*S.STEP/duration),6),MINT)
-	v.text(Vector2(1011,688),line,14,SOFT,149)
-	v.button(Rect2(1170,622,98,80),"拆除","demolish","確認後拆除此建築",false,15)
+	var roles:=S.Industry.roles(v.g,b)
+	var width:=mini(112,370/roles.size())
+	for i in roles.size():
+		var role:int=roles[i]
+		var x:=695+width*i
+		v.button(Rect2(x,622,width-4,81),"","role_"+str(role),S.Corps.hint(v.g,b,role))
+		S.Corps.portrait(v,b,role,Rect2(x+width*.5-24,629,44,42))
+		v.text(Vector2(x,693),S.Corps.label(v.g,b,role),13,v.MUTED if S.Industry.need(v.g,role) else v.CREAM,width-4)
+	v.button(Rect2(1071,622,93,81),"生產 K","corps")
+	v.button(Rect2(1170,622,98,81),"拆除","demolish","拆除後回收部分資源",false,15)
 
 # Draw only the lead unit's route through explored cells. Occupants may force detours.
 static func route(v) -> void:
@@ -212,7 +202,10 @@ static func route(v) -> void:
 	var dry:=g.detour(p)
 	var dest:=p.home if p.task=="secure" else p.goal
 	var f:S.Flow
-	if target and g.seen(target):
+	if p.flying():
+		if target and g.seen(target): dest=target.area.get_center()
+		if not g.land.bounds.has_point(dest): return
+	elif target and g.seen(target):
 		f=g.route(target.area,false,dry)
 	elif p.task=="scout":
 		var next:=g.scout_waypoint(p)
@@ -222,11 +215,11 @@ static func route(v) -> void:
 		f=g.route(Rect2i(g.land.red.hall,S.SIZE[S.HALL]),false,dry)
 	elif p.intercept!=S.INVALID and g.graph.open(p.intercept): f=g.route(Rect2i(p.intercept,Vector2i.ONE),true,dry)
 	elif g.graph.open(dest): f=g.route(Rect2i(dest,Vector2i.ONE),true,dry)
-	if not f: return
+	if not f and not p.flying(): return
 	var cell:=p.at
 	var path:=PackedVector2Array([v.foot(p)])
 	for j in g.land.side*2:
-		var next:=f.downhill(cell,{},{})
+		var next:=f.downhill(cell,{},{}) if f else cell+(dest-cell).sign()
 		if next==cell or not g.sight.explored[next.y*g.land.side+next.x]: break
 		cell=next
 		path.append(v.loc(cell))
@@ -237,7 +230,7 @@ static func route(v) -> void:
 	v.surface.draw_polyline(path,Color("0b1e25a0"),4,true)
 	v.surface.draw_polyline(path,tint,1.6,true)
 	for i in range(1,path.size(),2): v.surface.draw_circle(path[i],3,tint)
-	if f.distance_at(cell)==0: v.ellipse(path[-1],Vector2(12,8),tint,2)
+	if (f and f.distance_at(cell)==0) or (not f and cell==dest): v.ellipse(path[-1],Vector2(12,8),tint,2)
 	if p.task=="patrol":
 		for end:Vector2i in [p.goal,p.home]:
 			if not g.sight.visible(end): continue

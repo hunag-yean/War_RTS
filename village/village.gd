@@ -295,7 +295,7 @@ func _process(dt: float) -> void:
 			save_game()
 	var voice:Sim.Piece=g.forces.get(selected[0]) if selected else null
 	audio.clan=g.rules.clan
-	audio.speaker=(11 if voice.kind==WORKER else voice.variant) if voice and not voice.red and voice.kind>=WORKER else -1
+	audio.speaker=(11 if voice.kind==WORKER else (12 if voice.flying() else voice.variant)) if voice and not voice.red and voice.kind>=WORKER else -1
 	audio.mix(g,Rect2(world(FIELD.position),FIELD.size/zoom),dt,muted or atlas)
 	tag_time=maxf(0,tag_time-dt)
 	refresh_display(delta,impacts)
@@ -339,6 +339,7 @@ func avatar_bounds(p:Sim.Piece) -> Rect2:
 		WORKER: size=Vector2(49,59) if p.red else Vector2(47,58)
 		GUARD: size=Vector2(77,76)
 		RAIDER: size=Vector2(68,77)
+	if p.flying(): return Rect2(foot(p)-Vector2(51,112),Vector2(102,69))
 	return Rect2(foot(p)-Vector2(size.x*.5,size.y),size)
 
 func single_cut(shift:bool) -> bool:
@@ -518,6 +519,19 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 	var enemy:=p.red
 	var natural:=p.kind in [TREE,MINE]
 	var r:=Vector2(b.size.x*.42,b.size.y*(.145 if p.kind>=WORKER else .13))
+	if p.flying():
+		shadow(pt,Vector2(32,10))
+		var lifted:=pt-Vector2(0,78+3*sin(2.6*(g.tick*.2+elapsed)+p.id))
+		surface.draw_set_transform(display_origin,0,Vector2.ONE*zoom)
+		Sim.Corps.draw(self,p,pt,tone)
+		if chosen or hot:
+			ellipse(lifted,Vector2(54,38),RED if enemy else MINT,2.)
+		if chosen or hot or p.hp<p.total:
+			var meter:=Rect2(lifted-Vector2(27,44),Vector2(54,5))
+			surface.draw_rect(meter.grow(1.5),INK)
+			meter.size.x*=float(p.hp)/p.total
+			surface.draw_rect(meter,RED if enemy else MINT)
+		return
 	if royal_style:
 		if p.kind<WORKER or not gait.active(self): Royal.ground(self,p,pt,b.size)
 	else: shadow(pt-Vector2(0,r.y*.56),r)
@@ -600,7 +614,7 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 		var bar:=Rect2(pt.x-w*.5,maxf(world(FIELD.position).y+6,b.position.y-6),w,4 if small else 6)
 		var f:=float(p.hp)/p.total
 		if p.queue:
-			var delay:int=Sim.RED_TIME if p.red and p.kind==BARRACKS else (Sim.TIMES[WORKER] if p.kind==HALL else Sim.Corps.TIME[p.first_role()])
+			var delay:int=Sim.RED_TIME if p.red and p.kind!=HALL else (Sim.TIMES[WORKER] if p.kind==HALL else Sim.Corps.TIME[p.first_role()])
 			f=float(p.trained)/(5*delay)
 		elif p.progress<1: f=p.progress
 		if refined_art() and p.kind>=WORKER:
@@ -708,7 +722,9 @@ func refresh_actors() -> void:
 	if not preview:
 		for memory:Sim.Piece in g.known.values():
 			if not g.sight.sees(memory.area): actors.append(memory)
-	actors.sort_custom(func(a,b):return (a.at.y+.5 if a.kind>=WORKER else a.area.end.y)<(b.at.y+.5 if b.kind>=WORKER else b.area.end.y))
+	actors.sort_custom(func(a,b):
+		if a.flying()!=b.flying(): return b.flying()
+		return (a.at.y+.5 if a.kind>=WORKER else a.area.end.y)<(b.at.y+.5 if b.kind>=WORKER else b.area.end.y))
 
 	# A logger working at the side of a tree should not disappear behind its crown.
 	if action_preview and royal_style:
@@ -725,13 +741,14 @@ func refresh_actors() -> void:
 func missiles() -> void:
 	for shot:Array in g.shots:
 		var t:=clampf((g.tick+elapsed/Sim.STEP-shot[2])/shot[3],0,1)
-		var a:=loc(shot[0])-Vector2(0,53 if shot[7]==4 else 36)
-		var b:=loc(shot[1])-Vector2(0,25)
+		var a:=loc(shot[0])-Vector2(0,74 if shot[7]==Sim.Corps.AIR else (53 if shot[7]==4 else 36))
+		var victim:Sim.Piece=g.forces.get(shot[5])
+		var b:=loc(shot[1])-Vector2(0,75 if victim and victim.flying() else 25)
 		var rise:=70. if shot[7]==4 else 18.
 		var pt:=a.lerp(b,t)-Vector2(0,4*rise*t*(1-t))
 		if not g.sight.visible(tile(pt+Vector2(0,24))): continue
 		var d:=(b-a-Vector2(0,4*rise*(1-2*t))).normalized()
-		if shot[7] in [1,8]:
+		if shot[7] in [1,8,Sim.Corps.AIR]:
 			surface.draw_line(pt-d*19,pt,INK,4,true)
 			surface.draw_line(pt-d*18,pt,Color("ebd19b"),1.8,true)
 			surface.draw_colored_polygon([pt+d*4,pt-d*5+d.orthogonal()*3,pt-d*5-d.orthogonal()*3],Color.WHITE)
@@ -780,6 +797,13 @@ func draw_world() -> void:
 			elif royal_style: Ranks.site(self,e.red!=g.rules.clan,15,Rect2(base.x-w*.5,base.y-w*.68,w,w*.68),fade)
 			else: house(5,Rect2(base.x-w*.5,base.y-w*.68,w,w*.68),fade)
 		if e.style=="fall":
+			if e.kind>=GUARD and e.get("variant",0)==Sim.Corps.AIR:
+				var impact:=loc(e.pos)-Vector2(0,78*(1-t*t))
+				var roll:=t*t*1.23*(-1 if e.red else 1)
+				surface.draw_set_transform(display_origin+impact*zoom,roll,Vector2.ONE*zoom)
+				Sim.Corps.airship(surface,e.red!=g.rules.clan,Rect2(-50,-32,100,65),fade)
+				surface.draw_set_transform(display_origin,0,Vector2.ONE*zoom)
+				continue
 			if not gait.active(self): ellipse(base,Vector2(22,7),Color(.17,.1,.08,.5*(1-t)))
 			if Actions.falling(self,e,loc(e.pos),t,fade): continue
 			var body:=Rect2(base-Vector2(30,28),Vector2(60,32))
@@ -1057,11 +1081,15 @@ func hud_selection() -> void:
 	var work:=filtered(WORKER).size()
 	var guard:=filtered(GUARD).size()
 	var title:String=Sim.RED_NAMES[k] if p.red else Sim.NAMES[k]
+	if k==FARM: title=Sim.Industry.building_name(g,p)
+	if k>=GUARD: title=(Sim.Corps.RED if p.red!=g.rules.clan else Sim.Corps.BLUE)[p.variant]
 	if selected.size()>1:
 		title=("混合部隊" if work and guard else title)+" × %d"%selected.size()
 	panel(Rect2(215,624,77,76),SLATE)
 	var face_rect:=Rect2(219,628,69,68)
-	if k<=MINE: show_house(k,face_rect,p.red)
+	if k==FARM and p.variant: Sim.Industry.render(self,p.variant,face_rect,Color.WHITE,p.red)
+	elif k>=GUARD: Sim.Corps.icon(self,p.variant,p.red!=g.rules.clan,face_rect)
+	elif k<=MINE: show_house(k,face_rect,p.red)
 	elif p.red!=g.rules.clan and k!=TREE:
 		var frames:SpriteFrames=PEON if k==WORKER else ENEMY
 		var a:=frames.get_frame_texture("idle_se",0) as AtlasTexture
@@ -1095,7 +1123,7 @@ func hud_selection() -> void:
 		button(Rect2(932,632,196,62),"進攻主堡  X" if g.keep_found else "尋找敵營  X","assault","盾衛沿路迎敵")
 		return
 	if k<=BARRACKS:
-		desc=["訓練農民","人口 +6","訓練盾衛"][k]
+		desc=g.works.state(g,p) if Sim.Industry.producer(g,p) else ("人口 +6" if not p.variant else title)
 		if p.progress<1: desc="施工 %d%%"%floori(p.progress*100)
 		elif p.queue: desc="訓練中 × %d"%p.queue if g.pop()<=g.cap() else "人口不足，訓練暫停"
 	elif k==MINE or k==TREE: desc="剩餘資源"
@@ -1117,9 +1145,9 @@ func hud_selection() -> void:
 			text(Vector2(479,648),"施工進度",15,MUTED)
 			draw_rect(Rect2(479,660,170,12),SLATE)
 			draw_rect(Rect2(479,660,170*p.progress,12),GOLD)
-		else:
-			text(Vector2(479,650),"集結點" if k!=FARM else "增加 6 人上限",15,MUTED)
-		if p.queue: button(Rect2(479,665,174,32),"退回一名並停連訓" if p.repeating else "取消一名並退款","refund","",false,14)
+		elif g.owns_producer(p):
+			text(Vector2(479,649),"生產　%d / 5　%s"%[p.queue,g.works.state(g,p)],14,CREAM)
+			Sim.Corps.queue_strip(self,p,Vector2(477,660),36)
 	if work:
 		building_btn(696,FARM,"1")
 		building_btn(851,BARRACKS,"2")
@@ -1145,7 +1173,7 @@ func hud_selection() -> void:
 			button(Rect2(1078,666,179,40),"進攻主堡  X" if g.keep_found else "尋找敵營  X","assault","盾衛前往敵營，沿路迎敵")
 		else: button(Rect2(1078,666,179,40),"建造兵營  B","barracks")
 	elif k<=BARRACKS:
-		if k!=FARM and p.progress>=1:
+		if g.owns_producer(p):
 			CommandHud.production(self,p)
 			return
 		elif p.progress<1 or p.hp<p.total:
@@ -1281,7 +1309,7 @@ func modal() -> void:
 		Sim.Industry.panel(self)
 		return
 	if confirm=="corps":
-		Sim.Corps.menu(self,g.things[selected[0]])
+		Sim.Corps.menu(self,g.things.get(selected[0]) if selected else null)
 		return
 	if confirm=="options":
 		deck.menu(self)
@@ -1468,7 +1496,7 @@ func intent()->String:
 	if not selected: return ""
 	var first:Sim.Piece=g.forces.get(selected[0])
 	if not first or first.red or first.banner: return ""
-	if first.kind in [HALL,BARRACKS]: return "集結"
+	if Sim.Industry.producer(g,first): return "集結"
 	if first.kind==FARM: return ""
 	var precise:=single_cut(Input.is_key_pressed(KEY_SHIFT))
 	var a:Sim.Piece=pick(world(point),precise)
@@ -1744,12 +1772,16 @@ func activate(key:String) -> void:
 	if (key=="industry" or (key=="setup" and started and primary and not primary.red and (primary.kind<=BARRACKS or primary.kind==WORKER))) and confirm=="" and g.result=="":
 		confirm="industry"
 		return
-	if confirm=="corps" and key.begins_with("role_"):
-		for id in filtered(BARRACKS): g.forces[id].variant=int(key.trim_prefix("role_"))
-		g.alert((Sim.Corps.RED if g.rules.clan else Sim.Corps.BLUE)[primary.variant])
-		cancel()
+	if confirm in ["","corps"] and key.begins_with("role_"):
+		var role:=key.trim_prefix("role_")
+		if role.is_valid_int() and role.to_int()>=0: g.works.schedule(g,selected,"train",role.to_int())
 		return
-	if key=="corps" and confirm=="" and primary and primary.kind==BARRACKS and primary.progress>=1 and not primary.red:
+	if confirm in ["","corps"] and key.begins_with("cancel_job_"):
+		var slot:=int(key.trim_prefix("cancel_job_"))
+		if Input.is_key_pressed(KEY_SHIFT): g.promote_recruit(primary,slot)
+		else: g.cancel_recruit(primary,slot)
+		return
+	if key=="corps" and confirm=="" and g.owns_producer(primary):
 		confirm="corps"
 		return
 	if key=="yes":
@@ -1930,8 +1962,7 @@ func activate(key:String) -> void:
 					p.stop()
 					if key=="hold": p.task="hold"
 			g.alert("原地防禦" if key=="hold" else "已停止")
-		"train","refund","batch","repeat":
-			if primary and primary.kind in [HALL,BARRACKS]: g.works.schedule(g,filtered(primary.kind),key)
+		"train","refund": g.works.schedule(g,selected,key)
 		"demolish":
 			if primary and not primary.red and not primary.banner and primary.kind<=BARRACKS: confirm="demolish"
 		"defend":

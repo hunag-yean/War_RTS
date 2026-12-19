@@ -74,8 +74,10 @@ class Piece:
 	var escort:=0
 	var leash:=-1
 	var refuge_until:=0
+	func flying()->bool:
+		return kind>=GUARD and variant==Corps.AIR
 	func first_role()->int:
-		return recruits[0] if recruits else variant
+		return recruits[0] if recruits else 0
 	var trained := 0
 	var repeating:=false
 	var rally := INVALID
@@ -135,6 +137,7 @@ var terrain: Array = []
 var revision:=0
 var graph: Flow
 var occupied := {}
+var airspace:={}
 var fields := {}
 var effects: Array = []
 var shots:Array=[]
@@ -439,7 +442,7 @@ func site_problem(k: int, corner: Vector2i, red:=false,skip:=-1,special:=0) -> S
 		if p.kind < WORKER:
 			if p.area.intersects(site): return "位置已佔用"
 			if p.kind==MINE and p.area.grow(1).intersects(site): return "金礦入口需保持暢通"
-		elif site.has_point(p.at) or site.has_point(p.prev):
+		elif not p.flying() and (site.has_point(p.at) or site.has_point(p.prev)):
 			return "有單位佔用"
 	return ""
 
@@ -448,7 +451,7 @@ func unlocked(k:int,special:int)->bool:
 	if not special: return k in [HALL,FARM,BARRACKS]
 	if k!=FARM or special not in Industry.BUILD: return false
 	if special in [3,4,5]: return tech[0]
-	if special in [6,11,12,15]: return tech[3]
+	if special in [6,11,12,15,Industry.PORT]: return tech[3]
 	return true
 
 func plan_name(job:Dictionary)->String:
@@ -572,39 +575,48 @@ func build(k: int, corner: Vector2i, ids: Array, special:=0) -> bool:
 	alert("開始建造"+(Industry.title(special,rules.clan) if special else NAMES[k]),"build")
 	return true
 
-func train_cost(b:Piece)->Array:
-	return COST[WORKER] if b.kind==HALL else Corps.PRICE[b.variant]
+func train_cost(b:Piece,role:int)->Array:
+	return COST[WORKER] if b.kind==HALL else Corps.PRICE[role]
 
-func train_payment(b:Piece,m:int,role:=-1)->void:
-	var price:Array=Corps.PRICE[role] if b.kind==BARRACKS and role>=0 else train_cost(b)
+func train_payment(b:Piece,m:int,role:int)->void:
+	var price:=train_cost(b,role)
 	gold-=m*price[0]
 	wood-=m*price[1]
 
-func recruit(b: Piece, cancel:=false, requested:=1, quiet:=false) -> void:
-	if not b or not things.has(b.id) or b.red or not b.kind in [HALL,BARRACKS] or b.progress<1: return
-	var k:=WORKER if b.kind==HALL else GUARD
+func owns_producer(b:Piece)->bool:
+	return b and forces.get(b.id)==b and not b.red and not b.banner and b.progress>=1 and Industry.producer(self,b)
+
+func cancel_recruit(b:Piece,index:int)->void:
+	if not owns_producer(b) or index<0 or index>=b.recruits.size(): return
+	train_payment(b,-1,b.recruits.pop_at(index))
+	if index==0: b.trained=0
+	b.queue=b.recruits.size()
+	alert("已取消訓練，費用已退回")
+
+func promote_recruit(b:Piece,index:int)->void:
+	# Move a waiting order one place forward without displacing active work.
+	if not owns_producer(b) or index<2 or index>=b.recruits.size(): return
+	var role:int=b.recruits.pop_at(index)
+	b.recruits.insert(index-1,role)
+
+func recruit(b:Piece,cancel:=false,role:=-1)->void:
+	if not owns_producer(b): return
 	if cancel:
-		b.repeating=false
-		if b.queue>0:
-			b.queue-=1
-			train_payment(b,-1,b.recruits.pop_back() if b.recruits else b.variant)
-			if b.queue==0: b.trained=0
-			alert("已退回一名訓練的費用，連續訓練已關")
+		cancel_recruit(b,b.queue-1)
 		return
-	if b.kind==BARRACKS and Industry.need(self,b.variant)!="":
-		if not quiet: alert("需要"+Industry.need(self,b.variant))
+	var options:=Industry.roles(self,b)
+	if role==-1: role=options[0]
+	if role not in options:
+		alert("此建築無法訓練該兵種")
 		return
-	var added:=0
-	while added<requested and b.queue<5 and pop()<cap() and gold>=train_cost(b)[0] and wood>=train_cost(b)[1]:
-		train_payment(b,1)
-		b.recruits.append(b.variant)
-		b.queue+=1
-		added+=1
-	if quiet: return
-	if added: alert("已排入 %d 名%s"%[added,NAMES[k] if k==WORKER else (Corps.RED if rules.clan else Corps.BLUE)[b.variant]],"build")
-	elif pop()>=cap(): alert("人口已滿" if cap()<GAME_LIMIT else "人口已達上限")
+	var missing:=Industry.need(self,role)
+	if missing: alert("需要"+missing)
 	elif b.queue>=5: alert("訓練佇列已滿")
-	else: alert("訓練資源不足")
+	elif pop()>=cap(): alert("人口已滿" if cap()<GAME_LIMIT else "人口已達上限")
+	elif Industry.buy(self,train_cost(b,role)):
+		b.recruits.append(role)
+		b.queue=b.recruits.size()
+		alert("已排入"+Corps.label(self,b,role),"build")
 
 func jobs() -> Dictionary:
 	var roster:={MINE:[],TREE:[],"idle":[],"build":[],"other":[]}
@@ -680,12 +692,17 @@ func report_attack(target:Piece) -> void:
 		warning_tick=tick
 		cue("warning")
 
+func can_hit(p:Piece,q:Piece)->bool:
+	if not q.flying(): return true
+	if p.kind==FARM: return p.variant in [7,8,15]
+	return p.kind>=GUARD and p.variant in [1,5,6,8,Corps.AIR]
+
 func closest(p: Piece, kind: int, radius:=W+H) -> Piece:
 	var best: Piece
 	var dist:=radius+1
 	for q: Piece in (things if kind in [MINE,TREE] else forces).values():
 		if kind<=BARRACKS and q.red!=p.red: continue
-		if q.kind!=kind or q.progress<1 or q.hp<=0: continue
+		if q.kind!=kind or q.progress<1 or q.hp<=0 or not can_hit(p,q): continue
 		if not p.red and not seen(q): continue
 		if p.red and kind in [TREE,MINE] and q.near(land.red.center)>q.near(land.blue.center): continue
 		var d:=q.near(p.at)
@@ -733,24 +750,28 @@ func order(ids: Array, cell: Vector2i, target_id:=0, single_tree:=false) -> void
 	var target: Piece=things.get(target_id)
 	if target and not seen(target): return
 	# Ground orders into fog should not reveal whether the clicked cell is occupied.
-	if not target and not sight.visible(cell) and not graph.open(cell):
+	var airborne:=ids.any(func(id):
+		var unit:Piece=forces.get(id)
+		return unit and (unit.flying() or Industry.facility(self,unit)==Industry.PORT))
+	if not airborne and not target and not sight.visible(cell) and not graph.open(cell):
 		cell=destination(cell,{},avoid_bridge)
 	var troops: Array[Piece]=[]
 	var surround:Array=spaces(target.area,true) if target and target.red and ids.size()>1 else []
 	for id in ids:
 		var p: Piece=things.get(id)
 		if not p or p.red or p.banner: continue
-		if p.kind in [HALL,BARRACKS] and graph.open(cell):
+		if Industry.producer(self,p) and (graph.open(cell) or (Industry.facility(self,p)==Industry.PORT and land.bounds.has_point(cell))):
 			p.rally=cell
 			alert("集結點已設定")
 		if not p.kind in [WORKER,GUARD]: continue
 		if target and target.red:
+			if not can_hit(p,target): continue
 			cue("attack")
 			p.stop()
 			p.target=target.id
 			p.goal=target.at
 			p.task="attack"
-			if not surround.is_empty() and p.kind==GUARD:
+			if not surround.is_empty() and p.kind==GUARD and not p.flying():
 				var first:=0
 				for i in surround.size():
 					if surround[i].distance_squared_to(p.at)<surround[first].distance_squared_to(p.at): first=i
@@ -770,9 +791,9 @@ func order(ids: Array, cell: Vector2i, target_id:=0, single_tree:=false) -> void
 			p.single_tree=selective
 			p.target=target.id
 			p.task="return" if p.cargo and target.kind==HALL and target.progress>=1 and target.hp==target.total else "build"
-		elif graph.open(cell) or target:
+		elif graph.open(cell) or target or p.flying():
 			troops.append(p)
-	if troops.is_empty() and not target and not graph.open(cell):
+	if not airborne and troops.is_empty() and not target and not graph.open(cell):
 		alert("目的地無法通行")
 	arrange(troops,cell,"move")
 	cue("order")
@@ -789,7 +810,7 @@ func deploy(ids:Array,cell:Vector2i,mode:String,append:=false) -> int:
 	if troops.is_empty():
 		alert("未選取盾衛")
 		return 0
-	if mode!="aid" and sight.visible(cell) and not graph.open(cell):
+	if mode!="aid" and sight.visible(cell) and not graph.open(cell) and not troops.any(func(t):return t.flying()):
 		alert("此處無法通行")
 		return 0
 	var sent:=arrange(troops,cell,mode,append and mode=="advance")
@@ -807,7 +828,7 @@ func layout(troops:Array[Piece],cell:Vector2i,preview:=false) -> Array:
 	for i in positions.size():
 		var where:Vector2i=positions[i]
 		if preview and not sight.visible(where): continue
-		var d:=destination(where,taken,avoid_bridge)
+		var d:=air_slot(where,taken,troops[i].id) if troops[i].flying() else destination(where,taken,avoid_bridge)
 		if preview and (d==INVALID or not sight.visible(d)): continue
 		positions[i]=d
 		if d!=INVALID: taken[d]=true
@@ -823,7 +844,7 @@ func arrange(troops:Array[Piece],cell:Vector2i,mode:String,append:=false) -> int
 		if d==INVALID: continue
 		var p:=troops[i]
 		if append and p.waypoints.size()>=12: continue
-		if mode!="move":
+		if mode!="move" and not p.flying():
 			if mode=="patrol" and p.at.distance_squared_to(d)<=2: continue
 			var path:=route(Rect2i(center if center!=INVALID else d,Vector2i.ONE),true,detour(p))
 			if path.distance_at(p.at)==Flow.INF_COST or path.distance_at(d)==Flow.INF_COST: continue
@@ -832,7 +853,7 @@ func arrange(troops:Array[Piece],cell:Vector2i,mode:String,append:=false) -> int
 			p.waypoints.append([d,center,mode])
 			continue
 		move(p,d)
-		p.column=center
+		p.column=INVALID if p.flying() else center
 		p.pace=pace
 		p.task=mode
 	return sent
@@ -962,31 +983,40 @@ func red_strategy() -> void:
 	if pop(true)>=cap(true): return
 	if laborers<(5 if rules.style==1 else (4 if outpost else 3)) and keep.queue==0 and red_gold>=COST[WORKER][0]:
 		red_gold-=COST[WORKER][0]
+		keep.recruits=[0]
 		keep.queue=1
 		return
-	if not camp or camp.progress<1 or camp.queue>0 or army>=limit: return
-	var role:int=ai.recruit_role(self)
-	if arena.scene>=0: role=arena.red_pick(self,role)
+	if army>=limit: return
+	var role:int=arena.red_pick(self,ai.recruit_role(self))
+	var producer:Piece=arena.red_ready(self,role)
+	if not producer: return
 	var price:Array=Corps.PRICE[role] if role else RED_COST
 	if red_gold>=price[0] and red_wood>=price[1]:
-		camp.variant=role
 		red_gold-=price[0]
 		red_wood-=price[1]
-		camp.queue=1
+		producer.recruits=[role]
+		producer.queue=1
+
+func training_exits(b:Piece,role:int)->Array[Vector2i]:
+	if role!=Corps.AIR: return spaces(b.area,true)
+	# Take off from the roof even if the ground around the port is blocked.
+	return cells(b.area).filter(func(c):return not airspace.has(c))
 
 func red_train(b:Piece) -> void:
-	if not b.queue or pop(true)>cap(true): return
+	if not b.queue or b.progress<1 or pop(true)>cap(true): return
+	var soldier:=b.kind!=HALL
+	var role:=b.first_role()
 	b.trained+=1
-	var soldier:=b.kind==BARRACKS
 	if b.trained<(RED_TIME if soldier else TIMES[WORKER])*5: return
-	var exits:=spaces(b.area,true)
+	var exits:=training_exits(b,role)
 	if exits.is_empty(): return
 	var a:=add(RAIDER if soldier else WORKER, exits.back(),true)
 	b.trained=0
 	b.queue=0
+	b.recruits.clear()
 	if soldier:
 		red_trained+=1
-		if b.variant: equip(a,b.variant)
+		if role: equip(a,role)
 		var goal:=destination(land.red.rank(garrison_index%12),{})
 		garrison_index+=1
 		if goal!=INVALID: move(a,goal)
@@ -1008,7 +1038,7 @@ func victory() -> void:
 	cue("won")
 	for a:Piece in forces.values():
 		if not a.red: continue
-		if a.kind>=WORKER: occupied.erase(a.at)
+		if a.kind>=WORKER: (airspace if a.flying() else occupied).erase(a.at)
 		else: effect(a,"",Color.WHITE,"ruin",14)
 		things.erase(a.id)
 		forces.erase(a.id)
@@ -1023,7 +1053,7 @@ func destroy(p: Piece, demolish:=false) -> void:
 	exhausted.erase(p.id)
 	if p.kind==GUARD and not p.red and not p.banner: record_strength()
 	if p.kind>=WORKER:
-		occupied.erase(p.at)
+		(airspace if p.flying() else occupied).erase(p.at)
 		effect(p,"",Color.WHITE,"fall",9)
 		effects.back().variant=p.variant
 		if p.red:
@@ -1357,13 +1387,12 @@ func resume_work(p:Piece) -> void:
 	elif p.cargo: p.task="return"
 
 func train(b: Piece) -> void:
-	if b.repeating and b.queue==0 and tick%5==0: recruit(b,false,1,true)
-	if b.queue==0 or b.progress<1 or pop()>cap(): return
+	if not b.queue or not owns_producer(b) or pop()>cap(): return
 	var kind:=WORKER if b.kind==HALL else GUARD
 	b.trained+=1
 	var role:=b.first_role()
 	if b.trained < (TIMES[kind] if kind==WORKER else Corps.TIME[role])*5: return
-	var exits:=spaces(b.area,true)
+	var exits:=training_exits(b,role)
 	if exits.is_empty(): return
 	var pos: Vector2i=exits.back()
 	for c in exits:
@@ -1373,11 +1402,11 @@ func train(b: Piece) -> void:
 	if kind==GUARD:
 		equip(p,role)
 		if chapter.id==1: chapter.stage=mini(2,chapter.stage+1)
-	if b.recruits: b.recruits.pop_front()
+	b.recruits.pop_front()
 	b.trained=0
 	b.queue-=1
 	recruited+=1
-	if b.rally!=INVALID and graph.open(b.rally):
+	if b.rally!=INVALID and (p.flying() or graph.open(b.rally)):
 		move(p,b.rally)
 	alert(((Corps.RED if rules.clan else Corps.BLUE)[role] if kind==GUARD else NAMES[kind])+"已就緒","ready")
 
@@ -1409,7 +1438,7 @@ func enemy_target(p: Piece) -> Piece:
 	var far:=100000
 	for q: Piece in (nearby(p,8,false) if p.task!="raid" else forces.values()):
 		if q.hp<=0: continue
-		if q.red or q.kind in [MINE,TREE]: continue
+		if q.red or q.kind in [MINE,TREE] or not can_hit(p,q): continue
 		var d:=q.near(p.at)
 		if p.task!="raid" and d>1 and (q.near(land.red.center)>13 or d>8 or q.near(p.home)>7): continue
 		if q.kind>=WORKER and d>6:
@@ -1456,7 +1485,7 @@ func intercept_enemy(p:Piece) -> Piece:
 	for q:Piece in forces.values():
 		var reach:int=Corps.REACH[p.variant]
 		var leash:int=5 if p.leash<0 else p.leash
-		if not q.red or q.near(p.at)>maxi(reach,mini(4,leash)) or not seen(q): continue
+		if not can_hit(p,q) or not q.red or q.near(p.at)>maxi(reach,mini(4,leash)) or not seen(q): continue
 		if q.kind<=BARRACKS and (p.task!="advance" or q.near(p.at)>2): continue
 		if p.intercept!=INVALID and q.near(p.intercept)>maxi(leash,reach): continue
 		var priority:=0 if q.kind==RAIDER else (10 if q.kind==WORKER else 20)
@@ -1523,6 +1552,12 @@ func next_leg(p:Piece) -> void:
 	p.intercept=INVALID
 
 func equip(p:Piece,role:int) -> void:
+	if role==Corps.AIR:
+		if occupied.get(p.at)==p.id: occupied.erase(p.at)
+		airspace[p.at]=p.id
+	elif p.flying():
+		airspace.erase(p.at)
+		occupied[p.at]=p.id
 	p.variant=role
 	if role:
 		p.total=Corps.LIFE[role]
@@ -1551,7 +1586,7 @@ func watch_target(p:Piece)->Piece:
 	var best:Piece
 	var score:=Flow.INF_COST
 	for enemy:Piece in nearby(p,radius,true):
-		if enemy.hp<=0 or not enemy.red: continue
+		if enemy.hp<=0 or not enemy.red or not can_hit(p,enemy): continue
 		if enemy.kind!=RAIDER and (p.priority!=3 or enemy.kind>BARRACKS): continue
 		var d:=enemy.near(p.at)
 		if d>radius or not seen(enemy) or (not hold and d>1 and enemy.near(p.home)>radius-1): continue
@@ -1581,9 +1616,97 @@ func ranged_position(p:Piece,foe:Piece)->bool:
 		if tick<p.deployed: return false
 	return true
 
+# Flight uses a separate occupancy layer. Trees, gates and the bridge deck
+# stay solid for land units, even while an airship passes directly over them.
+func air_slot(cell:Vector2i,taken:Dictionary,id:int)->Vector2i:
+	for radius in 13:
+		for y in range(-radius,radius+1):
+			for x in range(-radius,radius+1):
+				if maxi(absi(x),absi(y))!=radius: continue
+				var c:=cell+Vector2i(x,y)
+				if land.bounds.has_point(c) and not taken.has(c) and airspace.get(c,id)==id: return c
+	return INVALID
+
+func fly(p:Piece,goal:Vector2i)->void:
+	if goal==INVALID or goal==p.at: return
+	var dest:=p.at
+	var score:=p.at.distance_squared_to(goal)
+	for delta:Vector2i in Flow.STEPS:
+		var c:=p.at+delta
+		if not land.bounds.has_point(c) or airspace.has(c): continue
+		var gap:=c.distance_squared_to(goal)
+		if gap<score:
+			dest=c
+			score=gap
+	if dest==p.at:
+		p.blocked+=1
+		return
+	p.blocked=0
+	airspace.erase(p.at)
+	airspace[dest]=p.id
+	p.facing=dest-p.at
+	p.at=dest
+	p.area.position=dest
+
+func flight_target(p:Piece)->Piece:
+	var goal:=p.goal
+	var reach:int=Corps.REACH[Corps.AIR]
+	if p.task=="move":
+		if p.at==goal or p.blocked>4: next_leg(p)
+		else: fly(p,goal)
+		return null
+	if p.task=="attack":
+		var mark:Piece=forces.get(p.target)
+		if mark and seen(mark):
+			p.goal=mark.at
+			return mark
+		if not mark or p.at==goal: next_leg(p)
+		else: fly(p,goal)
+		return null
+	if p.red:
+		if p.task=="recon" and (ai.survey(self,p) or tick-ai.scout_start>310+ai.extra_travel): ai.withdraw(self,p)
+		if p.task=="withdraw":
+			if p.at.distance_squared_to(goal)<10: p.stop()
+			else: fly(p,p.goal)
+			return null
+		if p.task in ["raid","flank"] and (tick-ai.departed>200+ai.extra_travel or p.hp*4<p.total):
+			ai.withdraw(self,p)
+			return null
+	var best:Piece
+	var score:=100
+	for q:Piece in nearby(p,reach,not p.red):
+		if p.task=="recon" or q.red==p.red or q.near(p.at)>reach: continue
+		if not p.red and not seen(q): continue
+		var priority:=q.near(p.at)+(10 if q.kind<WORKER else 0)
+		if priority<score:
+			score=priority
+			best=q
+	if best: return best
+	match p.task:
+		"hold","idle": return null
+		"escort":
+			var lead:Piece=forces.get(p.escort)
+			if not lead: p.stop()
+			elif lead.near(p.at)>3: fly(p,lead.at)
+			return null
+		"scout","assault": goal=land.red.gate
+		"raid","flank","recon":
+			if p.at.distance_squared_to(goal)<=4: p.goal=p.home
+			goal=p.goal
+		"secure": goal=p.home
+	if p.at==goal or p.blocked>4:
+		if p.task=="patrol":
+			p.goal=p.home
+			p.home=p.at
+			p.blocked=0
+		elif p.task in ["advance","aid"]: next_leg(p)
+		elif p.task=="recon": ai.withdraw(self,p)
+	else: fly(p,goal)
+	return null
+
 func fight(p: Piece) -> void:
 	var target: Piece
-	if field_orders.support(self,p): return
+	if not p.flying() and field_orders.support(self,p): return
 	if p.variant==5 and heal(p): return
 	if p.task=="scout" and keep_found:
 		var keep:=find_red(HALL)
@@ -1591,7 +1714,8 @@ func fight(p: Piece) -> void:
 			p.task="assault"
 			p.target=keep.id
 		else: p.stop()
-	if p.banner and p.kind>=GUARD: target=Coalition.act(self,p)
+	if p.flying(): target=flight_target(p)
+	elif p.banner and p.kind>=GUARD: target=Coalition.act(self,p)
 	elif p.task=="escort": target=field_orders.cover(self,p)
 	elif p.task in TACTICS: target=tactical_step(p)
 	elif p.task=="secure": target=secure_target(p)
@@ -1625,8 +1749,11 @@ func fight(p: Piece) -> void:
 		if not target: return_to_post(p)
 	elif p.kind==WORKER:
 		target=closest(p,GUARD if p.red else RAIDER,1)
-	if not target: return
-	if target.kind<=BARRACKS and p.blocked>=3 and target.near(p.at)>1 and p.kind>=GUARD:
+	if not target or not can_hit(p,target): return
+	if p.flying() and target.near(p.at)>Corps.REACH[Corps.AIR]:
+		fly(p,target.area.get_center())
+		return
+	if not p.flying() and target.kind<=BARRACKS and p.blocked>=3 and target.near(p.at)>1 and p.kind>=GUARD:
 		var best_distance:=Flow.INF_COST
 		for slot in spaces(target.area,true):
 			if slot.distance_squared_to(p.at)>=best_distance: continue
@@ -1682,7 +1809,7 @@ func fight(p: Piece) -> void:
 		if p.variant==10:
 			if target.kind<=BARRACKS: damage*=3
 			for other:Piece in forces.values():
-				if other!=target and other.kind>=WORKER and other.red!=p.red and other.near(target.at)<=2: hit(other,14)
+				if other!=target and other.kind>=WORKER and not other.flying() and other.red!=p.red and other.near(target.at)<=2: hit(other,14)
 
 	if p.kind>=GUARD and target.kind>=GUARD:
 		damage=Corps.adjust(damage,p.variant,target.variant)
@@ -1719,7 +1846,7 @@ func launch(p:Piece,target:Piece,amount:int,style:int):
 	var ticks:=clampi(ceili(start.distance_to(finish)/(2. if style==4 else 3.5)),2,6)
 	shots.append([start,finish,tick,ticks,p.red,target.id,amount,style])
 	if style==4: cue("siege",start)
-	if style in [1,8]:
+	if style in [1,8,Corps.AIR]:
 		cue("draw",start)
 		cue("arrow",start)
 	if style in [5,6]: cue("spell",start)
@@ -1741,7 +1868,7 @@ func resolve_shots():
 			hit(victim,shot[6])
 			if shot[4]: report_attack(victim)
 			if result!="": return
-			var sound:String={1:"bolt",8:"bolt",4:"stone",5:"arcane",6:"arcane"}.get(shot[7],"block")
+			var sound:String={1:"bolt",8:"bolt",Corps.AIR:"bolt",4:"stone",5:"arcane",6:"arcane"}.get(shot[7],"block")
 			cue(sound,cell)
 			if kind<=BARRACKS: cue("debris",cell)
 
@@ -1828,7 +1955,7 @@ func march_sequence() -> Array:
 	var distances:={}
 	for i in turns.size():
 		var p:Piece=turns[i]
-		if p.column==INVALID or p.task not in ["move","advance"] or p.target or p.intercept!=INVALID: continue
+		if p.flying() or p.column==INVALID or p.task not in ["move","advance"] or p.target or p.intercept!=INVALID: continue
 		var key:=p.column
 		if not groups.has(key): groups[key]=[]
 		groups[key].append(i)
@@ -1891,11 +2018,15 @@ func step() -> void:
 		if not p.banner and p.red and p.kind==RAIDER and tick%10==0 and p.task=="idle" and p.at.distance_squared_to(land.red.gate)<64: p.hp=mini(p.total,p.hp+5)
 		if p.kind<WORKER:
 			if p.kind==FARM: Industry.tower(self,p)
-			elif p.red: red_train(p)
-			else: train(p)
+			if p.queue:
+				if p.red: red_train(p)
+				else: train(p)
 			continue
 		if p.task=="shelter":
 			works.evacuate(self,p)
+			continue
+		if p.flying():
+			fight(p)
 			continue
 		if p.task=="move":
 			if follow_column(p): continue

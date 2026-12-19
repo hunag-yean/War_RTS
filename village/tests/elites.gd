@@ -23,14 +23,17 @@ func run():
 		fort.total=820
 		fort.hp=820
 		g.add(S.FARM,Vector2i(55,72))
+		var stable=g.add(S.FARM,Vector2i(60,72))
+		stable.variant=3
 		for role in [first,first+1]:
+			var producer=b if not S.Industry.FACILITY[role] else stable
+			v.selected=[producer.id]
 			v.activate("corps")
 			await process_frame
 			v.activate("role_"+str(role))
-			assert(b.variant==role)
-			g.recruit(b)
-			assert(b.queue==1)
-			for n in S.Corps.TIME[role]*5: g.train(b)
+			v.activate("close")
+			assert(producer.recruits==[role])
+			for n in S.Corps.TIME[role]*5: g.train(producer)
 			assert(g.things[g.uid].variant==role)
 			v.selected=[g.uid]
 			await process_frame

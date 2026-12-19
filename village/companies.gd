@@ -25,16 +25,22 @@ const REGIONS=[[],
 	[[[24, 17, 198, 206, 92], [248, 18, 201, 205, 92], [486, 17, 178, 207, 70], [717, 17, 181, 206, 76], [930, 16, 199, 207, 93]], [[19, 242, 203, 214, 94], [243, 243, 207, 212, 99], [477, 243, 184, 212, 85], [717, 243, 182, 212, 76], [934, 239, 193, 217, 90]], [[20, 472, 202, 211, 95], [249, 472, 202, 210, 97], [477, 473, 184, 208, 85], [722, 471, 180, 208, 72], [938, 468, 188, 214, 92]], [[20, 686, 175, 243, 83], [255, 686, 157, 243, 69], [496, 686, 118, 243, 58], [720, 689, 153, 240, 69], [937, 687, 181, 242, 90]], [[15, 941, 198, 191, 94], [231, 952, 227, 166, 94], [461, 956, 233, 168, 84], [696, 954, 220, 177, 73], [925, 959, 215, 172, 79]], [[5, 1194, 220, 165, 111], [226, 1197, 228, 163, 130], [454, 1209, 225, 146, 123], [683, 1210, 222, 142, 125], [919, 1197, 218, 161, 117]]],
 	[[[9, 11, 216, 209, 104], [235, 11, 215, 212, 102], [480, 12, 185, 213, 83], [711, 12, 184, 211, 83], [945, 11, 192, 210, 89]], [[11, 236, 210, 222, 102], [237, 235, 212, 223, 110], [479, 236, 184, 221, 87], [706, 236, 190, 222, 88], [940, 236, 191, 222, 93]], [[11, 468, 211, 212, 105], [237, 467, 214, 213, 103], [479, 471, 182, 199, 83], [708, 470, 188, 212, 87], [954, 467, 180, 214, 86]], [[24, 683, 177, 240, 87], [249, 682, 172, 242, 85], [481, 682, 148, 242, 73], [694, 682, 177, 242, 90], [937, 682, 168, 242, 83]], [[9, 931, 185, 214, 96], [214, 936, 233, 197, 107], [455, 941, 227, 182, 94], [685, 943, 228, 192, 96], [925, 944, 212, 192, 97]], [[10, 1189, 205, 158, 108], [231, 1196, 210, 151, 118], [445, 1200, 233, 147, 137], [681, 1200, 233, 149, 120], [917, 1197, 221, 153, 116]]],
 ]
-const BLUE=["盾衛","弓箭手","長槍兵","騎士","投石車","牧師","法師","聖騎士","皇家弩手","嗜血狂戰士","巨獸戰士"]
-const RED=["狂戰士","獵手","獠牙矛兵","狼騎兵","破城戰車","薩滿","巫術師","聖騎士","皇家弩手","嗜血狂戰士","巨獸戰士"]
-const TIP=["前排重甲","遠距離掩護","對騎兵雙倍傷害","快速突擊後排","遠攻建築三倍傷害","自動治療友軍","範圍傷害","保護三格內友軍","破甲遠射","半血加速攻擊","震地攻城"]
-const PRICE=[[80,10],[85,25],[70,25],[130,40],[160,95],[105,55],[145,70],[210,75],[135,65],[165,45],[245,110]]
-const LIFE=[160,85,135,220,185,90,95,280,110,195,355]
-const POWER=[24,18,22,30,35,9,28,34,34,36,52]
-const REACH=[1,6,2,1,8,4,5,1,7,1,1]
-const MINIMUM=[0,2,0,0,3,0,2,0,2,0,0]
-const PROTECTION=["重甲","輕甲","鎖甲","重甲","機械","布甲","布甲","重甲","鎖甲","鎖甲","重甲"]
-const ATTACK=["斬擊","穿刺","穿刺","斬擊","攻城","魔法","魔法","斬擊","穿刺","斬擊","攻城"]
+const AIR:=11
+const AIRSHIPS:=[preload("res://art/CrownAirship.svg"),preload("res://art/EmberAirship.svg")]
+
+static func airship(surface,clan:bool,r:Rect2,tint:Color=Color.WHITE):
+	surface.draw_texture_rect(AIRSHIPS[int(clan)],r,false,tint)
+
+const BLUE=["盾衛","弓箭手","長槍兵","騎士","投石車","牧師","法師","聖騎士","皇家弩手","嗜血狂戰士","巨獸戰士","王冠飛艇"]
+const RED=["狂戰士","獵手","獠牙矛兵","狼騎兵","破城戰車","薩滿","巫術師","聖騎士","皇家弩手","嗜血狂戰士","巨獸戰士","赤焰戰艇"]
+const TIP=["前排重甲","遠距離掩護","對騎兵雙倍傷害","快速突擊後排","遠攻建築三倍傷害","自動治療友軍","範圍傷害","保護三格內友軍","破甲遠射","半血加速攻擊","震地攻城","飛越地形，空中射擊"]
+const PRICE=[[80,10],[85,25],[70,25],[130,40],[160,95],[105,55],[145,70],[210,75],[135,65],[165,45],[245,110],[190, 105]]
+const LIFE=[160,85,135,220,185,90,95,280,110,195,355,150]
+const POWER=[24,18,22,30,35,9,28,34,34,36,52,21]
+const REACH=[1,6,2,1,8,4,5,1,7,1,1,5]
+const MINIMUM=[0,2,0,0,3,0,2,0,2,0,0,0]
+const PROTECTION=["重甲","輕甲","鎖甲","重甲","機械","布甲","布甲","重甲","鎖甲","鎖甲","重甲","輕甲"]
+const ATTACK=["斬擊","穿刺","穿刺","斬擊","攻城","魔法","魔法","斬擊","穿刺","斬擊","攻城","穿刺"]
 const MIND=["防禦","進攻","固守"]
 const AIM=["最近","殘血","遠程","建築"]
 static func adjust(amount:int,role:int,foe:int)->int:
@@ -46,13 +52,19 @@ static func adjust(amount:int,role:int,foe:int)->int:
 	if strike=="攻城" and armor!="機械": return roundi(amount*.75)
 	if strike=="斬擊" and armor=="布甲": return roundi(amount*1.2)
 	return amount
-const RATE=[5,6,5,5,12,7,8,6,8,5,9]
-const TIME=[8,8,7,11,15,10,12,15,11,12,18]
+const RATE=[5,6,5,5,12,7,8,6,8,5,9,7]
+const TIME=[8,8,7,11,15,10,12,15,11,12,18,14]
 const HEIGHT=[56,69,71,88,78,71,73,88,73]
 static func sheet(role:int,red:bool)->int:
 	if not red: return role
 	return [0,2,8,7,4,5,6][role]
 static func icon(v,role:int,red:bool,r:Rect2):
+	if role==AIR:
+		airship(v,red,Rect2(r.position+Vector2(0,r.size.y*.14),r.size*Vector2(1,.72)))
+		return
+	if role==0:
+		v.faction_icon(red!=v.g.rules.clan,false,r)
+		return
 	if v.royal_style or role>=7:
 		v.Ranks.portrait(v,red,role,r)
 		return
@@ -63,6 +75,20 @@ static func icon(v,role:int,red:bool,r:Rect2):
 	var c:Array=REGIONS[k][3 if red and k==4 else 0][1]
 	v.draw_texture_rect_region(SHEETS[k],r,Rect2(c[0],c[1],c[2],c[3]),Color(1.1,.67,.49) if red and k==5 else Color.WHITE)
 static func draw(v,p,pt:Vector2,tint:Color,fallen:=false):
+	if p.variant==AIR:
+		var t:float=v.g.tick*.2+v.elapsed
+		var center:=pt-Vector2(0,34 if fallen else 78+3*sin(2.6*t+p.id))
+		var body:=Rect2(center-Vector2(50,32),Vector2(100,65))
+		if p.facing.x<0: body.size.x*=-1
+		airship(v.surface,p.red!=v.g.rules.clan,body,tint)
+		if not fallen:
+			var hub:=center+Vector2(34 if p.facing.x<0 else -34,17)
+			var blade:=Vector2(4*cos(26*t),13*sin(26*t))
+			v.surface.draw_line(hub-blade,hub+blade,Color("281d16"),5,true)
+			v.surface.draw_line(hub-blade,hub+blade,Color("ffdf8d"),2.7,true)
+			v.surface.draw_circle(hub,3,Color("9b552e"))
+			v.surface.draw_line(center+Vector2(-11,31),center+Vector2(11,31),v.RED if p.red else v.MINT,2)
+		return
 	if p.variant>=7:
 		if fallen: v.Ranks.fallen(v,p,pt,tint)
 		else: v.Ranks.unit(v,p,pt,tint)
@@ -103,17 +129,66 @@ static func draw(v,p,pt:Vector2,tint:Color,fallen:=false):
 	v.surface.draw_texture_rect_region(SHEETS[k],r,Rect2(c[0],c[1],c[2],c[3]),tint)
 	if not fallen: v.surface.draw_line(pt+Vector2(-9,0),pt+Vector2(9,0),v.RED if p.red else Color("6abeff"),2)
 
+static func label(g,b,role:int)->String:
+	if b.kind==g.HALL: return "苦工" if g.rules.clan else "農民"
+	return (RED if g.rules.clan else BLUE)[role]
+
+static func duration(g,b,role:int)->int:
+	return g.TIMES[g.WORKER] if b.kind==g.HALL else TIME[role]
+
+static func hint(g,b,role:int)->String:
+	var cost:Array=g.train_cost(b,role)
+	var text:="%s　%d 金 %d 木　%d 秒"%[label(g,b,role),cost[0],cost[1],duration(g,b,role)]
+	var missing:String=g.Industry.need(g,role)
+	if missing: return text+"　需要"+missing
+	if b.queue>=5: return text+"　佇列已滿"
+	if g.pop()>=g.cap(): return text+"　人口已滿"
+	if g.gold<cost[0] or g.wood<cost[1]: return text+"　資源不足"
+	return text
+
+static func portrait(v,b,role:int,r:Rect2):
+	if b.kind==v.HALL: v.faction_icon(false,true,r)
+	else: icon(v,role,v.g.rules.clan,r)
+
+static func queue_strip(v,b,start:Vector2,size:int):
+	for i in 5:
+		var r:=Rect2(start+Vector2(i*(size+4),0),Vector2(size,size))
+		v.draw_rect(r,Color("120f0c"))
+		var used:bool=i<b.recruits.size()
+		v.draw_rect(r,v.GOLD if i==0 and used else Color("796246"),false,1.5)
+		if not used: continue
+		var role:int=b.recruits[i]
+		portrait(v,b,role,r.grow(-3))
+		var tip:=label(v.g,b,role)+"　取消並退款"
+		if i>1: tip+="　Shift 點擊提前一位"
+		v.zones.append([r,"cancel_job_"+str(i)])
+		if r.has_point(v.point):
+			v.hover=tip
+			v.draw_rect(r,v.CREAM,false,2)
+		if i==0:
+			var length:=duration(v.g,b,role)
+			v.draw_rect(Rect2(r.position+Vector2(0,size-4),Vector2(size*minf(1,b.trained*.2/length),4)),v.MINT)
+
 static func menu(v,b):
-	v.panel(Rect2(278,72,724,578))
-	v.text(Vector2(278,116),"兵營　·　選擇訓練兵種",23,v.GOLD,724)
-	for n in 9:
-		var i:=n+2 if n>=7 and v.g.rules.clan else n
-		var y:=125+n*50
-		v.button(Rect2(304,y,668,47),"","role_"+str(i),"",i==b.variant)
-		if i: icon(v,i,v.g.rules.clan,Rect2(319,y+3,43,41))
-		else: v.faction_icon(false,false,Rect2(319,y+3,43,41))
-		v.text(Vector2(390,y+29),(RED if v.g.rules.clan else BLUE)[i],18,v.GOLD)
-		var missing:String=v.g.Industry.need(v.g,i)
-		v.text(Vector2(510,y+29),TIP[i] if missing=="" else "需建造"+missing,16,v.CREAM if missing=="" else v.RED)
-		v.text(Vector2(751,y+29),"%d 金　%d 木　%d 秒"%[PRICE[i][0],PRICE[i][1],TIME[i]],15,v.MINT)
-	v.button(Rect2(305,577,666,46),"返回　Esc","close")
+	var g=v.g
+	if not g.owns_producer(b): return
+	var options:Array=g.Industry.roles(g,b)
+	var top:=int((720-238-70*options.size())/2)
+	v.panel(Rect2(282,top,716,238+70*options.size()))
+	v.text(Vector2(309,top+44),g.Industry.building_name(g,b)+"　·　生產",23,v.GOLD)
+	v.text(Vector2(609,top+42),"黃金 %d　木材 %d　人口 %d/%d"%[g.gold,g.wood,g.pop(),g.cap()],16,v.CREAM,363)
+	for n in options.size():
+		var role:int=options[n]
+		var y:=top+61+n*70
+		var price:Array=g.train_cost(b,role)
+		var missing:String=g.Industry.need(g,role)
+		v.button(Rect2(308,y,664,64),"","role_"+str(role),hint(g,b,role))
+		portrait(v,b,role,Rect2(321,y+5,55,53))
+		v.text(Vector2(391,y+39),label(g,b,role),18,v.GOLD if not missing else v.MUTED)
+		var effect:String="採集與建造" if b.kind==g.HALL else TIP[role]
+		v.text(Vector2(516,y+38),"需要"+missing if missing else effect,15,v.RED if missing else v.CREAM)
+		v.text(Vector2(741,y+38),"%d 金　%d 木　%d 秒"%[price[0],price[1],duration(g,b,role)],15,v.MINT)
+	var row:=top+78+70*options.size()
+	queue_strip(v,b,Vector2(311,row),51)
+	v.text(Vector2(612,row+32),"佇列 %d / 5　%s"%[b.queue,g.works.state(g,b)],17,v.CREAM)
+	v.button(Rect2(308,row+82,664,50),"返回戰場　Esc","close")

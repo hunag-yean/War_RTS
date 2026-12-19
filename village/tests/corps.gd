@@ -15,18 +15,21 @@ func run():
 	v.selected=[b.id]
 	for j in range(3,7): g.add(S.FARM,Vector2i(5+j*8,70)).variant=j
 	for i in 7:
+		var id:int=g.Industry.FACILITY[i]
+		var producer=b if not id else g.forces.values().filter(func(h):return h.kind==S.FARM and h.variant==id and not h.red)[0]
+		v.selected=[producer.id]
 		v.activate("corps")
 		assert(v.confirm=="corps")
 		await process_frame
-		v.activate("role_"+str(i))
-		assert(b.variant==i)
 		var cost=g.gold
-		g.recruit(b)
-		g.recruit(b,true)
+		v.activate("role_"+str(i))
+		assert(producer.recruits==[i])
+		g.recruit(producer,true)
 		assert(g.gold==cost)
-		g.recruit(b)
-		for j in S.Corps.TIME[i]*5: g.train(b)
-		assert(g.things[g.uid].variant==i and b.queue==0)
+		v.activate("role_"+str(i))
+		v.activate("close")
+		for j in S.Corps.TIME[i]*5: g.train(producer)
+		assert(g.things[g.uid].variant==i and producer.queue==0)
 	var restore=preload("res://checkpoint.gd").restore(preload("res://checkpoint.gd").capture(v))
 	assert(restore and restore.things[g.uid].hp==95)
 	var a=g.things[v.ids(S.GUARD)[0]]

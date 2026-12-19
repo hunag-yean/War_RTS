@@ -38,7 +38,8 @@ const LINES=[
 	["重弩就緒","弩手待命","佔領高地","掩護前排","破甲","放箭"],
 	["雙斧聽令","渴望戰鬥","跟緊我","進軍","劈開防線","開戰"],
 	["巨獸就緒","大地在響","重步前進","靠近城門","撞碎城牆","衝破城門"],
-	["有何吩咐","工具帶齊了","馬上動工","這就過去","保護村莊","快來幫忙"]]
+	["有何吩咐","工具帶齊了","馬上動工","這就過去","保護村莊","快來幫忙"],
+	["航向已定","全員待命","保持高度","順風前進","瞄準目標","從空中掩護"]]
 func gain(index:int)->float:
 	return linear_to_db(maxf(.0001,levels[index]*.01))
 var music:=true
@@ -67,7 +68,7 @@ func respond(key:String) -> void:
 		var voices:=DisplayServer.tts_get_voices_for_language("zh")
 		if voices.size()>0:
 			var k:=maxi(0,speaker)
-			DisplayServer.tts_speak(reply,voices[(k+int(clan))%voices.size()],levels[2],[.86,1.14,.97,.92,.78,1.08,.89,.91,1.07,.85,.77,1.03][k]*(.8 if clan else 1.),1.)
+			DisplayServer.tts_speak(reply,voices[(k+int(clan))%voices.size()],levels[2],[.86,1.14,.97,.92,.78,1.08,.89,.91,1.07,.85,.77,1.03,.94][k]*(.8 if clan else 1.),1.)
 			answering=true
 
 func silence():

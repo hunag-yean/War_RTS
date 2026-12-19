@@ -9,32 +9,20 @@ var roads:Dictionary={}
 var warning:=""
 var delay:=0
 
-func schedule(g,ids:Array,command:String):
-	var ready:Array=ids.map(func(id): return g.forces.get(id)).filter(func(b):return b and b.progress>=1 and not b.red and not b.banner)
-	if not ready: return
-	var primary=ready[0]
-	if command=="repeat":
-		var enable:bool=not primary.repeating
-		for b in ready: b.repeating=enable
-		g.alert("連續訓練已開啟" if enable else "連續訓練已關閉")
-		return
-	if command=="refund":
-		for b in ready:
-			if b.queue:
-				g.recruit(b,true)
+func schedule(g,ids:Array,command:String,role:=-1):
+	if not ids or command not in ["train","refund"]: return
+	var first=g.forces.get(ids[0])
+	if not g.owns_producer(first): return
+	var b=first
+	for id in ids:
+		var other=g.forces.get(id)
+		if not g.owns_producer(other) or g.Industry.facility(g,other)!=g.Industry.facility(g,first): continue
+		if command=="refund":
+			if other.queue:
+				g.recruit(other,true)
 				return
-		return
-	var done:=0
-	for i in (5 if command=="batch" else 1):
-		var b=primary
-		for candidate in ready:
-			if candidate.queue<b.queue: b=candidate
-		b.variant=primary.variant
-		var old:int=b.queue
-		g.recruit(b,false,1,done>0)
-		if b.queue==old: break
-		done+=1
-	if done>1: g.alert("新增 %d 名訓練　·　分配至最短佇列"%done,"build")
+		elif other.queue<b.queue: b=other
+	if command=="train": g.recruit(b,false,role)
 
 func state(g,b)->String:
 	if b.progress<1: return "建造 %d%%"%int(b.progress*100)
@@ -43,16 +31,11 @@ func state(g,b)->String:
 		var length:int=g.TIMES[g.WORKER] if b.kind==g.HALL else g.Corps.TIME[b.first_role()]
 		var remaining:int=length-floori(b.trained*.2)
 		return "出口受阻" if b.trained>=length*5 else "剩 %d 秒"%maxi(1,remaining)
-	if b.repeating:
-		if g.pop()>=g.cap(): return "人口已滿"
-		if b.kind==g.BARRACKS and g.Industry.need(g,b.variant): return "缺少設施"
-		if g.gold<g.train_cost(b)[0] or g.wood<g.train_cost(b)[1]: return "資源不足"
-		return "準備連訓"
 	return "待命"
 
 func dashboard(v):
 	var g=v.g
-	var ids:Array=v.ids(g.HALL)+v.ids(g.BARRACKS)
+	var ids:Array=v.ids(g.HALL)+v.ids(g.BARRACKS)+v.ids(g.FARM).filter(func(id):return g.Industry.producer(g,g.forces[id]))
 	var pages:=maxi(1,ceili(ids.size()/6.0))
 	v.production_page=posmod(v.production_page,pages)
 	v.panel(Rect2(182,43,916,630))
@@ -67,7 +50,7 @@ func dashboard(v):
 		if idx>=ids.size(): break
 		var b=g.forces[ids[idx]]
 		var y:=172+63*i
-		v.button(Rect2(218,y,165,53),g.NAMES[b.kind]+"  "+str(b.id),"find_"+str(b.id))
+		v.button(Rect2(218,y,165,53),g.Industry.building_name(g,b)+"  "+str(b.id),"find_"+str(b.id))
 		v.text(Vector2(400,y+34),state(g,b),16,v.MINT)
 		for j in b.recruits.size():
 			var r:=Rect2(520+j*56,y+3,47,46)
@@ -78,8 +61,7 @@ func dashboard(v):
 			var length:int=g.TIMES[g.WORKER] if b.kind==g.HALL else g.Corps.TIME[b.first_role()]
 			v.draw_rect(Rect2(520,y+50,47*minf(1,b.trained*.2/length),3),v.MINT)
 			v.button(Rect2(811,y+4,114,44),"退回末位","undo_"+str(b.id))
-		if b.progress>=1: v.button(Rect2(934,y+4,124,44),"連訓 "+("開" if b.repeating else "關"),"auto_"+str(b.id),"",b.repeating)
-	v.text(Vector2(204,573),"點建築定位　·　選多座兵營後，K 換下一名兵種，T 加入最短佇列",16,v.CREAM,872)
+		if b.progress>=1: v.button(Rect2(934,y+4,124,44),"生產","open_"+str(b.id))
 	v.button(Rect2(219,596,239,43),"下一頁　%d / %d"%[v.production_page+1,pages],"page")
 	v.button(Rect2(467,596,591,43),"返回戰場　Esc","close")
 
@@ -103,7 +85,9 @@ func control(v,key:String):
 				v.selected=[id]
 				v.focus_at(v.loc(b.area.get_center()))
 			elif key.begins_with("undo_"): v.g.recruit(b,true)
-			elif key.begins_with("auto_"): schedule(v.g,[id],"repeat")
+			elif key.begins_with("open_") and v.g.owns_producer(b):
+				v.selected=[id]
+				v.confirm="corps"
 
 func shelter(g,p):
 	if not auto_shelter or p.task not in ["idle","gather","return","build","shelter"]: return
@@ -133,10 +117,10 @@ func update(g):
 	if line: step_line(g)
 	var status:=""
 	for b in g.forces.values():
-		if b.red or b.banner or b.kind not in [g.HALL,g.BARRACKS] or not (b.queue or b.repeating): continue
+		if b.red or b.banner or not b.queue: continue
 		var msg:=state(g,b)
 		if msg in ["人口超額","出口受阻","人口已滿","資源不足","缺少設施"]:
-			status=g.NAMES[b.kind]+"　"+msg
+			status=g.Industry.building_name(g,b)+"　"+msg
 			break
 	if status!=warning:
 		warning=status
@@ -252,21 +236,35 @@ func capture(g)->Dictionary:
 		if p.task=="shelter": refuge[p.id]=p.refuge_until
 	return {"queues":queues,"safety":auto_shelter,"refuge":refuge,"roads":roads.keys(),"line":line.duplicate(),"road":road_mode,"mason":mason}
 
-func restore(g,data)->bool:
+func restore(g,data,legacy:=false)->bool:
 	if not data is Dictionary or not data.get("queues",{}) is Dictionary or not data.get("refuge",{}) is Dictionary: return false
 	for p in g.forces.values():
-		if p.red or p.banner: continue
-		if p.kind in [g.HALL,g.BARRACKS]:
+		# V31.2 saved a repeating flag and allowed other schools in barracks.
+		p.repeating=false
+		if p.banner: continue
+		if p.queue and (not g.Industry.producer(g,p) or p.progress<1): return false
+		if g.Industry.producer(g,p):
 			if p.queue<0 or p.queue>5: return false
 			var roles=data.get("queues",{}).get(p.id,[])
 			if not roles is Array: return false
-			if roles.size()==0 and p.queue:
+			if legacy and roles.size()==0 and p.queue:
 				roles.resize(p.queue)
 				roles.fill(p.variant)
 			if roles.size()!=p.queue: return false
 			for role in roles:
 				if not role is int or role<0 or role>=g.Corps.BLUE.size(): return false
 			p.recruits=roles.duplicate()
+			if p.kind==g.BARRACKS: p.variant=0
+			for i in range(p.queue-1,-1,-1):
+				if roles[i] not in g.Industry.roles(g,p):
+					if not legacy or p.kind!=g.BARRACKS: return false
+					if not p.red: g.cancel_recruit(p,i)
+					else:
+						var fee:Array=g.Corps.PRICE[p.recruits.pop_at(i)]
+						g.red_gold+=fee[0]
+						g.red_wood+=fee[1]
+						p.queue=p.recruits.size()
+						p.trained=0
 		if p.task=="shelter":
 			var t=data.get("refuge",{}).get(p.id,0)
 			if not t is int or p.kind!=g.WORKER: return false

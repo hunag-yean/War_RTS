@@ -19,7 +19,8 @@ func run():
 		if n%600==0:
 			if not g.count(S.FARM) and g.afford(S.FARM): g.build(S.FARM,g.land.blue.farm,v.ids(S.WORKER))
 			elif not g.count(S.BARRACKS) and g.afford(S.BARRACKS): g.build(S.BARRACKS,g.land.blue.camp,v.ids(S.WORKER))
-			elif g.count(S.BARRACKS,true): g.recruit(g.things[v.ids(S.BARRACKS)[0]],false,4)
+			elif g.count(S.BARRACKS,true):
+				for j in 4: g.recruit(g.things[v.ids(S.BARRACKS)[0]])
 			preload("res://tests/fixture.gd").gather(v.g)
 		g.step()
 		g.cues.clear()

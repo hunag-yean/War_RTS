@@ -2,19 +2,27 @@ extends RefCounted
 # Special structures share the construction footprint with cottages.
 const RAMPARTS=preload("res://art/gates29.png")
 const ART=preload("res://art/citadel.webp")
-const NAMES=["農舍","鐵匠鋪","哨塔","馬廄","攻城工坊","修道院","法師塔","箭塔","砲塔","伐木場","收集站","城牆","城門","開啟的城門","道路","皇家堡壘"]
-const PRICE=[[80,65],[140,90],[90,75],[150,80],[180,130],[160,80],[190,120],[95,55],[140,95],[95,50],[120,60],[45,25],[95,55],[95,55],[0,2],[255,165]]
+const NAMES=["農舍","鐵匠鋪","哨塔","馬廄","攻城工坊","修道院","法師塔","箭塔","砲塔","伐木場","收集站","城牆","城門","開啟的城門","道路","皇家堡壘","飛艇港"]
+const PRICE=[[80,65],[140,90],[90,75],[150,80],[180,130],[160,80],[190,120],[95,55],[140,95],[95,50],[120,60],[45,25],[95,55],[95,55],[0,2],[255,165],[210,150]]
 const ART_ID=[4,7,5,8,9,10,11,5,5,6,13]
 const CUTS=[Rect2(4,35,300,260),Rect2(318,2,298,298),Rect2(631,0,305,309),Rect2(945,31,304,276),Rect2(5,332,296,281),Rect2(351,308,217,305),Rect2(620,329,313,272),Rect2(947,329,301,272),Rect2(3,638,307,288),Rect2(319,635,297,280),Rect2(631,626,300,305),Rect2(946,629,301,303),Rect2(5,951,297,296),Rect2(320,946,300,293)]
-const REQUIRES=[0,0,0,3,4,5,6,15,15,15,15]
+const PORT:=16
+# One production building per role. A workshop, wizard tower or stronghold
+# may be an additional prerequisite, but never holds that unit's queue.
+const FACILITY:=[0,0,0,3,0,5,5,3,0,0,3,PORT]
+const REQUIRES:=[0,0,0,0,4,0,6,15,15,15,15,0]
 const RESEARCH=["主城升級要塞","鍛造武器　攻擊 +4","鍛造護甲　減傷 3","要塞升級城堡","精英近衛　盾衛攻擊 +6","精準射術　遠攻 +5","軍團訓練　結陣 +5","工程技術　維修與投石"]
 const FEES=[[240,160],[160,75],[145,90],[350,220],[220,120],[230,130],[240,100],[230,140]]
-const BUILD=[9,10,1,2,3,4,5,6,11,12,15]
+const BUILD=[3,5,PORT,4,6,15,1,2,9,10,11,12]
 
 const CLAN=[Rect2(17,43,290,243),Rect2(326,10,291,287),Rect2(627,0,312,302),Rect2(946,15,305,290),Rect2(17,354,293,252),Rect2(360,306,222,319),Rect2(626,345,309,259),Rect2(944,320,307,288),Rect2(3,626,307,299),Rect2(318,627,301,296),Rect2(624,623,314,309),Rect2(944,626,308,304),Rect2(3,951,306,287),Rect2(318,938,300,297)]
 const CLAN_TECH=["氏族要塞","磨刃　攻擊 +4","硬皮　減傷 3","氏族堡壘","嗜血　半血近戰 +12","戰獵　矛、狼、巫 +5","掠奪技術　擊破獲金","野性衝鋒　首次接戰 +18"]
 static func render(v,id:int,r:Rect2,tint:=Color.WHITE,enemy:=false):
 	var clan:bool=v.g.rules.clan!=enemy
+	if id==PORT:
+		render(v,2,Rect2(r.position+r.size*Vector2(.08,.29),r.size*Vector2(.84,.71)),tint,enemy)
+		v.Sim.Corps.airship(v.surface,clan,Rect2(r.position,r.size*Vector2(1,.61)),tint)
+		return
 	if v.refined_art() and id in v.Frontier.SPECIAL:
 		v.Frontier.site(v,id,clan,2,r,tint)
 		return
@@ -77,15 +85,41 @@ static func render(v,id:int,r:Rect2,tint:=Color.WHITE,enemy:=false):
 
 static func has_site(g,id:int)->bool:
 	for p in g.forces.values():
-		if p.kind==g.FARM and not p.red and p.variant==id and p.progress>=1: return true
+		if p.kind==g.FARM and not p.red and not p.banner and p.variant==id and p.progress>=1: return true
 	return false
 
 static func title(id:int,clan:bool)->String:
-	return "戰爭祭壇" if id==15 and clan else NAMES[id]
+	if clan:
+		if id==3: return "狼騎獸欄"
+		if id==5: return "祭靈殿"
+		if id==15: return "戰爭祭壇"
+		if id==PORT: return "戰艇塢"
+	return NAMES[id]
+
+static func facility(g,b)->int:
+	if b.kind==g.HALL: return -1
+	if b.kind==g.BARRACKS: return 0
+	return b.variant if b.kind==g.FARM and b.variant in [3,5,PORT] else -2
+
+static func producer(g,b)->bool:
+	return b and facility(g,b)!=-2
+
+static func roles(g,b)->Array:
+	var clan:bool=g.rules.clan!=b.red
+	match facility(g,b):
+		-1: return [0]
+		0: return [0,1,2,4,9 if clan else 8]
+		3: return [3,10 if clan else 7]
+		5: return [5,6]
+		PORT: return [g.Corps.AIR]
+	return []
+
+static func building_name(g,b)->String:
+	return title(b.variant,g.rules.clan!=b.red) if b.kind==g.FARM else g.NAMES[b.kind]
 
 static func need(g,role:int)->String:
+	if role<0 or role>=FACILITY.size() or (role in [7,8] and g.rules.clan) or (role in [9,10] and not g.rules.clan): return "本族兵種"
 	var id:int=REQUIRES[role]
-	if role>=7 and (role>=9)!=g.rules.clan: return "本族兵種"
 	return title(id,g.rules.clan) if id and not has_site(g,id) else ""
 
 static func buy(g,price:Array)->bool:
@@ -102,7 +136,7 @@ static func act(v,key:String):
 	v.cancel()
 	var id:=int(key.get_slice("_",1))
 	if key.begins_with("place_") and (id in BUILD or id==14):
-		if id in [6,11,12,15] and not g.tech[3]:
+		if id in [6,11,12,15,PORT] and not g.tech[3]:
 			g.alert("需要升級城堡")
 			return
 		if id in [3,4,5] and not g.tech[0]:
@@ -138,12 +172,14 @@ static func panel(v):
 	for i in BUILD.size():
 		var id:int=BUILD[i]
 		var x:=155+i%2*308
-		var y:=135+floori(i/2.)*74
-		var req:="需城堡" if id in [6,11,12,15] and not g.tech[3] else ("需先升要塞" if id in [3,4,5] and not g.tech[0] else "")
+		var y:=125+floori(i/2.)*76
+		var req:="需城堡" if id in [6,11,12,15,PORT] and not g.tech[3] else ("需先升要塞" if id in [3,4,5] and not g.tech[0] else "")
 		v.button(Rect2(x,y,297,69),"","place_"+str(id))
 		render(v,id,Rect2(x+8,y+5,67,60))
 		v.text(Vector2(x+91,y+32),title(id,g.rules.clan)+"　"+req,17,v.MUTED if req else v.GOLD)
-		v.text(Vector2(x+91,y+59),"%d 金　%d 木"%PRICE[id],15)
+		var category:String={3:"騎兵",5:"法術",PORT:"空軍",4:"攻城科技",6:"法術科技",15:"精英科技"}.get(id,"")
+		v.text(Vector2(x+91,y+57),"%d 金　%d 木"%PRICE[id],14)
+		if category: v.text(Vector2(x+218,y+57),category,14,v.MINT)
 	for i in RESEARCH.size():
 		var y:=123+i*58
 		var req:="需鐵匠鋪" if i and not has_site(g,1) else ""

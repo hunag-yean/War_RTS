@@ -156,9 +156,9 @@ func info(v,p:S.Piece) -> void:
 	if k<=S.BARRACKS:
 		status=["訓練農民","人口 +6","訓練盾衛"][k]
 		if k==S.FARM and p.variant: status="氏族設施" if p.red!=g.rules.clan else "王國設施"
-		if k==S.BARRACKS: status="訓練"+(S.Corps.RED if g.rules.clan else S.Corps.BLUE)[p.variant]
-		if p.queue:
-			status=((S.Corps.RED if g.rules.clan else S.Corps.BLUE)[p.first_role()] if k==S.BARRACKS else "農民")+"　× %d"%p.queue
+		if g.Industry.producer(g,p):
+			status={-1:"農民",0:"步兵",3:"騎兵",5:"法術",16:"空軍"}[g.Industry.facility(g,p)]+"　·　待命"
+			if p.queue: status="訓練"+S.Corps.label(g,p,p.first_role())
 		if p.progress<1: status="施工 %d%%"%int(p.progress*100.)
 	if k in [S.MINE,S.TREE]: status="剩餘資源"
 	if p.red: status=S.Opponent.LABEL.get(p.task,"赤牙氏族")
@@ -215,15 +215,10 @@ func info(v,p:S.Piece) -> void:
 			keycap(v,Rect2(201,y,43,31),"+","more_"+job,"增派一人",false,19)
 	elif k<=S.BARRACKS:
 		if p.progress<1: bar(v,Rect2(21,409,219,10),p.progress,BRASS)
-		elif k!=S.FARM:
-			var recruit:=S.WORKER if k==S.HALL else S.GUARD
-			v.caption(Vector2(103,363),"%d 金　%d 木"%g.train_cost(p),14,IVORY,146)
-			v.caption(Vector2(0,408),"訓練佇列　%d / 5"%p.queue if g.pop()<=g.cap() else "人口不足，訓練暫停",15,IVORY,264)
-			bar(v,Rect2(21,419,219,7),p.trained*S.STEP/(S.TIMES[recruit] if k==S.HALL else S.Corps.TIME[p.first_role()]),GREEN)
-			var duration:float=S.TIMES[recruit] if k==S.HALL else S.Corps.TIME[p.first_role()]
-			var label:="右鍵指定集結點" if p.rally==S.INVALID else "已設集結旗"
-			if p.queue: label+="　%d 秒"%ceili(maxf(0,duration-p.trained*S.STEP))
-			v.caption(Vector2(0,453),label,14,BRASS,264)
+		elif g.Industry.producer(g,p):
+			v.caption(Vector2(103,365),"佇列　%d / 5"%p.queue,15,IVORY,146)
+			S.Corps.queue_strip(v,p,Vector2(19,393),42)
+			v.caption(Vector2(15,456),g.works.state(g,p),14,BRASS,232)
 	elif k in [S.MINE,S.TREE]:
 		v.caption(Vector2(0,418),"派農民前來採集",15,IVORY,264)
 
@@ -232,10 +227,8 @@ func glyph(v,key:String,at:Vector2,p:S.Piece) -> void:
 	var dest:=Rect2(at-Vector2(20,19),Vector2(40,38))
 	match key:
 		"site0","site1","site2","home","defend": v.show_house(int(key.right(1)) if key.begins_with("site") else S.HALL,dest,false)
-		"guards","workers","idle","train","batch":
-			var soldier:bool=key=="guards" or (key in ["train","batch"] and p and p.kind==S.BARRACKS)
-			v.faction_icon(false,not soldier,dest)
-			if key=="batch": v.caption(at+Vector2(7,16),"×5",13,IVORY)
+		"guards","workers","idle":
+			v.faction_icon(false,key!="guards",dest)
 		"assault","enemy_base","focus": v.show_house(0,dest,true)
 		"assign": v.icon("work" if p.kind in [S.TREE,S.MINE] else "build",at)
 		"split","supply":
@@ -256,7 +249,7 @@ func glyph(v,key:String,at:Vector2,p:S.Piece) -> void:
 			v.draw_colored_polygon(shape,Color("71b441") if d==1 else Color("d17645"))
 			shape.append(shape[0])
 			v.draw_polyline(shape,IVORY,1.7,true)
-		"patrol","repeat","follow":
+		"patrol","follow":
 			for i in 2:
 				var angle:=PI*i
 				v.draw_arc(at,14,angle+.21,angle+2.52,18,BRASS,3.4,true)
@@ -300,8 +293,8 @@ const ACTIONS:={
 	"site1":["農舍","1","增加人口上限"],"site2":["兵營","2","訓練盾衛"],"site0":["主城","3","城鎮中心"],
 	"plan_mode":["預排","","切換預排模式，最多預排三座建築"],
 	"idle":["閒置","I","找下一名閒置農民"],"home":["主城","","定位我方主城"],
-	"industry":["工坊","O","建築與科技"],"tower_7":["箭塔","","95 金 55 木"],"tower_8":["砲塔","","140 金 95 木"],"corps":["兵種","K","選擇兵種"],"train":["訓練","T","訓練一名"],"batch":["批量","","一次最多訓練五名"],"repeat":["連訓","","切換連續訓練"],
-	"refund":["取消","","退回一名訓練費用，停止連訓"],"assign":["派工","","派一名農民施工或採集"],
+	"industry":["工坊","O","建築與科技"],"tower_7":["箭塔","","95 金 55 木"],"tower_8":["砲塔","","140 金 95 木"],"corps":["生產","K","查看兵種與佇列"],
+	"refund":["取消","","取消末位並退款"],"assign":["派工","","派一名農民施工或採集"],
 	"demolish":["拆除","Del","拆除建築，退回部分資源"],"focus":["集火","","所有盾衛集火這個目標"]
 }
 
@@ -318,18 +311,17 @@ func commands(v,p:S.Piece) -> void:
 			keys=["move","stop","work","site1","site2","site0","plan_mode","industry","fell"]
 		else:
 			keys=["","","","","","","","","demolish"]
-			if p.progress>=1 and p.kind!=S.FARM:
-				keys[0]="train"
-				keys[1]="batch"
-				keys[2]="repeat"
-				if v.filtered(p.kind).any(func(id):return v.g.forces[id].queue>0): keys[3]="refund"
-				if p.kind==S.BARRACKS: keys[5]="corps"
+			if v.g.owns_producer(p):
+				var available:=S.Industry.roles(v.g,p)
+				for i in available.size(): keys[i]="role_"+str(available[i])
+				if p.queue: keys[5]="refund"
+				keys[7]="corps"
 			keys[6]="industry"
 			if p.kind==S.FARM and p.variant in [12,13] and p.progress>=1: keys[0]="gate"
 			if p.kind==S.FARM and p.variant==2 and p.progress>=1:
 				keys[0]="tower_7"
 				keys[1]="tower_8"
-			if p.progress<1 or p.hp<p.total: keys[4]="assign"
+			if p.progress<1 or p.hp<p.total: keys[7 if p.progress>=1 and v.g.owns_producer(p) else 4]="assign"
 	for i in 9:
 		var r:=Rect2(14+80*(i%3),481+75*floori(i/3.),75,69)
 		if i>=keys.size() or keys[i]=="":
@@ -337,19 +329,14 @@ func commands(v,p:S.Piece) -> void:
 			rim(v,r,Color("57402e"))
 			continue
 		var key:String=keys[i]
-		var spec:Array=ACTIONS[key]
+		var role:=int(key.get_slice("_",1)) if key.begins_with("role_") else -1
+		var spec:Array=ACTIONS[key] if role<0 else [S.Corps.label(v.g,p,role),"T" if i==0 else "",S.Corps.hint(v.g,p,role)]
 		var short:String=v.controls.label(spec[1])
 		var hint:String=spec[2]
-		if key in ["train","batch","repeat"]:
-			var price:Array=v.g.train_cost(p)
-			hint+="　每名 %d 金 %d 木"%price
-			if p.queue>=5: hint+="　佇列已滿"
-			elif v.g.pop()>=v.g.cap(): hint+="　人口已滿"
-			elif v.g.gold<price[0] or v.g.wood<price[1]: hint+="　資源不足"
 		if key=="supply" and not v.g.front.expected(): hint+="　等待補給車抵達"
 		if key=="corps": hint+="　查看所需建築與資源"
 		if short: hint+="　["+short+"]"
-		var active:bool=v.action==key or (key=="plan_mode" and v.plan_mode) or (key=="repeat" and p.repeating)
+		var active:bool=v.action==key or (key=="plan_mode" and v.plan_mode)
 		if key.begins_with("site"):
 			var k:=int(key.right(1))
 			active=v.place==k
@@ -362,12 +349,15 @@ func commands(v,p:S.Piece) -> void:
 			v.draw_rect(Rect2(r.position+Vector2(3,3),Vector2(69,42)),Color("263339") if not active else Color("365330"))
 			v.draw_line(r.position+Vector2(4,45),r.position+Vector2(71,45),Color("756344"),1)
 		rim(v,r,GREEN if active else (BRASS if hot else STEEL))
-		if key=="gate": S.Industry.render(v,p.variant,Rect2(r.position+Vector2(15,4),Vector2(46,40)))
+		if role>=0:
+			S.Corps.portrait(v,p,role,Rect2(r.position+Vector2(17,3),Vector2(42,41)))
+			if S.Industry.need(v.g,role): v.draw_rect(r.grow(-2),Color("120e08a0"))
+		elif key=="gate": S.Industry.render(v,p.variant,Rect2(r.position+Vector2(15,4),Vector2(46,40)))
 		elif key in ["industry","tower_7","tower_8"]: S.Industry.render(v,1 if key=="industry" else int(key.right(1)),Rect2(r.position+Vector2(15,4),Vector2(46,40)))
 		elif key=="corps": S.Corps.icon(v,1,v.g.rules.clan,Rect2(r.position+Vector2(22,4),Vector2(35,40)))
 		else: glyph(v,key,r.position+Vector2(38,24),p)
 		if short: v.caption(r.position+Vector2(5,17),short,12,BRASS)
-		v.caption(r.position+Vector2(0,62),spec[0],15,IVORY,75)
+		v.caption(r.position+Vector2(0,62),spec[0],13 if spec[0].length()>4 else 15,IVORY,75)
 		zone(v,r,key,hint)
 
 func ledger(v):

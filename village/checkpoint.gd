@@ -2,7 +2,7 @@ extends RefCounted
 ## Two alternating local records. Verify the payload before decoding any values.
 ## The map is deterministic. Only data is stored, never scripts, resources or nodes.
 const S=preload("res://settlement.gd")
-const FORMAT:=12
+const FORMAT:=13
 const CURRENT:="riverwatch_286_"
 const GAME:=["uid","gold","wood","tick","slain","losses","result","formations","recruited",
 	"built","delivered","red_gold","red_wood","red_delivered","red_trained","conquered",
@@ -179,6 +179,7 @@ static func restore(data:Dictionary) -> S:
 	g.things.clear()
 	g.forces.clear()
 	g.occupied.clear()
+	g.airspace.clear()
 	g.known.clear()
 	for row in data.units:
 		var p:=unpack_piece(row,data.version,side)
@@ -186,8 +187,9 @@ static func restore(data:Dictionary) -> S:
 		g.things[p.id]=p
 		if p.kind not in [S.MINE,S.TREE]: g.forces[p.id]=p
 		if p.kind>=S.WORKER:
-			if g.occupied.has(p.at): return null
-			g.occupied[p.at]=p.id
+			var layer:=g.airspace if p.flying() else g.occupied
+			if layer.has(p.at): return null
+			layer[p.at]=p.id
 	var selective=data.get("selective",[])
 	if not selective is Array or selective.size()>g.forces.size(): return null
 	for id in selective:
@@ -254,7 +256,7 @@ static func restore(data:Dictionary) -> S:
 		g.guard_history.clear()
 		g.record_strength()
 	if not g.field_orders.restore(g,data.get("field_orders",{})): return null
-	if not g.works.restore(g,data.get("works",{})): return null
+	if not g.works.restore(g,data.get("works",{}),data.version<13): return null
 	# Pre-31.1 saves enabled both helpers by default. Do not cancel issued orders.
 	if not data.get("manual",false):
 		g.field_orders.cooperate=false

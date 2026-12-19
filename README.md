@@ -1,25 +1,27 @@
-# 王國邊境 · 河谷守望 V31.2
+# 王國邊境 · 河谷守望 V31.3
 
-**[Windows x64](https://raw.githubusercontent.com/hunag-yean/War_RTS/riverwatch-v31.2-download/Riverwatch-V31.2-Windows.zip)**　·　[完整包 ZIP](https://github.com/hunag-yean/War_RTS/archive/refs/heads/riverwatch-v31.2-download.zip)　·　[操作表與版本說明](village/README.md)
+**[下載 Windows x64 執行版](https://raw.githubusercontent.com/hunag-yean/War_RTS/riverwatch-v31.3-download/Riverwatch-V31.3-Windows.zip)**　·　[操作表與版本說明](village/README.md)
 
-樹林保護採集區，也藏著往敵城的路。雙方可用農舍、兵營、城牆和城門配合地形封住路口。砍通林帶後，兩軍都能穿過。開局全軍待命，建設與分工由玩家決定。
+選擇一棟生產建築，點一次兵種頭像就加入一名。依序點擊盾衛、弓箭手、盾衛，兵營就會依序訓練這三人。馬廄、修道院與飛艇港有各自的佇列，可以同時生產。
 
-![兩座農舍分別封住前方與側面通道](docs/riverwatch-v31.2/Closed.png)
+![星鐵王國兵營與五格訓練佇列](docs/riverwatch-v31.3/CrownQueue.png)
 
-| 模式 | 內容 |
-| --- | --- |
-| 遭遇戰 | 128 × 128 地圖、兩族、自訂種子與聯軍 |
-| AI 對戰 | 六個情境、五級難度，玩家指揮我方，電腦指揮敵軍 |
-| 河谷戰役 | 兩族共十關，顯示任務進度 |
-| 自由練習 | 無教學步驟，不覆蓋正式存檔 |
+| 類別 | 星鐵王國 | 赤牙氏族 |
+| --- | --- | --- |
+| 步兵 | 兵營　盾衛、弓箭手、長槍兵、皇家弩手、投石車 | 兵營　狂戰士、獵手、獠牙矛兵、嗜血狂戰士、破城戰車 |
+| 騎兵 | 馬廄　騎士、聖騎士 | 狼騎獸欄　狼騎兵、巨獸戰士 |
+| 法術 | 修道院　牧師、法師 | 祭靈殿　薩滿、巫術師 |
+| 空軍 | 飛艇港　王冠飛艇 | 戰艇塢　赤焰戰艇 |
 
-[開局](docs/riverwatch-v31.2/Opening.png)　·　[單棵伐木](docs/riverwatch-v31.2/Before.png)　·　[只砍一層](docs/riverwatch-v31.2/Half.png)　·　[完全打通](docs/riverwatch-v31.2/Cut.png)　·　[盾衛出城](docs/riverwatch-v31.2/Passage.png)　·　[敵兵入城](docs/riverwatch-v31.2/Incursion.png)　·　[再度封路](docs/riverwatch-v31.2/Sealed.png)
+[建築與科技](docs/riverwatch-v31.3/Buildings.png)　·　[赤牙氏族兵營](docs/riverwatch-v31.3/ClanQueue.png)　·　[生產清單](docs/riverwatch-v31.3/Roster.png)　·　[下方介面](docs/riverwatch-v31.3/Compact.png)　·　[生產總覽](docs/riverwatch-v31.3/Production.png)　·　[王冠飛艇](docs/riverwatch-v31.3/CrownFlight.png)　·　[赤焰戰艇](docs/riverwatch-v31.3/ClanFlight.png)
 
-以上為 Godot 遊戲畫面。開路示範使用種子 60811 的自由練習，敵兵入城畫面由測試腳本在林外放置一名突襲兵，交由遊戲尋路與作戰。
+上圖與連結畫面取自 Godot 自由練習，使用種子 60811。測試腳本預置建築、資源與科技，再由遊戲處理訓練與飛行。
 
-Windows 壓縮檔內的執行檔為 `Riverwatch.exe`。原始碼分支為 `codex/riverwatch-v31.2`，Godot 4.7.2 Standard 專案位於 `village/project.godot`。
+網頁版的一般開局由三名農民[蓋好兵營](docs/riverwatch-v31.3/WebBarracks.png)，再[訓練第一名盾衛](docs/riverwatch-v31.3/WebFirst.png)。
 
-[上一版 V31.1](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.1)
+解壓縮後執行 `Riverwatch.exe`。原始碼在 `codex/riverwatch-v31.3` 分支，Godot 4.7.2 Standard 專案位於 `village/project.godot`。
+
+[前一版 V31.2 林地與通路](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.2)
 
 ## 歷史版本
 

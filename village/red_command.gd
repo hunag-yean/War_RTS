@@ -293,13 +293,13 @@ func local_target(g,p):
 	if level>=3 and p.task!="withdraw":
 		radius=8 if p.variant in [4,8] else (5 if p.task=="raid" else 2)
 	for q in g.forces.values():
-		if q.red or q.kind in [g.MINE,g.TREE]: continue
+		if q.red or q.kind in [g.MINE,g.TREE] or not g.can_hit(p,q): continue
 		var d:int=q.near(p.at)
 		if d>radius: continue
 		if d==1 and q.kind>=g.WORKER and g.Corps.REACH[p.variant]==1 and not g.graph.can_step(p.at,q.at): continue
 		if d>1:
 			eyes.update({Vector3i(p.at.x,p.at.y,radius):true})
-			if not eyes.sees(q.area) or g.route(q.area).distance_at(p.at)>radius+2: continue
+			if not eyes.sees(q.area) or (not q.flying() and g.route(q.area).distance_at(p.at)>radius+2): continue
 		var cost:=d
 		if p.variant in [4,10] and q.kind<g.WORKER: cost-=8
 		if level>=3:

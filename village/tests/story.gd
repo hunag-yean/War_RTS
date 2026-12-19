@@ -35,7 +35,7 @@ func run():
 				play(110)
 				assert(g.build(S.BARRACKS,g.land.blue.camp,workers))
 				play(110)
-				g.recruit(g.things[v.ids(S.BARRACKS)[0]],false,2)
+				for once in 2: g.recruit(g.things[v.ids(S.BARRACKS)[0]])
 				play(100)
 				assert(g.chapter.bonus(g) and Save.restore(Save.capture(v)).chapter.stage==2)
 				preload("res://tests/fixture.gd").gather(v.g)
@@ -56,7 +56,7 @@ func run():
 			5:
 				preload("res://tests/fixture.gd").gather(v.g)
 				var b=g.things[v.ids(S.BARRACKS)[0]]
-				g.recruit(b,false,3)
+				for once in 3: g.recruit(b)
 				play(160)
 				g.assault(v.ids(S.GUARD))
 		play(700)

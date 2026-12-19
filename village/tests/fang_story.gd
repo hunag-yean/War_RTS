@@ -40,7 +40,7 @@ func run():
 					if g.result!="": break
 			8:
 				preload("res://tests/fixture.gd").gather(v.g)
-				g.recruit(g.forces[v.ids(S.BARRACKS)[0]],false,4)
+				for once in 4: g.recruit(g.forces[v.ids(S.BARRACKS)[0]])
 				g.secure(troops,g.land.posts[1])
 				for j in 320:
 					g.step()
@@ -51,7 +51,7 @@ func run():
 				g.secure(v.ids(S.GUARD),g.land.posts[1])
 			9,10:
 				preload("res://tests/fixture.gd").gather(v.g)
-				g.recruit(g.forces[v.ids(S.BARRACKS)[0]],false,4)
+				for once in 4: g.recruit(g.forces[v.ids(S.BARRACKS)[0]])
 				play(140)
 				g.assault(v.ids(S.GUARD))
 		play(900)

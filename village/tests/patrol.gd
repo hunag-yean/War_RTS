@@ -16,7 +16,8 @@ func _initialize():
 			var workers:=Start.workers(g).map(func(p):return p.id)
 			if not g.count(S.FARM) and g.afford(S.FARM): g.build(S.FARM,g.land.blue.farm,workers)
 			elif not g.count(S.BARRACKS) and g.afford(S.BARRACKS): g.build(S.BARRACKS,g.land.blue.camp,workers)
-			elif g.count(S.BARRACKS,true): g.recruit(Start.friendly(g,S.BARRACKS),false,4)
+			elif g.count(S.BARRACKS,true):
+				for j in 4: g.recruit(Start.friendly(g,S.BARRACKS))
 			Start.gather(g)
 		g.step()
 		g.cues.clear()

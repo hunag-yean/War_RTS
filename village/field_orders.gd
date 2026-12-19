@@ -115,7 +115,7 @@ func power_bonus(g,p,target)->int:
 
 static func rank_of(role:int,shape:int)->int:
 	if shape==2 and role in [3,7]: return -1
-	return [0,2,0,1,4,3,3,1,2,0,0][role]
+	return [0,2,0,1,4,3,3,1,2,0,0,2][role]
 
 static func position(index:int,n:int,shape:int)->Vector2i:
 	var cols:=ceili(sqrt(n*1.5))

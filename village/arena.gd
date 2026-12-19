@@ -69,18 +69,36 @@ func red_site(g,id:int):
 		if p.red and not p.banner and p.kind==g.FARM and p.variant==id: return p
 	return null
 
+func red_ready(g,role:int):
+	var site:int=g.Industry.FACILITY[role]
+	var b=red_site(g,site) if site else g.find_red(g.BARRACKS)
+	if not b or b.progress<1 or b.queue or role not in g.Industry.roles(g,b): return null
+	var unlock:int=g.Industry.REQUIRES[role]
+	if unlock:
+		var extra=red_site(g,unlock)
+		if not extra or extra.progress<1: return null
+	return b
+
 func red_invest(g):
-	if scene<0 or g.tick<90: return null
-	for id in [3,4,5,6,15]:
+	if g.tick<(90 if scene>=0 else 325): return null
+	var wanted:Array=[3,4,5,6,15,g.Industry.PORT]
+	for id in wanted:
 		var pending=red_site(g,id)
 		if pending and pending.progress<1: return pending
-	if g.tick%50 or g.red_gold<290 or g.red_wood<135: return null
+	if g.tick%50 or g.red_gold<290 or g.red_wood<135 or g.tick<g.rebuild_after: return null
 	var first:=4 if g.ai.counter==4 or scene==5 else (3 if g.ai.counter==3 else 5)
-	for id in [first,5,4,3,6,15]:
-		if red_site(g,id): continue
+	if scene<0:
+		var desired:int=g.ai.recruit_role(g)
+		first=g.Industry.FACILITY[desired]
+		if not first: first=g.Industry.REQUIRES[desired]
+		if g.tick>=950 and g.ai.level>=2 and not red_site(g,g.Industry.PORT): first=g.Industry.PORT
+	for id in [first,5,4,3,6,15,g.Industry.PORT]:
+		if not id or red_site(g,id): continue
+		if id==g.Industry.PORT and g.tick<950: continue
 		var fee:Array=g.Industry.PRICE[id]
 		if g.red_gold<fee[0]+85 or g.red_wood<fee[1]+15: return null
-		var at:=placement(g,g.land.red.gate,true,id)
+		var base=g.land.red
+		var at:=placement(g,base.local_site(-5,-7,5),true,id)
 		if at==g.INVALID: return null
 		var b=g.red_project(g.FARM,at)
 		if b:
@@ -92,10 +110,12 @@ func red_invest(g):
 
 func red_pick(g,preferred:int)->int:
 	var elite:=8 if g.rules.clan else 10
-	for id in [preferred if g.ai.counter else -1,elite,preferred,5,4,3,6]:
-		if id<3: continue
-		var site=red_site(g,g.Industry.REQUIRES[id])
-		if not site or site.progress<1 or g.ai.has_role(g,id): continue
-		var cost:Array=g.Corps.PRICE[id]
+	var options:=[preferred,5,3,4,6]
+	if scene>=0: options=[preferred if g.ai.counter else -1,elite,preferred,5,4,3,6]
+	if g.tick>=950 and not g.ai.has_role(g,g.Corps.AIR): options.push_front(g.Corps.AIR)
+	for id in options:
+		if id<0 or not red_ready(g,id): continue
+		if id>=3 and id!=preferred and g.ai.has_role(g,id): continue
+		var cost:Array=g.Corps.PRICE[id] if id else g.RED_COST
 		if g.red_gold>=cost[0] and g.red_wood>=cost[1]: return id
-	return preferred if preferred<3 else g.red_trained%3
+	return g.red_trained%3
