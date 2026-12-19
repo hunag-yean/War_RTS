@@ -1,0 +1,17 @@
+﻿王國邊境 · 河谷守望 V31.1
+繁體中文　單人即時戰略　Windows x64
+
+執行檔　Riverwatch.exe
+適用於 Windows 64 位元系統，解壓縮後可離線執行，免安裝 Godot。
+
+本版開局全軍待命，戰場無引導步驟。自由練習與 AI 挑戰不覆蓋正式進度。
+桌面與網頁存檔分開。舊存檔首次載入時，農民避難與混編協同預設關閉。
+
+完整包另含 Guide 操作表和實機畫面、Web 網頁版、Licenses 授權與 Source 原始碼。
+Godot 4.7.2 Standard 專案入口　Source/village/project.godot
+Web 版需要支援 WebGL 2 的瀏覽器和 HTTP 伺服器。
+本機啟動指令（完整包根目錄，需要 Python 3）
+  py -m http.server 8080 --bind 127.0.0.1 --directory Web
+本機網址　http://127.0.0.1:8080/
+
+https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.1
