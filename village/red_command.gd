@@ -2,8 +2,8 @@ extends RefCounted
 ## Opponent planning. Store sighting coordinates, never a live reference to an unseen target.
 const Vision=preload("res://vision.gd")
 const LEVELS:=["簡單","普通","困難","專家","大師"]
-const FIRST:=[225,120,60,48,36]
-const REST:=[420,235,155,138,116]
+const FIRST:=[225,120,60,53,43]
+const REST:=[420,235,155,144,132]
 const DETACHMENT:=[1,2,3,4,5]
 const FIELD:=["recon","raid","flank","withdraw"]
 const LABEL:={"recon":"偵察","raid":"突襲","flank":"包抄","withdraw":"撤回"}
@@ -305,6 +305,14 @@ func local_target(g,p):
 	return best
 
 func act(g,p):
+	# The three chapter guards defend a fixed ambush, without a rear camp
+	# to rotate into. A surviving guard must stay near the patrol objective.
+	if g.rules.mission==2 and p.id in g.chapter.marked:
+		var nearby=g.closest(p,g.GUARD,6)
+		if nearby and nearby.near(g.chapter.point(g))<=8: return nearby
+		var anchor:Vector2i=g.chapter.point(g)
+		if p.near(anchor)>3: g.advance(p,g.route(Rect2i(anchor,Vector2i.ONE),true))
+		return null
 	if level>=3 and p.task in ["flank","raid"] and (g.tick+p.id)%6==0:
 		if pressure(g,p.at)>=3 or p.hp*3<p.total:
 			withdraw(g,p)

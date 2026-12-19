@@ -345,10 +345,11 @@ func avatar_bounds(p:Sim.Piece) -> Rect2:
 
 func pick(p:Vector2) -> Sim.Piece:
 	var best:Sim.Piece
+	var cell:=tile(p)
 	var depth:=-1.0
 	var dist:=INF
 	for a:Sim.Piece in g.things.values():
-		if not g.seen(a): continue
+		if absi(a.at.x-cell.x)>10 or absi(a.at.y-cell.y)>13 or not g.seen(a): continue
 		var b:=avatar_bounds(a)
 		if a.kind>=WORKER:
 			if not b.grow(clampf(5/zoom,2,14)).has_point(p): continue
@@ -804,7 +805,9 @@ func draw_world() -> void:
 	var visible_world:=Rect2(Vector2.ZERO,WORLD) if atlas else Rect2(world(FIELD.position),FIELD.size/zoom)
 	fronts.begin(g)
 	var marked:={}
+	var bounds:=visible_world.grow(310.)
 	for p:Sim.Piece in actors:
+		if not bounds.has_point(loc(p.at)): continue
 		var rect:=avatar_bounds(p)
 		if not visible_world.intersects(rect): continue
 		draw_entity(p,p==hot)

@@ -102,15 +102,29 @@ func reserve(role:int,pt:Vector2,ratio:float,tone:Color,focus:bool):
 	bars.append([pt-Vector2(0,height+4),ratio,tone,focus])
 
 func finish(v):
-	var taken:=[]
+	var taken:={}
 	for b in bars:
 		var width:=37. if b[3] or fighters<7 else 23.
 		var h:=3.5 if b[3] else 2.8
 		var r:=Rect2(b[0]-Vector2(width*.5,0),Vector2(width,h))
-		for i in 4:
-			if not taken.any(func(box):return box.intersects(r)): break
+		# Bucket by centre in 48 × 8 bins. Check neighbouring bins on each retry.
+		# The widest bar (including padding) fits inside one bin.
+		for retry in 4:
+			var cell:=Vector2i((r.get_center()/Vector2(48,8)).floor())
+			var collides:=false
+			for dx in range(-1,2):
+				for dy in range(-1,2):
+					for other in taken.get(cell+Vector2i(dx,dy),[]):
+						if other.intersects(r):
+							collides=true
+							break
+					if collides: break
+				if collides: break
+			if not collides or retry==3:
+				if not taken.has(cell): taken[cell]=[]
+				taken[cell].append(r.grow(1.5))
+				break
 			r.position.y-=6.
-		taken.append(r.grow(1.5))
 		v.surface.draw_rect(r.grow(1.15),Color("151819e8"))
 		r.size.x*=b[1]
 		v.surface.draw_rect(r,b[2])

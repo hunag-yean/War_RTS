@@ -312,13 +312,16 @@ func store_slot(slot:int,record:String) -> bool:
 	if OS.has_feature("web"):
 		var result=JavaScriptBridge.eval("(function(){try{const k="+JSON.stringify(key)+", v="+JSON.stringify(record)+";localStorage.setItem(k,v);return localStorage.getItem(k)===v?'saved':''}catch(e){return ''}})()")
 		return result=="saved"
-	var f:=FileAccess.open("user://"+key+".sav",FileAccess.WRITE)
+	var path:="user://"+key+".sav"
+	var stage:=path+".new"
+	var f:=FileAccess.open(stage,FileAccess.WRITE)
 	if not f: return false
 	f.store_string(record)
 	f.flush()
 	var ok:=f.get_error()==OK
 	f.close()
-	return ok
+	if not ok or FileAccess.get_file_as_string(stage)!=record: return false
+	return DirAccess.rename_absolute(stage,path)==OK
 
 func write(v) -> bool:
 	if not enabled or not v.started: return false
