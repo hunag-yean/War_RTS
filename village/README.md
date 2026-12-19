@@ -1,4 +1,8 @@
-# 王國邊境 · 河谷守望 V30.3
+# 王國邊境 · 河谷守望 V30.4-preview
+
+## V30.4-preview
+
+美術確認版。王國與赤牙鐵匠鋪、哨塔、攻城工坊各有三階段施工、破損與倒塌圖。混戰時縮短血條並以武器弧線、箭矢、法光及治療符號區分職能。按 Ctrl + F9 對照 V30.3，Shift + F9 與 F9 仍可切回更早的畫法。詳見[實機對照與影片](../docs/riverwatch-v30.4/)。
 
 ## V30.3
 
@@ -399,12 +403,12 @@ V28.0 優先讀取本版進度，沒有存檔時可接續 V27 的手動與自動
 - `soundscape.gd` 調度 12 個音效聲道，從 `art/sound` 讀取 82 段 Ogg Vorbis（79 段音效和 3 段配樂與環境音）。視野外的採集、行軍與交鋒不播放現場聲。警報和勝負樂句有獨立聲道。
 - 切換陸路時兩套 Flow Field 共用橋區以外的鄰接資料，橋面及周圍一格會重新計算。這項最佳化與 P 鍵無關。
 
-在專案目錄匯入後，以下指令可執行全套測試。略過的 review294 是影片擷取腳本。長時間測試包含兩小時遊戲內模擬、128 張地圖、400 單位壓力測試、戰役實際下令通關，以及存檔相容性檢查。
+在專案目錄匯入後，以下指令可執行全套測試。略過的 review 腳本專用於擷取影片。長時間測試包含兩小時遊戲內模擬、128 張地圖、400 單位壓力測試、戰役實際下令通關，以及存檔相容性檢查。
 
 ```bash
 godot --headless --import
 for test_file in tests/*.gd; do
-  if [ "$test_file" = "tests/review294.gd" ]; then continue; fi
+  case "$test_file" in tests/review*.gd) continue ;; esac
   godot --headless -s "$test_file" || exit 1
 done
 ```

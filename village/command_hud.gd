@@ -143,7 +143,7 @@ static func alarms(v) -> void:
 		badge(v,r.position+Vector2(20,20),group,1.6)
 		var state:String="受襲" if not report.lost else ("被毀" if report.kind<S.WORKER else "陣亡")
 		v.text(r.position+Vector2(35,26),S.SECTORS[group],15,col,52)
-		v.text(r.position+Vector2(91,26),state+" ×"+str(report.get("hits",1)),14,Color("fff3e1"),77)
+		v.text(r.position+Vector2(91,26),state if report.lost else state+" ×"+str(report.get("hits",1)),14,Color("fff3e1"),77)
 		v.text(r.position+Vector2(173,26),"定位 L" if not i else "定位",14,col,56)
 		v.draw_rect(Rect2(r.position+Vector2(2,37),Vector2(232.*(1.-float(g.tick-report.tick)/S.REPORT_TIME),2)),col)
 		v.zones.append([r,"alert_"+str(i)])
@@ -178,7 +178,7 @@ static func pulses(v,overview:bool) -> void:
 			v.zones.append([r,"alert_"+str(i)])
 			if r.has_point(v.point): v.hover=S.SECTORS[group]+"受襲　點擊定位"
 		elif g.tick-report.tick<15:
-			v.ellipse(at,Vector2(44,28)*(1.+t),Color(col,.9-.75*t),3.)
+			v.ellipse(at,Vector2(30,18)*(1.+t),Color(col,.66-.57*t),1.7)
 
 static func production(v,b:S.Piece) -> void:
 	var kind:=S.WORKER if b.kind==S.HALL else S.GUARD

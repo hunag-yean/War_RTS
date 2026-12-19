@@ -29,6 +29,10 @@ const Ranks=preload("res://regiment.gd")
 const Royal=preload("res://royal_art.gd")
 var royal_style:=true
 var action_preview:=true
+var refined:=true
+const Frontier=preload("res://frontier_art.gd")
+var fronts=Frontier.new()
+func refined_art() -> bool: return refined and action_preview and royal_style
 const Actions=preload("res://action_art.gd")
 var deck:=preload("res://classic_hud.gd").new()
 const ATLAS:=Rect2(208,64,864,648)
@@ -516,7 +520,11 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 		ellipse(pt-Vector2(0,r.y*.34),r*1.09,c,1.5 if royal_style else 2.0)
 	if p.kind>=WORKER:
 		draw_man(p,b,tone)
-		if not atlas and p.kind>=GUARD: preload("res://weapons.gd").action(self,p,pt)
+		if not atlas and p.kind>=GUARD:
+			preload("res://weapons.gd").action(self,p,pt)
+			if refined_art():
+				fronts.fighters+=1
+				Frontier.action(self,p,pt)
 	elif p.kind==TREE:
 		var patch:=posmod(17*p.at.x+7*p.at.y+g.land.number,5)
 		var hue:Color=[Color("e2efe9"),Color("fff3cc"),Color("d3ede8"),Color.WHITE,Color("ebe8ca")][patch]
@@ -524,6 +532,11 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 		var scale_tree:=.84+patch*.076
 		show_tree(p.variant,Rect2(pt-Vector2(.5,1)*b.size*scale_tree,b.size*scale_tree),tone*hue)
 		if royal_style: Actions.leaves(self,p,pt)
+	elif refined_art() and p.kind==FARM and p.variant in Frontier.TRADES:
+		var stage:=Frontier.stage(p.progress,float(p.hp)/p.total)
+		Frontier.site(self,p.variant,enemy!=g.rules.clan,stage,b,tone,p.progress<1 and fronts.builders.has(p.id))
+		if not atlas and p.progress<1: caption(Vector2(pt.x-65,b.position.y-21),"施工 %d%%"%floori(p.progress*100),13,CREAM,130)
+		if stage==3: Frontier.scorch(self,b,p.variant,enemy!=g.rules.clan,p.hp<p.total*.3)
 	elif action_preview and royal_style and p.variant==0 and not natural and p.progress<1:
 		Actions.worksite(self,p,b,tone)
 		if not atlas: caption(Vector2(pt.x-65,pt.y-12),"施工 %d%%"%floori(p.progress*100),14,CREAM,130)
@@ -573,12 +586,16 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 		var small:=enhanced and p.kind>=WORKER
 		var w:=46 if small else (46 if p.kind>=WORKER else 86)
 		var bar:=Rect2(pt.x-w*.5,maxf(world(FIELD.position).y+6,b.position.y-6),w,4 if small else 6)
-		surface.draw_rect(bar.grow(1.5),INK)
 		var f:=float(p.hp)/p.total
 		if p.queue:
 			var delay:int=Sim.RED_TIME if p.red and p.kind==BARRACKS else (Sim.TIMES[WORKER] if p.kind==HALL else Sim.Corps.TIME[p.first_role()])
 			f=float(p.trained)/(5*delay)
 		elif p.progress<1: f=p.progress
+		if refined_art() and p.kind>=WORKER:
+			fronts.reserve(p.variant if p.kind>=GUARD else 11,pt,clampf(f,0,1),RED if enemy else Color("98e94a"),hot or show_selected)
+			return
+		if refined_art() and p.kind==FARM and p.variant in Frontier.TRADES: bar.position.y-=9
+		surface.draw_rect(bar.grow(1.5),INK)
 		bar.size.x*=clampf(f,0,1)
 		surface.draw_rect(bar,GOLD if p.progress<1 or p.queue or natural else (RED if enemy else Color("7edc40")))
 
@@ -755,7 +772,9 @@ func draw_world() -> void:
 					var debris:=base+Vector2((i-5)*14,-42*sin(PI*t)*(1+.6*sin(i)))
 					surface.draw_circle(debris,4*(1-t)+1,Color(.48,.37,.27,1-t))
 			var w:float=e.area.size.x*32
-			if action_preview and royal_style and e.kind==FARM and e.red==g.rules.clan and not e.get("variant",0):
+			if refined_art() and e.kind==FARM and e.get("variant",0) in Frontier.TRADES:
+				Frontier.site(self,e.variant,e.red!=g.rules.clan,4,Rect2(base-Vector2(74,132),Vector2(148,132)),fade)
+			elif action_preview and royal_style and e.kind==FARM and e.red==g.rules.clan and not e.get("variant",0):
 				Actions.cottage(self,5,Rect2(base-Vector2(74,132),Vector2(148,132)),fade)
 			elif action_preview and royal_style and e.kind<=BARRACKS and not e.get("variant",0):
 				Actions.Motion.site(self,e.kind,e.red!=g.rules.clan,4,Rect2(base-Vector2(w*.5,w*.78),Vector2(w,w*.78)),fade)
@@ -774,6 +793,7 @@ func draw_world() -> void:
 			else: Painted.troop(self,e,base,fade,true)
 	var hot:=pick(world(point)) if not atlas and place<0 and FIELD.has_point(point) else null
 	var visible_world:=Rect2(Vector2.ZERO,WORLD) if atlas else Rect2(world(FIELD.position),FIELD.size/zoom)
+	fronts.begin(g)
 	var marked:={}
 	for p:Sim.Piece in actors:
 		var rect:=avatar_bounds(p)
@@ -791,6 +811,7 @@ func draw_world() -> void:
 					surface.draw_arc(c,9/zoom,0,TAU,18,ink,2/zoom,true)
 					surface.draw_circle(c,4/zoom,ink)
 	missiles()
+	if refined_art(): fronts.finish(self)
 	for e in g.effects:
 		if not g.sight.sees(e.area): continue
 		if e.style!="value": continue
@@ -807,9 +828,14 @@ func draw_world() -> void:
 				if action_preview and royal_style and e.kind>=GUARD and absi(e.facing.x)>absi(e.facing.y):
 					at.x-=signi(e.facing.x)*(64+progress*22)
 					at.y=origin.y-58-progress*34
+				if refined_art() and not fronts.number(at): continue
 				var tint:=Color("ffe897") if e.red else Color("ffbaa0")
 				tint.a=clampf((.54-progress)*5,0,1)
 				caption(at,e.label,13,tint,100)
+			elif refined_art() and e.kind>=GUARD and e.label.begins_with("＋"):
+				if progress<.68 and not atlas:
+					at.y=origin.y-91-24*progress
+					caption(at,e.label,13,Color(e.tint,clampf((.68-progress)*4.,0,1)),100)
 			else:
 				caption(at,e.label,17,e.tint,100)
 	surface=self
@@ -2141,6 +2167,12 @@ func _input(e:InputEvent) -> void:
 			return
 		if confirm=="setup":
 			setup.key(self,e)
+			return
+		if not locked and not atlas and e.keycode==KEY_F9 and e.ctrl_pressed:
+			refined=not refined
+			action_preview=true
+			royal_style=true
+			refresh_display(0.,[])
 			return
 		if not locked and not atlas and e.keycode==KEY_F9 and e.shift_pressed:
 			action_preview=not action_preview

@@ -975,7 +975,7 @@ func red_train(b:Piece) -> void:
 
 func effect(p: Piece, label: String, tint: Color, style := "value", duration:=6) -> void:
 	effects.append({"pos":p.at,"red":p.red,"kind":p.kind,"area":p.area,"label":label,"tint":tint,"style":style,
-		"age":tick,"life":duration,"facing":p.facing})
+		"age":tick,"life":duration,"facing":p.facing,"variant":p.variant})
 
 func victory() -> void:
 	if rules.mission in [1,2,3,4,6,7,8]:
@@ -1035,7 +1035,7 @@ func destroy(p: Piece, demolish:=false) -> void:
 				gold+=floori(price[0]*fraction)
 				wood+=floori(price[1]*fraction)
 				for i in p.queue: train_payment(p,-1,p.recruits[i] if i<p.recruits.size() else p.variant)
-			alert(NAMES[p.kind]+("已拆除" if demolish else "遭到摧毀！"),"crash")
+			alert((Industry.title(p.variant,rules.clan) if p.kind==FARM else NAMES[p.kind])+("已拆除" if demolish else "遭到摧毀！"),"crash")
 	update_footprint(p.area,false)
 
 func command_power()->bool:

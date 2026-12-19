@@ -15,6 +15,9 @@ const CLAN=[Rect2(17,43,290,243),Rect2(326,10,291,287),Rect2(627,0,312,302),Rect
 const CLAN_TECH=["氏族要塞","磨刃　攻擊 +4","硬皮　減傷 3","氏族堡壘","嗜血　半血近戰 +12","戰獵　矛、狼、巫 +5","掠奪技術　擊破獲金","野性衝鋒　首次接戰 +18"]
 static func render(v,id:int,r:Rect2,tint:=Color.WHITE,enemy:=false):
 	var clan:bool=v.g.rules.clan!=enemy
+	if v.refined_art() and id in v.Frontier.TRADES:
+		v.Frontier.site(v,id,clan,2,r,tint)
+		return
 	if id==15:
 		v.Ranks.site(v,clan,14,r,tint)
 		return
