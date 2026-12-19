@@ -4,6 +4,80 @@ const NAMES=["方陣","橫列","楔形","縱隊","分散"]
 const TIPS=["前排掩護遠程","展開正面","騎兵居前","狹道行軍","拉開間距"]
 const LEASH=[-1,0,3,6,12]
 var together:=true
+var cooperate:=true
+var relieved:={}
+const BACK=[1,4,5,6,8]
+# Only local, visible threats can interrupt automatic orders. A direct move,
+# attack, hold, or relief column keeps priority over the formation.
+func support(g,p)->bool:
+	if not cooperate or p.kind!=g.GUARD or p.banner or p.task not in ["idle","advance","escort","patrol"] or p.stance==2 or p.leash==0: return false
+	var rear:bool=p.variant in BACK
+	if not rear and p.variant not in [0,2,9]: return false
+	var radius:=5
+	var nearest=null
+	var dist:=radius+1
+	for enemy in g.nearby(p,radius,true):
+		if not enemy.red or enemy.kind!=g.RAIDER or enemy.hp<=0: continue
+		var gap:int=enemy.near(p.at)
+		if gap<dist and g.seen(enemy):
+			nearest=enemy
+			dist=gap
+	if not nearest or dist==1 and not rear: return false
+	var ally=null
+	var best:=7
+	for other in g.nearby(p,6,false):
+		if other.red or other==p or other.kind!=g.GUARD or other.hp<=0 or other.banner: continue
+		if (other.variant in BACK)==rear or other.near(p.at)>6: continue
+		var risk:int=nearest.near(other.at)
+		if risk<best:
+			ally=other
+			best=risk
+	if not ally: return false
+	if rear:
+		var space:=5 if p.variant in [4,5] else 4
+		if dist>=space or (best<dist and dist>=3 and p.variant!=5): return false
+	elif best>2 or dist<=g.Corps.REACH[p.variant] or p.leash>0 and dist>p.leash: return false
+	var cell:Vector2i=p.at
+	var score:=-1000
+	var pressure:=0
+	var dangers:=[]
+	if rear:
+		for foe in g.nearby(p,5,true):
+			if foe.red and foe.kind==g.RAIDER and foe.near(p.at)<=5 and g.seen(foe):
+				dangers.append(foe)
+				pressure+=[60,25,9,4,1,0][foe.near(p.at)]
+	for c in g.graph.edges.get(p.at,[]):
+		if g.crossings.has(p.at+c) or (g.detour(p) and not g.dry_graph.open(c)): continue
+		var screen=g.forces.get(g.occupied.get(c,0))
+		if screen and (not rear or dist!=1 or screen.red or screen.banner or screen.kind!=g.GUARD or screen.variant not in [0,2,9] or screen.task!="idle" or screen.stance==2 or screen.leash==0 or screen.prev!=screen.at or relieved.has(screen.id)): continue
+		var gap:int=nearest.near(c)
+		if (rear and gap<dist) or (not rear and gap>=dist): continue
+		if rear and gap==dist and dist>1: continue
+		# Do not keep kiting away from the rest of the squad.
+		if ally.near(c)>6 or (p.task=="escort" and c.distance_squared_to(p.home)>36): continue
+		var value:int=-ally.near(c)+gap*8 if rear else -ally.near(c)
+		if rear:
+			var risk:=0
+			for foe in dangers: risk+=[60,25,9,4,1,0][mini(5,foe.near(c))]
+			if risk>=pressure: continue
+			value-=risk
+		if value>score:
+			score=value
+			cell=c
+	if cell==p.at or rear and dist>1 and score<=-25: return false
+	var replacement=g.forces.get(g.occupied.get(cell,0))
+	var old:Vector2i=p.at
+	p.deployed=0
+	g.stride_to(p,cell)
+	if replacement:
+		replacement.prev=cell
+		replacement.at=old
+		replacement.area.position=old
+		replacement.facing=old-cell
+		g.occupied[old]=replacement.id
+		relieved[replacement.id]=true
+	return true
+
 var alternate:=false
 const POWERS=[["盾陣","齊射"],["戰吼","破城"]]
 const BENEFITS=[["全軍減傷 8","弓兵、弩兵和法師攻擊 +12"],["全軍攻擊 +8","對建築 +25，巨獸及投石車 +45"]]
@@ -103,13 +177,15 @@ func capture(g)->Dictionary:
 	var units:={}
 	for p in g.forces.values():
 		if p.escort or p.leash!=-1 or p.pace: units[p.id]=Vector3i(p.escort,p.leash,p.pace)
-	return {"units":units,"sync":together,"alternate":alternate}
+	return {"units":units,"cooperate":cooperate,"sync":together,"alternate":alternate}
 
 func restore(g,data)->bool:
 	if not data is Dictionary or not data.get("units",{}) is Dictionary or not data.get("sync",true) is bool: return false
 	if g.formations<0 or g.formations>=NAMES.size(): return false
 	if not data.get("alternate",false) is bool: return false
 	alternate=data.get("alternate",false)
+	if not data.get("cooperate",true) is bool: return false
+	cooperate=data.get("cooperate",true)
 	together=data.get("sync",true)
 	for id in data.get("units",{}):
 		var info=data.units[id]
@@ -139,7 +215,8 @@ func menu(v):
 	var lead=g.forces.get(ids[0]) if ids else null
 	for i in LEASH.size():
 		v.button(Rect2(348+i*142,324,134,44),["依姿態","不追擊","3 格","6 格","12 格"][i],"chase_"+str(i),"",lead and lead.leash==LEASH[i])
-	v.button(Rect2(236,386,807,48),"同步行軍　"+("依最慢兵種" if together else "各自移動")+"　·　下一次下令時生效","sync", "",together)
+	v.button(Rect2(236,386,351,48),"同步行軍　"+("依最慢兵種" if together else "各自移動"),"sync","",together)
+	v.button(Rect2(599,386,444,48),"混編協同　"+("前排攔截、後排讓位" if cooperate else "已關閉"),"cooperate","",cooperate)
 	v.text(Vector2(204,470),"護衛後點選友軍或建築。撤退會中斷戰鬥，向指定位置重新集結。",16,v.CREAM,872)
 	for i in 3:
 		v.button(Rect2(236+i*272,493,263,49),["護衛目標","撤退至指定點","原地整隊"][i],["escort","retreat","regroup"][i])
@@ -155,6 +232,7 @@ func control(v,key:String):
 	var g=v.g
 	if key in ["doctrine_0","doctrine_1"]:
 		if g.tick-g.command_tick>=40: alternate=key=="doctrine_1"
+	elif key=="cooperate": cooperate=not cooperate
 	elif key=="sync": together=not together
 	elif key.begins_with("shape"):
 		g.formations=int(key.right(1))

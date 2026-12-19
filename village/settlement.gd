@@ -1559,6 +1559,7 @@ func ranged_position(p:Piece,foe:Piece)->bool:
 
 func fight(p: Piece) -> void:
 	var target: Piece
+	if field_orders.support(self,p): return
 	if p.variant==5 and heal(p): return
 	if p.task=="scout" and keep_found:
 		var keep:=find_red(HALL)
@@ -1850,9 +1851,10 @@ func step() -> void:
 		red_strategy()
 		if not rules.practice and rules.mission not in [1,2,3,6]: front.dispatch(self)
 	index_forces()
+	field_orders.relieved.clear()
 	for p: Piece in march_sequence():
 		if result!="": break
-		if not things.has(p.id): continue
+		if not things.has(p.id) or field_orders.relieved.has(p.id): continue
 		p.prev=p.at
 		if not p.banner and p.red and p.kind==RAIDER and tick%10==0 and p.task=="idle" and p.at.distance_squared_to(land.red.gate)<64: p.hp=mini(p.total,p.hp+5)
 		if p.kind<WORKER:
