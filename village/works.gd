@@ -4,7 +4,6 @@ extends RefCounted
 var auto_shelter:=false
 var line:Array=[]
 var mason:=0
-var road_mode:=false
 var roads:Dictionary={}
 var warning:=""
 var delay:=0
@@ -45,7 +44,7 @@ func dashboard(v):
 	v.button(Rect2(853,60,205,40),"農民避難　"+("開" if auto_shelter else "關"),"safety","",auto_shelter)
 	v.button(Rect2(218,116,221,39),"全選兵營","all_camps")
 	v.button(Rect2(448,116,221,39),"全選城鎮中心","all_halls")
-	v.button(Rect2(678,116,380,39),"取消剩餘工程　%d 段"%line.size() if line else "目前無排定的道路或城牆","clear_line")
+	v.button(Rect2(678,116,380,39),"取消剩餘工程　%d 段"%line.size() if line else "目前無排定的道路","clear_line")
 	for i in 6:
 		var idx:int=v.production_page*6+i
 		if idx>=ids.size(): break
@@ -130,54 +129,47 @@ func update(g):
 		g.alert(status,"warning")
 		delay=g.tick+150
 
-func segments(a:Vector2i,b:Vector2i,road:bool)->Array:
+func segments(a:Vector2i,b:Vector2i)->Array:
 	var delta:=b-a
-	var stride:=Vector2i.ONE if road else Vector2i(5,3)
 	var along_x:=absi(delta.x)>=absi(delta.y)
-	var step:=Vector2i(stride.x*signi(delta.x),0) if along_x else Vector2i(0,stride.y*signi(delta.y))
-	var count:=1+roundi(absf(float(delta.x)/stride.x if along_x else float(delta.y)/stride.y))
+	var step:=Vector2i(signi(delta.x),0) if along_x else Vector2i(0,signi(delta.y))
+	var count:=1+maxi(absi(delta.x),absi(delta.y))
 	var result:=[]
-	for i in mini(32 if road else 10,count): result.append(a+i*step)
+	for i in mini(32,count): result.append(a+i*step)
 	return result
 
 func trace(v)->Array:
-	var road:bool=v.special==14
 	var a:Vector2i=v.tile(v.world(v.start if v.down or v.down_line else v.point))
-	var b:Vector2i=v.tile(v.world(v.point))
-	var shift:=Vector2i.ZERO if road else Vector2i(2,1)
-	return segments(a-shift,b-shift,road)
+	return segments(a,v.tile(v.world(v.point)))
 
-func valid(g,at:Vector2i,road:bool)->bool:
-	if road: return g.land.bounds.has_point(at) and g.sight.visible(at) and g.graph.open(at) and at not in roads and not g.land.bridge.has_point(at)
-	return g.tech[3] and g.valid_site(g.FARM,at,11)
+func valid(g,at:Vector2i)->bool:
+	return g.land.bounds.has_point(at) and g.sight.visible(at) and g.graph.open(at) and at not in roads and not g.land.bridge.has_point(at)
 
 func plan_hint(v)->String:
 	var n:=trace(v).size()
-	return ("道路 %d 格　%d 木"%[n,2*n] if v.special==14 else "城牆 %d 段　%d 金 %d 木"%[n,45*n,25*n])+"　·　逐段扣款"
+	return "道路 %d 格　%d 木　·　逐段扣款"%[n,2*n]
 
 func preview(v):
 	if not v.FIELD.has_point(v.point): return
-	var road:bool=v.special==14
 	for at in trace(v):
-		var area:=Rect2(Vector2(at)*v.CELL,v.CELL if road else Vector2(v.Sim.SIZE[v.FARM])*v.CELL)
-		var c:Color=v.MINT if valid(v.g,at,road) else v.RED
+		var area:=Rect2(Vector2(at)*v.CELL,v.CELL)
+		var c:Color=v.MINT if valid(v.g,at) else v.RED
 		v.draw_rect(area,Color(c,.32))
 		v.draw_rect(area,c,false,2)
 
 func plan(v)->bool:
 	var crew:Array=v.filtered(v.WORKER)
-	if not crew: return false
+	if not crew or v.special!=14: return false
 	if line:
 		v.g.alert("已有工程進行中")
 		return false
 	var path:=trace(v)
 	for at in path:
-		if not valid(v.g,at,v.special==14):
+		if not valid(v.g,at):
 			v.g.alert("部分區段無法施工")
 			return false
 	line=path
 	mason=crew[0]
-	road_mode=v.special==14
 	step_line(v.g)
 	return true
 
@@ -189,29 +181,13 @@ func step_line(g):
 		return
 	if p.task in ["build","shelter","move","attack"]: return
 	var cell:Vector2i=line[0]
-	if not road_mode:
-		# The previous segment may have been built from inside the next one.
-		var site:=Rect2i(cell,g.SIZE[g.FARM])
-		if site.has_point(p.at):
-			var exit:=Vector2i(-1,-1)
-			var shortest:=2147483647
-			for c in g.spaces(site,true):
-				var d:int=p.at.distance_squared_to(c)
-				if d<shortest:
-					shortest=d
-					exit=c
-			if shortest<2147483647: g.move(p,exit)
-			return
-	if not valid(g,cell,road_mode): return
-	if road_mode:
-		if g.wood<2: return
-		if p.near(cell)>1:
-			g.move(p,cell)
-			return
-		g.wood-=2
-		roads[cell]=true
-		g.cue("mallet",cell)
-	elif g.gold<45 or g.wood<25 or not g.build(g.FARM,cell,[p.id],11): return
+	if not valid(g,cell) or g.wood<2: return
+	if p.near(cell)>1:
+		g.move(p,cell)
+		return
+	g.wood-=2
+	roads[cell]=true
+	g.cue("mallet",cell)
 	line.pop_front()
 
 func draw_roads(v):
@@ -226,8 +202,7 @@ func draw_roads(v):
 			v.surface.draw_rect(Rect2(center.position.x,y,center.size.x,center.size.y/4-1),Color("b89155").darkened(.05*((cell.x+cell.y+i)%3)))
 			v.surface.draw_line(Vector2(center.position.x+3,y),Vector2(center.end.x-3,y),Color("cfac6a"),.9)
 	for cell in line:
-		var size:Vector2=v.CELL if road_mode else Vector2(v.Sim.SIZE[v.FARM])*v.CELL
-		v.surface.draw_rect(Rect2(Vector2(cell)*v.CELL,size),Color("7adce97a"),false,2)
+		v.surface.draw_rect(Rect2(Vector2(cell)*v.CELL,v.CELL),Color("7adce97a"),false,2)
 
 func capture(g)->Dictionary:
 	var queues:={}
@@ -235,7 +210,7 @@ func capture(g)->Dictionary:
 	for p in g.forces.values():
 		if p.recruits: queues[p.id]=p.recruits.duplicate()
 		if p.task=="shelter": refuge[p.id]=p.refuge_until
-	return {"queues":queues,"safety":auto_shelter,"refuge":refuge,"roads":roads.keys(),"line":line.duplicate(),"road":road_mode,"mason":mason}
+	return {"queues":queues,"safety":auto_shelter,"refuge":refuge,"roads":roads.keys(),"line":line.duplicate(),"road":true,"mason":mason}
 
 func restore(g,data,legacy:=false)->bool:
 	if not data is Dictionary or not data.get("queues",{}) is Dictionary or not data.get("refuge",{}) is Dictionary: return false
@@ -272,13 +247,14 @@ func restore(g,data,legacy:=false)->bool:
 			p.refuge_until=t
 	if not data.get("safety",false) is bool or not data.get("road",false) is bool or not data.get("mason",0) is int: return false
 	auto_shelter=data.get("safety",false)
-	road_mode=data.get("road",false)
 	mason=data.get("mason",0)
 	if not data.get("roads",[]) is Array or not data.get("line",[]) is Array or data.get("line",[]).size()>32: return false
 	for c in data.get("roads",[]):
 		if not c is Vector2i or not g.land.bounds.has_point(c): return false
 		roads[c]=true
+	# Older saves used this same queue for unpaid wall segments. Only resume roads.
+	if not data.get("road",false): mason=0
 	for c in data.get("line",[]):
 		if not c is Vector2i or not g.land.bounds.has_point(c): return false
-		line.append(c)
+		if data.get("road",false): line.append(c)
 	return true

@@ -1,6 +1,14 @@
-# 王國邊境 · 河谷守望 V31.6.4
+# 王國邊境 · 河谷守望 V31.6.5
 
-[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.3](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.3)
+[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.4](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.4)
+
+## V31.6.5　移除城牆與城門
+
+兩族與 AI 都已移除城牆、城門和開關門指令。**B → R** 在基礎及進階建造頁都可選道路。哨塔、箭塔與砲塔保留，農舍、兵營和樹林仍可封路。AI 挑戰「攻城對決」雙方從攻城工坊、攻城器和槍兵開局。
+
+載入舊檔時，雙方已付費的城牆與城門按原價退回金木，未扣款的預排與後續牆段直接取消。道路與其他建築照常保留。
+
+[基礎建築](docs/riverwatch-v31.6.5/Basic.png)　·　[赤牙進階建築](docs/riverwatch-v31.6.5/Advanced.png)　·　[F2 道路預覽](docs/riverwatch-v31.6.5/Compact.png)　·　[建造快捷鍵](village/README.md#農民建造)
 
 ## V31.6.4　訓練快捷鍵與兵種平衡
 
@@ -42,7 +50,7 @@
 
 遭遇戰與 AI 對戰以摧毀敵方主堡為勝利條件。已移除烽火臺、限時補給車、佔領倒數及相關派兵指令。野外空地依一般建造規則使用。完工的哨塔、箭塔和砲塔有 12 格基本視野，仍受地形遮蔽。
 
-敵軍會先偵察，依看見的農民、資源建築和防線選擇突襲目標。有多餘兵力時，敵軍會派最多兩人保護自己的分礦。農舍或城牆可以堵住地面入口，砍倒相連的樹後，雙方都能走新路。
+敵軍會先偵察，依看見的農民、資源建築和防線選擇突襲目標。有多餘兵力時，敵軍會派最多兩人保護自己的分礦。農舍或兵營可以堵住地面入口，砍倒相連的樹後，雙方都能走新路。
 
 ![兩座農舍分別封住下方山口和右方林間入口](docs/riverwatch-v31.6/Sealed.png)
 
@@ -88,7 +96,7 @@ V31.3 生產系統畫面　[赤牙氏族兵營](docs/riverwatch-v31.3/ClanQueue.
 
 網頁版的一般開局由三名農民[蓋好兵營](docs/riverwatch-v31.3/WebBarracks.png)，再[訓練第一名盾衛](docs/riverwatch-v31.3/WebFirst.png)。
 
-原始碼在 `codex/riverwatch-v31.6.4` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
+原始碼在 `codex/riverwatch-v31.6.5` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
 
 ## 歷史版本
 

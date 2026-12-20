@@ -1,19 +1,18 @@
 extends RefCounted
 ## Live construction palette shared by the side and bottom layouts.
 const S=preload("res://settlement.gd")
-const BASIC=["site0","site1","site2","place_9","place_1","place_2","place_11","build_next","build_back"]
-const ADVANCED=["place_3","place_5","place_4","place_6","place_16","place_15","place_12","place_10","build_back"]
 const ROAD="place_14"
+const BASIC=["site0","site1","site2","place_9","place_1","place_2",ROAD,"build_next","build_back"]
+const ADVANCED=["place_3","place_5","place_4","place_6","place_16","place_15",ROAD,"place_10","build_back"]
 # Both pages share the same positions. Leave M and S available while browsing.
-const SLOTS="QWEADFZXC"
-const ROAD_KEY="R"
+const SLOTS="QWEADFRXC"
 const PLAN_KEY="P"
 const PURPOSE={
 	"site0":"訓練農民、繳交資源","site1":"人口上限 +6","site2":"訓練步兵與遠程部隊",
 	"place_9":"就近繳交木材","place_1":"解鎖鍛造與高階科技","place_2":"守衛周圍，可升級防禦塔",
-	"place_11":"阻擋地面部隊，可連續施工","place_3":"訓練騎兵","place_5":"訓練治療與法術部隊",
+	"place_3":"訓練騎兵","place_5":"訓練治療與法術部隊",
 	"place_4":"解鎖兵營的攻城器","place_6":"解鎖高階法術兵","place_16":"訓練空軍",
-	"place_15":"解鎖精銳步兵與騎兵","place_12":"開啟時雙方皆可通行","place_10":"就近繳交黃金與木材",
+	"place_15":"解鎖精銳步兵與騎兵","place_10":"就近繳交黃金與木材",
 	"place_14":"每格 2 木，可沿線鋪設"
 }
 const GOLD:=Color("f4cb84")
@@ -51,7 +50,6 @@ static func page_keys(page:int)->Array:
 static func shortcut(page:int,mapped:int)->String:
 	if page not in [1,2] or mapped<KEY_A or mapped>KEY_Z: return ""
 	var letter:=String.chr(mapped)
-	if letter==ROAD_KEY: return ROAD
 	if letter==PLAN_KEY: return "plan_mode"
 	var slot:=SLOTS.find(letter)
 	return page_keys(page)[slot] if slot>=0 else ""
@@ -77,7 +75,7 @@ static func act(v,key:String):
 		v.builder_page=2
 		return
 	if key=="plan_mode":
-		if v.special in [11,14]: return
+		if v.special==14: return
 		v.plan_mode=not v.plan_mode
 		return
 	if not PURPOSE.has(key): return
@@ -85,11 +83,12 @@ static func act(v,key:String):
 	var reason:=S.Industry.requirement(v.g,id)
 	# A locked item must never leave a different blueprint attached to the cursor.
 	v.clear_target()
-	v.builder_page=2 if key in ADVANCED else 1
+	if key!=ROAD: v.builder_page=2 if key in ADVANCED else 1
+	elif not v.builder_page: v.builder_page=1
 	if reason:
 		v.g.alert(reason)
 		return
-	if id in [11,14]: v.plan_mode=false
+	if id==14: v.plan_mode=false
 	v.place=kind(key)
 	v.special=id
 
@@ -132,7 +131,7 @@ static func detail(v,key:String)->Array:
 	var fee:=price(key)
 	var spend:="%d 金　%d 木"%fee
 	var size:Vector2i=S.SIZE[kind(key)]
-	var count:int=1 if (v.plan_mode and not Input.is_key_pressed(KEY_SHIFT)) or variant(key)==11 else v.filtered(S.WORKER).size()
+	var count:int=1 if v.plan_mode and not Input.is_key_pressed(KEY_SHIFT) else v.filtered(S.WORKER).size()
 	var time:=ceili(float(S.TIMES[kind(key)])/maxi(count,1))
 	var status:="%d × %d 格　約 %d 秒"%[size.x,size.y,time] if key!=ROAD else "逐格施工"
 	var color:=LIGHT
@@ -173,7 +172,6 @@ static func marker(v,area:Rect2,reason:String,queued:bool):
 
 static func draw(v,compact:=false):
 	var keys:=page_keys(v.builder_page)
-	var road_label:String="道路  "+v.controls.label(ROAD_KEY)
 	var plan_label:String="預排  "+v.controls.label(PLAN_KEY)
 	var focus:=current(v)
 	for i in keys.size():
@@ -189,10 +187,9 @@ static func draw(v,compact:=false):
 		v.caption(Vector2(326,641),info[1],14,LIGHT)
 		v.caption(Vector2(218,667),info[2],14,info[3])
 		v.caption(Vector2(218,694),desc,14,LIGHT)
-		v.deck.keycap(v,Rect2(461,619,78,27),road_label,ROAD,PURPOSE[ROAD],v.special==14)
-		if v.special not in [11,14]:
-			v.deck.keycap(v,Rect2(461,648,78,27),plan_label,"plan_mode","預排工地，動工時扣款",v.plan_mode)
-		v.deck.keycap(v,Rect2(461,677,78,27),"取消  B","build","取消建造")
+		if v.special!=14:
+			v.deck.keycap(v,Rect2(461,627,78,31),plan_label,"plan_mode","預排工地，動工時扣款",v.plan_mode)
+		v.deck.keycap(v,Rect2(461,667,78,31),"取消  B","build","取消建造")
 		return
 	v.caption(Vector2(18,294),"基礎建築" if v.builder_page==1 else "進階建築",17,GOLD)
 	v.caption(Vector2(125,293),"農民  × %d"%v.filtered(S.WORKER).size(),15,LIGHT,120)
@@ -210,8 +207,7 @@ static func draw(v,compact:=false):
 	if desc: v.caption(Vector2(10,416),desc,14 if desc.length()>14 else 15,LIGHT,244)
 	else:
 		v.caption(Vector2(10,416),"黃金 %d　 木材 %d"%[v.g.gold,v.g.wood],15,GOLD,244)
-	v.deck.keycap(v,Rect2(17,430,109,32),road_label,ROAD,PURPOSE[ROAD],v.special==14)
-	if v.special in [11,14]:
-		v.deck.keycap(v,Rect2(135,430,111,32),"取消放置  C","build_back")
+	if v.special==14:
+		v.deck.keycap(v,Rect2(17,430,229,32),"取消放置  C","build_back")
 	else:
-		v.deck.keycap(v,Rect2(135,430,111,32),plan_label+"  %d / 3"%v.g.plans.size(),"plan_mode","預排工地，動工時扣款",v.plan_mode)
+		v.deck.keycap(v,Rect2(17,430,229,32),plan_label+"  %d / 3"%v.g.plans.size(),"plan_mode","預排工地，動工時扣款",v.plan_mode)

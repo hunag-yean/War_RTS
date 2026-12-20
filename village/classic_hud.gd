@@ -287,7 +287,6 @@ func glyph(v,key:String,at:Vector2,p:S.Piece) -> void:
 		_: v.icon(key,at)
 
 const ACTIONS:={
-	"gate":["開關門","","切換城門，開啟後雙方都可通行"],
 	"move":["移動","M","移動"],
 	"stop":["停止","S","停止目前行動"],"attack":["攻擊","A","沿路迎敵或集火"],
 	"patrol":["巡邏","P","指定終點，來回巡邏"],"hold":["駐守","H","留在原地防禦"],
@@ -396,7 +395,6 @@ func commands(v,p:S.Piece) -> void:
 				# The wolf stable has two recruits plus a research project.
 				if projects: first_project=6 if p.kind==S.BARRACKS else available.size()
 			elif projects: first_project=0
-			if p.kind==S.FARM and p.variant in [12,13] and p.progress>=1: keys[0]="gate"
 	for i in 9:
 		var r:=Rect2(14+80*(i%3),481+75*floori(i/3.),75,69)
 		if first_project>=0 and i>=first_project and i<first_project+projects.size():
@@ -425,7 +423,6 @@ func commands(v,p:S.Piece) -> void:
 			if i==0 or hot: preview_role=role
 			S.Corps.portrait(v,p,role,Rect2(r.position+Vector2(17,3),Vector2(42,41)))
 			if S.Industry.need(v.g,role): lock_badge(v,r)
-		elif key=="gate": S.Industry.render(v,p.variant,Rect2(r.position+Vector2(15,4),Vector2(46,40)))
 		else: glyph(v,key,r.position+Vector2(38,24),p)
 		if short: v.caption(r.position+Vector2(5,17),short,12,BRASS)
 		v.caption(r.position+Vector2(0,62),spec[0],13 if spec[0].length()>4 else 15,IVORY,75)

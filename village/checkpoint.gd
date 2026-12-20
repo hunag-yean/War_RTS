@@ -2,7 +2,9 @@ extends RefCounted
 ## Two alternating local records. Verify the payload before decoding any values.
 ## The map is deterministic. Only data is stored, never scripts, resources or nodes.
 const S=preload("res://settlement.gd")
-const FORMAT:=16
+const FORMAT:=17
+# Historical prices for a paid wall, closed gate and open gate. Leave later IDs intact.
+const RETIRED:={11:Vector2i(45,25),12:Vector2i(95,55),13:Vector2i(95,55)}
 const CURRENT:="riverwatch_286_"
 const GAME:=["uid","gold","wood","tick","slain","losses","result","formations","recruited",
 	"built","delivered","red_gold","red_wood","red_delivered","red_trained","conquered",
@@ -74,6 +76,7 @@ static func unpack_piece(row:Variant,version:int,side:int) -> S.Piece:
 	if not apply_fields(unit,PIECE,row): return null
 	if kind in [S.BARRACKS,S.GUARD,S.RAIDER] and (unit.variant<0 or unit.variant>=S.Corps.BLUE.size()): return null
 	if kind==S.FARM and (unit.variant<0 or unit.variant>=S.Industry.NAMES.size()): return null
+	if kind==S.FARM and version>=17 and unit.variant in RETIRED: return null
 	if kind==S.FARM and unit.variant==15: unit.total=820
 	if kind>=S.GUARD and unit.variant: unit.total=S.Corps.LIFE[unit.variant]
 	# Legacy AI infantry had 116 maximum HP. Preserve the fraction still alive.
@@ -81,6 +84,31 @@ static func unpack_piece(row:Variant,version:int,side:int) -> S.Piece:
 		unit.hp=roundi(unit.total*unit.hp/116.0)
 	if unit.hp<=0 or unit.hp>unit.total: return null
 	return unit
+
+# Run after loading all order data, before rebuilding navigation and visibility.
+# Removing a retired site is not combat destruction and must not trigger losses.
+static func retire_barriers(g:S) -> Array[S.Piece]:
+	var removed:={}
+	var builders:Array[S.Piece]=[]
+	for p:S.Piece in g.forces.values():
+		if p.kind!=S.FARM or p.variant not in RETIRED: continue
+		removed[p.id]=true
+		var fee:Vector2i=RETIRED[p.variant]
+		if p.red:
+			g.red_gold+=fee.x
+			g.red_wood+=fee.y
+		else:
+			g.gold+=fee.x
+			g.wood+=fee.y
+		g.things.erase(p.id)
+		g.forces.erase(p.id)
+	if not removed: return builders
+	for p:S.Piece in g.forces.values():
+		if p.target in removed or p.escort in removed:
+			if p.kind==S.WORKER and p.task=="build": builders.append(p)
+			else: p.stop()
+	g.shots=g.shots.filter(func(shot):return shot[5] not in removed)
+	return builders
 
 static func restore(data:Dictionary) -> S:
 	if not data.has_all(["version","seed","game","units","memory","explored","ui","camera","zoom"]): return null
@@ -155,12 +183,14 @@ static func restore(data:Dictionary) -> S:
 			if not job.kind is int or not job.get("at") is Vector2i or not job.get("crew") is Array: return null
 			if not g.land.bounds.encloses(Rect2i(job.at,S.SIZE[job.kind])): return null
 			var special=job.get("special",0)
-			if not special is int or special==11 or not g.unlocked(job.kind,special): return null
+			if not special is int: return null
+			if data.version<17 and job.kind==S.FARM and special in RETIRED: continue
+			if not g.unlocked(job.kind,special): return null
 			if not job.get("team",false) is bool: return null
 			if job.crew.is_empty() or job.crew.size()>S.GAME_LIMIT: return null
 			for id in job.crew:
 				if not id is int or id<1 or id>g.uid: return null
-		g.plans=data.plans.duplicate(true)
+			g.plans.append(job.duplicate(true))
 	if data.version>=3:
 		if not apply_fields(g.ai,S.Opponent.SAVED,data.get("ai")): return null
 		if g.ai.level not in range(S.Opponent.LEVELS.size()) or g.ai.lane not in [0,1]: return null
@@ -294,6 +324,7 @@ static func restore(data:Dictionary) -> S:
 	for row in data.memory:
 		var p:=unpack_piece(row,data.version,side)
 		if not p or p.kind>=S.WORKER: return null
+		if p.kind==S.FARM and p.variant in RETIRED: continue
 		g.known[p.id]=p
 	var state=data.get("deck",[false,0,0])
 	if not state is Array or state.size()!=3 or not state[0] is bool or not state[1] is int or not state[2] is int: return null
@@ -318,12 +349,15 @@ static func restore(data:Dictionary) -> S:
 	if not g.history.restore(g,data.get("history")): return null
 	if not g.restore_journal(data.get("journal",[])): return null
 	if not g.chapter.restore(g,data.get("chapter",[0,[],[],0])): return null
+	var released:Array[S.Piece]=[]
+	if data.version<17: released=retire_barriers(g)
 	g.sight=S.Vision.new(g.land)
 	g.refresh_woods()
 	g.sight.explored=data.explored.duplicate()
 	g.sight.discovered=g.sight.explored.count(1)
 	g.refresh_graph()
 	g.update_sight()
+	for worker in released: g.resume_work(worker)
 	return g
 
 func read_slot(slot:int) -> String:

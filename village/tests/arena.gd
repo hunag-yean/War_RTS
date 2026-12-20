@@ -15,7 +15,7 @@ func run():
 				v.duel.start(v)
 				var g:S=v.g
 				assert(g.arena.scene==n and g.ai.level==level and g.rules.clan==clan)
-				for site in [[10],[],[12,4]][n-3]:
+				for site in [[10],[],[4]][n-3]:
 					assert(g.Industry.has_site(g,site) and g.arena.red_site(g,site)!=null,str(n)+"/"+str(site))
 				var initial:=Vector2i(g.gold,g.wood)
 				assert(g.jobs().idle.size()==3 and v.selected.is_empty())
@@ -28,6 +28,7 @@ func run():
 						g.step()
 						if g.result!="": break
 					assert(g.delivered>0 and g.built==0 and g.recruited==0)
+				assert(not g.forces.values().any(func(p):return p.kind==S.FARM and p.variant in [11,12,13]))
 				assert(mini(g.red_gold,g.gold)>=0 and mini(g.red_wood,g.wood)>=0)
 	print("Thirty manual arena openings and paid economy PASS")
 	v.queue_free()

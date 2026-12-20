@@ -300,25 +300,12 @@ func add(kind: int, pos: Vector2i, red:=false, banner:=0) -> Piece:
 	if kind >= WORKER: occupied[pos]=uid
 	return p
 
-func toggle_gate(gate:Piece)->bool:
-	if not gate or gate.red or gate.banner or gate.kind!=FARM or gate.variant not in [12,13] or gate.progress<1: return false
-	var passage:=Rect2i(gate.at+Vector2i(2,0),Vector2i(1,3))
-	for tile in cells(passage):
-		if occupied.has(tile):
-			alert("門下有單位")
-			return false
-	gate.variant=25-gate.variant
-	update_footprint(passage,gate.variant==12)
-	cue("build",gate.at)
-	return true
-
 func refresh_graph() -> void:
 	revision+=1
 	var map := terrain.duplicate(true)
 	for p: Piece in things.values():
 		if p.kind>=WORKER: continue
 		for tile in cells(p.area):
-			if p.kind==FARM and p.variant==13 and tile.x==p.at.x+2: continue
 			map[tile.y][tile.x]=1
 	graph = Flow.new(map)
 	dry_graph=graph
@@ -416,6 +403,7 @@ func pay(k: int, sign_value:=1) -> void:
 	wood-=COST[k][1]*sign_value
 
 func site_problem(k: int, corner: Vector2i, red:=false,skip:=-1,special:=0) -> String:
+	if special and (k!=FARM or (special not in Industry.BUILD and special not in [7,8])): return "無法建造"
 	var site := Rect2i(corner,SIZE[k])
 	if not land.bounds.encloses(site): return "無法在地圖邊緣建造"
 	for y in range(site.position.y,site.end.y):
@@ -447,7 +435,7 @@ func plan_name(job:Dictionary)->String:
 	return Industry.title(job.special,rules.clan) if job.get("special",0) else NAMES[job.kind]
 
 func enqueue(k:int,corner:Vector2i,ids:Array,special:=0,team:=false) -> bool:
-	if not unlocked(k,special) or special==11: return false
+	if not unlocked(k,special): return false
 	if k not in [HALL,FARM,BARRACKS]: return false
 	if plans.size()>=PLAN_LIMIT:
 		alert("最多預排三座建築")
@@ -1254,7 +1242,7 @@ func idle_repairs():
 			var priority:=100-(100*site.hp/site.total)
 			if site.hp*3<=site.total: priority+=100
 			if site.kind==HALL: priority+=40
-			if site.kind==FARM and site.variant in [2,7,8,11,12,13,15]: priority+=20
+			if site.kind==FARM and site.variant in [2,7,8,15]: priority+=20
 			if priority<=damage: continue
 			if route(site.area,false,detour(worker)).distance_at(worker.at)>15: continue
 			damage=priority
@@ -1567,7 +1555,7 @@ func ranged_position(p:Piece,foe:Piece)->bool:
 		if tick<p.deployed: return false
 	return true
 
-# Flight uses a separate occupancy layer. Trees, gates and the bridge deck
+# Flight uses a separate occupancy layer. Trees and the bridge deck
 # stay solid for land units, even while an airship passes directly over them.
 func air_slot(cell:Vector2i,taken:Dictionary,id:int)->Vector2i:
 	for radius in 13:

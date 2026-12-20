@@ -952,7 +952,7 @@ func draw_overlay() -> void:
 		var pos:=area.get_center()+Vector2(-area.size.x*.5,6)
 		draw_string_outline(FACE,pos,str(i+1)+"  "+g.plan_name(job),HORIZONTAL_ALIGNMENT_CENTER,area.size.x,17,5,INK)
 		text(pos,str(i+1)+"  "+g.plan_name(job),17,CREAM,area.size.x)
-	if not atlas and special in [11,14] and place>=0:
+	if not atlas and special==14 and place>=0:
 		g.works.preview(self)
 	elif not atlas and place>=0 and FIELD.has_point(point):
 		var corner:=site()
@@ -1223,7 +1223,7 @@ func battle_status() -> String:
 	if hover!="": return hover
 	if paused: return "已暫停"
 	if place>=0:
-		if special in [11,14]: return g.works.plan_hint(self)
+		if special==14: return g.works.plan_hint(self)
 		return build_hint()
 	if action.begins_with("wing_"): return Sim.Coalition.CALLS[int(action.right(1))]
 	if action!="": return {"escort":"護衛","retreat":"撤退","move":"移動","attack":"攻擊","work":"採集","repair":"維修","fell":"單棵伐木","patrol":"巡邏"}.get(action,"")
@@ -1709,9 +1709,6 @@ func activate(key:String) -> void:
 				if soldier.task in ["idle","hold"]: soldier.stop()
 			else: soldier.priority=priority
 		return
-	if key=="gate" and selected:
-		g.toggle_gate(g.forces.get(selected[0]))
-		return
 	if confirm=="mines":
 		dispatch.act(self,key)
 		return
@@ -2154,7 +2151,7 @@ func matching(a:Sim.Piece)->Array:
 func click(additive:bool,twice:bool) -> void:
 	var p:=world(point)
 	if place>=0:
-		if special in [11,14]:
+		if special==14:
 			if g.works.plan(self): cancel()
 		elif plan_mode or additive:
 			if g.enqueue(place,site(),selected,special,additive) and (not additive or g.plans.size()>=Sim.PLAN_LIMIT): cancel()

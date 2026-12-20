@@ -2,7 +2,7 @@ extends RefCounted
 ## Both atlases contain three trades, five states. Bounds include a transparent gutter.
 const SHEETS=[preload("res://art/blue304.png"),preload("res://art/clan304.png")]
 const TRADES=[1,2,4]
-const SPECIAL=[1,2,3,4,5,6,7,8,9,10,11,12,13,15]
+const SPECIAL=[1,2,3,4,5,6,7,8,9,10,15]
 const CUTS=[
 	[
 	[Rect2(26,141,284,154),Rect2(340,29,292,265),Rect2(654,14,307,280),Rect2(978,18,306,275),Rect2(1297,101,302,192)],

@@ -211,7 +211,7 @@ func woodland(base:Village) -> void:
 	for x in range(8,14,2):
 		plant(base.local_site(x,10,2))
 		if rng.randf()<.55: plant(base.local_site(x,12,2))
-	# The five-tile opening accepts a farm, a gate or a wall segment.
+	# The five-tile opening accepts a farm or another building of the same size.
 	for span in [Vector2i(-8,front),Vector2i(front+5,8)]:
 		var width:int=span.y-span.x
 		var shelf:=Rect2i(base.local_site(span.x,11,width),Vector2i(width,2))

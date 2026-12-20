@@ -97,7 +97,6 @@ func formation_bonus(g,p,foe)->int:
 	if p.kind<g.GUARD or p.banner or (not p.red and g.tick-g.command_tick<40): return 0
 	if p.red==g.rules.clan:
 		return 6 if p.variant==8 and cover_value(g,p)>0 else 0
-	if p.variant==10 and foe.kind==g.FARM and foe.variant in [11,12]: return 36
 	if p.variant!=3 or foe.kind<g.GUARD or foe.variant==2: return 0
 	# A flanking rider needs a second attacker on a different side of the target.
 	var approach:Vector2i=p.at-foe.at
@@ -250,7 +249,7 @@ func menu(v):
 	v.text(Vector2(238,585),"發動中" if locked else "全軍號令",17,v.GOLD)
 	for i in 2:
 		v.button(Rect2(330+i*360,554,353,48),POWERS[clan][i]+"　"+BENEFITS[clan][i],"doctrine_"+str(i),"",i==int(alternate))
-	var detail:="距盾衛 2 格內，後排減傷 3、弩兵攻擊 +6。繞過盾衛分開兩軍。" if not clan else "狼騎與近戰夾擊 +12，長槍免疫。巨獸打牆、閉門 +36。"
+	var detail:="距盾衛 2 格內，後排減傷 3、弩兵攻擊 +6。繞過盾衛分開兩軍。" if not clan else "狼騎與近戰夾擊 +12，長槍免疫。巨獸對建築三倍傷害。"
 	v.text(Vector2(204,632),detail,16,v.CREAM,872)
 	v.text(Vector2(204,662),"條件成立時生效，F4 號令期間暫停 8 秒。",15,v.MUTED,872)
 	v.button(Rect2(907,638,124,34),"返回 Esc","close")

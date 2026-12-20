@@ -123,21 +123,19 @@ func recruit_role(g)->int:
 func fortify(g):
 	if (profile!=3 and not (level>=3 and g.tick>250 and sightings)) or g.tick<70: return null
 	var tower:=false
-	var wall:=false
 	for p in g.forces.values():
-		if not p.red or p.banner or p.kind!=g.FARM or p.variant not in [7,11]: continue
+		if not p.red or p.banner or p.kind!=g.FARM or p.variant!=7: continue
 		if p.progress<1 or p.hp<p.total: return p
-		if p.variant==7: tower=true
-		else: wall=true
-	if tower and wall: return null
-	var variant:=11 if tower else 7
+		tower=true
+	if tower: return null
+	var variant:=7
 	var fee:Array=g.Industry.PRICE[variant]
 	if g.red_gold<maxi(fee[0],80) or g.red_wood<maxi(fee[1],65) or g.tick%25: return null
 	var offsets:=[Vector2i(-2,7),Vector2i(-8,8),Vector2i(6,8),Vector2i(4,-4),Vector2i(-7,-6)]
 	if g.land.sheltered:
 		var base=g.land.red
-		# Cover the main approach with a tower. Wall off only the side lane.
-		offsets=[base.local_site(1,8,5)-base.gate] if not tower else [base.alley-base.gate]
+		# Cover the main approach without blocking the side lane.
+		offsets=[base.local_site(1,8,5)-base.gate]
 	for delta in offsets:
 		var site=g.red_project(g.FARM,g.land.red.gate+delta)
 		if not site: continue
@@ -303,7 +301,7 @@ func survey(g,p) -> bool:
 	var defended=null
 	for q in g.forces.values():
 		if q.red or q.kind in [g.MINE,g.TREE] or not eyes.sees(q.area): continue
-		if q.kind==g.FARM and q.variant in [7,8,11,12,15]:
+		if q.kind==g.FARM and q.variant in [7,8,15]:
 			response=4
 			defended=q
 		if q.kind==g.GUARD and response!=4:
@@ -342,7 +340,7 @@ func local_target(g,p):
 		if level>=3:
 			if q.kind==g.GUARD and q.variant in [4,5,6,8]: cost-=3
 			if q.hp*3<=q.total: cost-=2
-			if p.variant in [4,10] and q.kind==g.FARM and q.variant in [7,8,11,12,15]: cost-=12
+			if p.variant in [4,10] and q.kind==g.FARM and q.variant in [7,8,15]: cost-=12
 			if p.variant==2 and q.kind==g.GUARD and q.variant in [3,7,10]: cost-=5
 		if p.task=="flank":
 			cost+=0 if q.kind==g.WORKER else (2 if q.kind==g.FARM and q.variant in [9,10] else 7)

@@ -1,5 +1,5 @@
 extends RefCounted
-## Only present in save-isolated battles. Fortifications belong to the starting map.
+## Only present in save-isolated battles. Starting buildings belong to the starting map.
 var scene:=-1
 var scan_at:=-1
 
@@ -40,11 +40,6 @@ func configure(g,n:int):
 			for i in 4:
 				g.equip(group[i],[3,1,2,3][i])
 		else:
-			var gate=structure(g,red,12,base.gate+Vector2i(-2,5))
-			if gate:
-				for dx in [-5,5]:
-					var pos:Vector2i=gate.at+Vector2i(dx,0)
-					if g.site_problem(g.FARM,pos,red,-1,11)=="": structure(g,red,11,pos)
 			structure(g,red,4,base.center+Vector2i(6*base.side,4))
 			g.equip(group[0],4)
 			g.equip(group[1],2)

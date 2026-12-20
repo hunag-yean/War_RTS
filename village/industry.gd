@@ -1,9 +1,9 @@
 extends RefCounted
 # Special structures share the construction footprint with cottages.
-const RAMPARTS=preload("res://art/gates29.png")
 const ART=preload("res://art/citadel.webp")
-const NAMES=["農舍","鐵匠鋪","哨塔","馬廄","攻城工坊","修道院","法師塔","箭塔","砲塔","伐木場","收集站","城牆","城門","開啟的城門","道路","皇家堡壘","飛艇港"]
-const PRICE=[[80,65],[140,90],[90,75],[150,80],[180,130],[160,80],[190,120],[95,55],[140,95],[95,50],[120,60],[45,25],[95,55],[95,55],[0,2],[255,165],[210,150]]
+# Keep retired save IDs 11–13 vacant. The road tool, stronghold and airfield retain their IDs.
+const NAMES=["農舍","鐵匠鋪","哨塔","馬廄","攻城工坊","修道院","法師塔","箭塔","砲塔","伐木場","收集站","","","","道路","皇家堡壘","飛艇港"]
+const PRICE=[[80,65],[140,90],[90,75],[150,80],[180,130],[160,80],[190,120],[95,55],[140,95],[95,50],[120,60],[],[],[],[0,2],[255,165],[210,150]]
 const ART_ID=[4,7,5,8,9,10,11,5,5,6,13]
 const CUTS=[Rect2(4,35,300,260),Rect2(318,2,298,298),Rect2(631,0,305,309),Rect2(945,31,304,276),Rect2(5,332,296,281),Rect2(351,308,217,305),Rect2(620,329,313,272),Rect2(947,329,301,272),Rect2(3,638,307,288),Rect2(319,635,297,280),Rect2(631,626,300,305),Rect2(946,629,301,303),Rect2(5,951,297,296),Rect2(320,946,300,293)]
 const PORT:=16
@@ -11,7 +11,7 @@ const PORT:=16
 # may be an additional prerequisite, but never holds that unit's queue.
 const FACILITY:=[0,0,0,3,0,5,5,3,0,0,3,PORT]
 const REQUIRES:=[0,0,0,0,4,0,6,15,15,15,15,0]
-const BUILD=[3,5,PORT,4,6,15,1,2,9,10,11,12]
+const BUILD=[3,5,PORT,4,6,15,1,2,9,10]
 
 const CLAN=[Rect2(17,43,290,243),Rect2(326,10,291,287),Rect2(627,0,312,302),Rect2(946,15,305,290),Rect2(17,354,293,252),Rect2(360,306,222,319),Rect2(626,345,309,259),Rect2(944,320,307,288),Rect2(3,626,307,299),Rect2(318,627,301,296),Rect2(624,623,314,309),Rect2(944,626,308,304),Rect2(3,951,306,287),Rect2(318,938,300,297)]
 static func render(v,id:int,r:Rect2,tint:=Color.WHITE,enemy:=false):
@@ -26,13 +26,8 @@ static func render(v,id:int,r:Rect2,tint:=Color.WHITE,enemy:=false):
 	if id==15:
 		v.Ranks.site(v,clan,14,r,tint)
 		return
-	if v.royal_style and id in [11,12,13]:
-		var src:=Rect2(591*(id-11)+6,443*int(clan)+13,579,396)
-		var width:=r.size.x*(1.09 if r.size.x>100 and id==11 else 1.)
-		var height:=minf(width*src.size.y/src.size.x,r.size.y)
-		v.surface.draw_texture_rect_region(RAMPARTS,Rect2(r.get_center().x-width*.5,r.end.y-height,width,height),src,tint)
-		return
-	if v.royal_style and id<11:
+	if id>=ART_ID.size(): return
+	if v.royal_style:
 		v.Ranks.site(v,clan,3-id if id<0 else v.Ranks.BLD[id],r,tint)
 		if id in [7,8]:
 			v.surface.draw_circle(r.get_center(),9,v.INK)
@@ -40,38 +35,6 @@ static func render(v,id:int,r:Rect2,tint:=Color.WHITE,enemy:=false):
 		return
 	var atlas:Texture2D=v.FORT if clan else ART
 	var regions:Array=CLAN if clan else CUTS
-	if id>=11:
-		var cell:=Vector2(r.size.x/12,r.size.y*.077)
-		var base:=r.end.y-cell.y*.4
-		for y in 7:
-			for x in 12:
-				var center:=x in [5,6]
-				if id==13 and center and y<5: continue
-				if y==6 and x%3==2: continue
-				var stone:=Rect2(r.position.x+cell.x*x,base-(y+1)*cell.y,cell.x,cell.y)
-				var shade:=Color("77746d").lightened(.06*((x+y*3)%4))
-				if id==12 and center and y<5: shade=Color("713b25")
-				if y==5: shade=Color("ada287")
-				if y==0: shade=shade.darkened(.27)
-				v.surface.draw_rect(stone,shade*tint)
-				v.surface.draw_rect(stone,Color("3f3732")*tint,false,.8)
-				v.surface.draw_line(stone.position,stone.position+Vector2(cell.x,0),Color("ded5ad")*tint,1)
-				if y==6 or (y==5 and x%3==2):
-					var p:=stone.position
-					var rise:=Vector2(0,-cell.y*.75)
-					var dx:=Vector2(cell.x,0)
-					v.surface.draw_colored_polygon(PackedVector2Array([p,p+dx,p+dx+rise,p+rise]),Color("dcc9a5")*tint)
-		if id==12:
-			for i in 6:
-				var point:=Vector2(r.get_center().x+(i-2.5)*cell.x/3.,base)
-				v.surface.draw_line(point,point-Vector2(0,cell.y*5),Color("352722")*tint,1)
-			for i in [1,4]:
-				var point:=Vector2(r.get_center().x,base-cell.y*i)
-				v.surface.draw_line(point-Vector2(cell.x,0),point+Vector2(cell.x,0),Color("c59653")*tint,1.6)
-		if id!=11:
-			for x in [0,5]:
-				v.surface.draw_texture_rect_region(atlas,Rect2(r.position+Vector2(cell.x*x,r.size.y*.09),Vector2(cell.x*3,r.size.y*.88)),regions[5],tint)
-		return
 	var src:Rect2=regions[2 if id==-2 else (1 if id==-1 else ART_ID[id])]
 	var dim:=src.size*minf(r.size.x/src.size.x,r.size.y/src.size.y)
 	var rect:=Rect2(Vector2(r.get_center().x-dim.x*.5,r.end.y-dim.y),dim)
@@ -130,7 +93,7 @@ static func buy(g,price:Array)->bool:
 	return true
 
 static func requirement(g,id:int)->String:
-	if id in [6,11,12,15,PORT] and not g.tech[3]:
+	if id in [6,15,PORT] and not g.tech[3]:
 		return "需要氏族堡壘 III" if g.rules.clan else "需要城堡 III"
 	if id in [3,4,5] and not g.tech[0]:
 		return "需要氏族要塞 II" if g.rules.clan else "需要要塞 II"
