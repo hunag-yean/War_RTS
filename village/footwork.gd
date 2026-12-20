@@ -2,6 +2,63 @@ extends RefCounted
 ## Presentation only. A piece and its orders always stay on the simulation grid.
 const MARKS=preload("res://sole_marks.gd").MARKS
 var enabled:=true
+const Pose=preload("res://joint_motion.gd")
+
+# One frame of travel history, in grid cells. No animation state is saved
+# on simulation pieces. The slow formation step spans two simulation ticks.
+var travel:={}
+var previous:={}
+var halves:={}
+var in_melee:={}
+var sampled_at:=-1
+
+func reset():
+	travel={}
+	previous={}
+	halves.clear()
+	in_melee.clear()
+	sampled_at=-1
+
+func sample(g):
+	previous=travel if sampled_at==g.tick-1 else {}
+	travel={}
+	var last_halves:=halves
+	halves={}
+	sampled_at=g.tick
+	var contact:={}
+	for p in g.forces.values():
+		if p.kind<g.WORKER: continue
+		if p.kind>=g.GUARD and not p.variant and g.tick-p.last_strike<=7:
+			contact[p.id]=in_melee.get(p.id,p.last_strike) if p.prev==p.at else g.tick+1
+		var step:Vector2i=p.at-p.prev
+		if step!=Vector2i.ZERO:
+			travel[p.id]=step
+			if g.tick%2==0 and not p.flying() and (p.pace==2 or (p.kind>=g.GUARD and p.variant==4)):
+				halves[p.id]=0
+		elif g.tick%2==1 and previous.has(p.id) and last_halves.get(p.id)==0 and p.last_strike!=g.tick:
+			travel[p.id]=previous[p.id]
+			halves[p.id]=1
+	in_melee=contact
+
+func stride(v,p)->Vector2i:
+	if sampled_at==v.g.tick and halves.has(p.id): return travel[p.id]
+	return p.at-p.prev
+
+func phase(v,p)->float:
+	var f:=clampf(v.elapsed/v.Sim.STEP,0.,1.)
+	if sampled_at!=v.g.tick: return f
+	if halves.has(p.id): return (halves[p.id]+f)*.5
+	# Ease away from rest, then meet a continuous stride at full velocity.
+	if not previous.has(p.id): return f*f*(2.-f)
+	return f
+
+func landed(v,p)->bool:
+	return sampled_at==v.g.tick and previous.has(p.id) and not travel.has(p.id)
+
+func position(v,p)->Vector2:
+	var delta:=stride(v,p)
+	return v.loc(p.at)-Vector2(delta)*v.CELL*(1.-phase(v,p))
+
 var shade:GradientTexture2D
 
 func _init():
@@ -59,7 +116,11 @@ func draw(v,p,tex:Texture2D,rect:Rect2,src:Rect2,tint:Color,page:int,row:int,col
 	if boot_a.distance_squared_to(boot_b)>25:
 		var weight:=.84 if fall_at!=null or p.prev==p.at else .48
 		contact(v.surface,boot_b,weight*tint.a,k)
-	v.surface.draw_texture_rect_region(tex,rect,src,tint)
+	if fall_at!=null or p.variant==4:
+		v.surface.draw_texture_rect_region(tex,rect,src,tint)
+	else:
+		var motion:=Pose.sample(v,p,landed(v,p))
+		Pose.draw(v.surface,tex,rect,src,tint,pt,boot_a,boot_b,motion)
 
 func ring(v,p,pt:Vector2,color:Color):
 	var k:=.74 if p.kind==v.WORKER else (1.25 if p.variant in [3,4,7,10] else 1.)

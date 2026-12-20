@@ -2,6 +2,7 @@ extends RefCounted
 ## Hoof contacts use world space. The two diagonal pairs trade load each step.
 ## The mammoth carries weight longer, with a shorter swing than a horse.
 const R=preload("res://regiment.gd")
+const Pose=preload("res://joint_motion.gd")
 const Motion=preload("res://motion.gd")
 const Gait=preload("res://march.gd")
 const SKINS=[
@@ -28,13 +29,14 @@ static func cart(v,p,pt:Vector2,tint:Color,army:int,col:int,dir:float):
 	var scale:float=R.HEIGHT[4]/src.size.y
 	var rect:=Rect2(pt-src.size*Vector2(.5,.96)*scale,src.size*scale*Vector2(dir,1))
 	var fire:float=v.g.tick+v.elapsed/v.Sim.STEP-p.last_strike
-	var recoil:float=sin(clampf(fire,0.,1.)*PI)
+	var recoil:=Pose.pulse(fire,.25,1.35)-.17*Pose.pulse(fire-.84,.54,1.22)
 	var facing:=Vector2(p.facing).normalized()
-	rect.position-=facing*recoil*3.
+	rect.position.x-=facing.x*recoil*4.
 	v.gait.draw(v,p,tex,rect,src,tint,R.SETS[army][4],R.ROW[army][4],col)
 	var mark:Vector4i=v.gait.MARKS[R.SETS[army][4]][R.ROW[army][4]][col]
 	var anchor:=Vector2(rect.position.x+(absf(rect.size.x) if dir<0 else 0.),pt.y+1.-maxi(mark.y,mark.w)*scale)
-	var travel:=pt.dot(Vector2(1.,0.) if col==2 else (Vector2(0.,1.) if col in [0,4] else Vector2(.8,.6 if col==1 else -.6)))
+	var axis:=Vector2.RIGHT if col==2 else (Vector2.DOWN if col in [0,4] else Vector2(.8,.6*dir if col==1 else -.6*dir))
+	var travel:=(pt-facing*recoil*4.).dot(axis)
 	var s=v.surface
 	for wheel in WHEELS[army][col]:
 		var center:=anchor+Vector2(wheel[0]*dir,wheel[1])*scale
@@ -55,8 +57,9 @@ static func cart(v,p,pt:Vector2,tint:Color,army:int,col:int,dir:float):
 			s.draw_circle(center,radius.x*.24,Color("847469")*tint)
 			s.draw_circle(center-Vector2(.6,.6),1.,Color("ebc18c")*tint)
 	if p.deployed:
+		var extension:=smoothstep(0.,1.,1.-(p.deployed-v.g.tick-v.elapsed/v.Sim.STEP)/4.)
 		for side in [-1,1]:
-			var end:=pt+Vector2(35*side,0)
+			var end:=pt+Vector2(20*side,-4).lerp(Vector2(35*side,0),extension)
 			s.draw_line(pt+Vector2(17*side,-18),end,Color("452f21")*tint,6,true)
 			s.draw_line(pt+Vector2(17*side,-19),end,Color("bb9056")*tint,3,true)
 			s.draw_line(end-Vector2(4,0),end+Vector2(4,0),Color("303037")*tint,4,true)
@@ -93,8 +96,9 @@ static func limb(v,hip:Vector2,sole:Vector2,lift:float,kind:int,d:Vector2,front:
 
 static func draw(v,p,at:Vector2,tint:Color)->bool:
 	var army:=int(p.red!=v.g.rules.clan)
-	var moving:bool=p.at!=p.prev
-	var heading:Vector2i=p.at-p.prev if moving else p.facing
+	var heading:Vector2i=v.gait.stride(v,p)
+	var moving:=heading!=Vector2i.ZERO
+	if not moving: heading=p.facing
 	var col:=Motion.direction_column(heading)
 	var sign_x:=-1. if heading.x<0 else 1.
 	if p.variant==4:
@@ -109,12 +113,16 @@ static func draw(v,p,at:Vector2,tint:Color)->bool:
 	var delta:Vector2=Vector2(heading)*v.CELL
 	var d:=delta.normalized()
 	var span:=maxi(absi(heading.x),absi(heading.y))
-	var u:float=clampf(v.elapsed/v.Sim.STEP,0.,1.)*span
+	var u:float=v.gait.phase(v,p)*span
 	var f:=fposmod(u,1.)
 	var step:=posmod(roundi(at.dot(d)/delta.length()*span-f)+p.id,2)
 	var start:=at-delta*f/span
 	var k:float=kit[4]+[6.,11.,7.,14.][kind]
-	var bob:=sin(PI*f)*(1.35 if kind==3 else 3.1)
+	var beat:=PI*(step+f)
+	var load:=cos(beat)
+	var bob:=pow(sin(PI*f),2.)*(1.35 if kind==3 else 3.1)
+	var shoulder:=sin(TAU*f-.41)*(1.3 if kind==3 else .86)
+	var rider:=sin(beat-.44)*(.011 if kind==3 else .024)
 	var rect:=Rect2(at-Vector2(src.size.x*.5,src.size.y*.95)*scale+Vector2(0,1.-bob),src.size*scale*Vector2(sign_x,1.))
 	v.gait.cast(v,tex,rect,src,at,1.23)
 	var legs:=[]
@@ -124,7 +132,7 @@ static func draw(v,p,at:Vector2,tint:Color)->bool:
 			var offset:Vector2=Vector2(d.x,d.y*.48)*float(kit[5])*fore+Vector2(-d.y*9.,d.x*4.5)*side
 			var foot:=Gait.ground(start,delta/span,f,loaded)+offset
 			var lift:=0. if loaded else Gait.foot_lift(f)*(.53 if kind==3 else .94)
-			var joint:=at+offset*.78-Vector2(0,k+bob)
+			var joint:=at+offset*.78-Vector2(0,k+bob+fore*shoulder+side*load*.85)
 			v.gait.contact(v.surface,foot,1.-.10*lift,.78 if kind!=3 else 1.06)
 			legs.append([joint,foot,lift,fore,offset.y])
 	legs.sort_custom(func(a,b):return a[4]<b[4])
@@ -138,7 +146,10 @@ static func draw(v,p,at:Vector2,tint:Color)->bool:
 	var uv:=PackedVector2Array()
 	for i in verts.size():
 		uv.append((src.position+verts[i]*src.size)/tex.get_size())
-		verts[i]=rect.get_center()+((verts[i]-Vector2(.5,.5))*rect.size).rotated(.018*sign_x*sin(f*TAU))
+		verts[i]=rect.get_center()+((verts[i]-Vector2(.5,.5))*rect.size).rotated(.018*sign_x*sin(f*TAU)+rider*d.y)
 		verts[i].x+=absf(rect.size.x) if sign_x<0 else 0.
+		# The saddle absorbs the mount's rising shoulder. The rider lags one beat.
+		if i<2:
+			verts[i]+=Vector2(rider*72.+shoulder*d.x,bob*.36+sin(TAU*f-.64)*.75)
 	v.surface.draw_polygon(verts,[tint],uv,tex)
 	return true

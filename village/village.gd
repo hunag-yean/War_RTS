@@ -211,6 +211,7 @@ func restart(number:=Sim.Map.DEMO,restored:Sim=null,options:Sim.Rules=null,level
 	if level<0: level=g.ai.level if g else 1
 	if not options and g: options=g.rules
 	g=restored if restored else Sim.new(number,level,options)
+	gait.reset()
 	story.saved=false
 	sorted_at.x=-1
 	show_income=false
@@ -292,6 +293,7 @@ func _process(dt: float) -> void:
 		while elapsed>=Sim.STEP:
 			elapsed-=Sim.STEP
 			g.step()
+			gait.sample(g)
 			story.record(self)
 			if enhanced:
 				for e in g.effects:
@@ -347,7 +349,9 @@ func world(p: Vector2) -> Vector2: return (p-offset)/zoom
 func tile(p: Vector2) -> Vector2i: return Vector2i((p/CELL).floor())
 func loc(p: Vector2i) -> Vector2: return (Vector2(p)+Vector2(.5,.5))*CELL
 func foot(p:Sim.Piece) -> Vector2:
-	if p.kind>=WORKER: return loc(p.prev).lerp(loc(p.at),elapsed/Sim.STEP)+Vector2(Actions.contact(self,p),0)
+	if p.kind>=WORKER:
+		var anchor:Vector2=gait.position(self,p) if gait.active(self) else loc(p.prev).lerp(loc(p.at),elapsed/Sim.STEP)
+		return anchor+Vector2(Actions.contact(self,p),0)
 	return Vector2(p.at.x+p.area.size.x*.5,p.area.end.y)*CELL
 func avatar_bounds(p:Sim.Piece) -> Rect2:
 	var size:=Vector2(62,65)
@@ -464,7 +468,7 @@ func draw_man(p:Sim.Piece,b:Rect2,tint:Color) -> void:
 	if gait.active(self):
 		if p.kind>=GUARD and p.variant in [3,4,7,10]:
 			if preload("res://mounts.gd").draw(self,p,pt,tint): return
-		elif p.at!=p.prev and preload("res://march.gd").walk(self,p,pt,tint): return
+		elif gait.stride(self,p)!=Vector2i.ZERO and preload("res://march.gd").walk(self,p,pt,tint): return
 	if royal_style and p.kind>=GUARD and Actions.actor(self,p,pt,tint): return
 	if royal_style and (p.kind==WORKER or p.variant or p.red!=g.rules.clan):
 		Ranks.unit(self,p,pt,tint)
@@ -536,7 +540,10 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 	var chosen:=not atlas and selected.has(p.id)
 	var flash:=Color(1.22,.78,.7) if enhanced else Color(1.65,.64,.52)
 	if action_preview and royal_style and p.kind>=GUARD and not p.variant and Actions.lateral(p): flash=Color(1.07,.91,.86)
-	var tone:=flash if p.flash>g.tick else (Color(1.18,1.15,1.06) if hot else Color.WHITE)
+	var tone:=Color(1.18,1.15,1.06) if hot else Color.WHITE
+	if p.flash>g.tick:
+		var fade:=smoothstep(.05,1.,elapsed/Sim.STEP) if p.kind>=WORKER and gait.active(self) else 0.
+		tone=flash.lerp(tone,fade)
 	var enemy:=p.red
 	var natural:=p.kind in [TREE,MINE]
 	var r:=Vector2(b.size.x*.42,b.size.y*(.145 if p.kind>=WORKER else .13))

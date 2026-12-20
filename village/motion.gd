@@ -72,9 +72,8 @@ static func extra(v,p,foot:Vector2,tint:Color)->bool:
 			pose(v.surface,5,4,h,foot,59,left,tint,v,p)
 			return true
 		if p.work and p.task in ["build","gather"] and (clan or h!=2):
-			var cycle:=4 if p.task=="build" else 5
-			var phase:float=(posmod(p.work-1,cycle)+v.elapsed/.2)/cycle
-			if phase<.85:
+			var phase:=preload("res://joint_motion.gd").work_phase(v,p)
+			if phase<.91:
 				if clan and h==2 and (p.cargo_kind!=v.MINE or p.task=="build"):
 					pose(v.surface,1,0,2+int(phase>.48),foot,59,left,tint,v,p)
 				else: pose(v.surface,5,2*clan+int(phase>.48),h,foot,58,left,tint,v,p)

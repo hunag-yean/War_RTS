@@ -80,16 +80,27 @@ static func draw(v,p,pt:Vector2,tint:Color,fallen:=false):
 	if p.variant==AIR:
 		var t:float=v.g.tick*.2+v.elapsed
 		var center:=pt-Vector2(0,34 if fallen else 78+3*sin(2.6*t+p.id))
+		var airborne:bool=not fallen and v.gait.active(v)
+		if airborne:
+			var age:float=v.g.tick+v.elapsed/v.Sim.STEP-p.last_strike
+			var push:=preload("res://joint_motion.gd").pulse(age,.36,1.94)
+			var d:=Vector2(p.facing).normalized()
+			var bank:=.031*sin(t*1.91+p.id)+d.x*push*.062
+			center-=d*push*3.4
+			v.surface.draw_set_transform(v.display_origin+center*v.zoom,bank,Vector2.ONE*v.zoom)
+			center=Vector2.ZERO
 		var body:=Rect2(center-Vector2(50,32),Vector2(100,65))
 		if p.facing.x<0: body.size.x*=-1
 		airship(v.surface,p.red!=v.g.rules.clan,body,tint)
 		if not fallen:
 			var hub:=center+Vector2(34 if p.facing.x<0 else -34,17)
-			var blade:=Vector2(4*cos(26*t),13*sin(26*t))
+			var rotor:float=26*t+p.id
+			var blade:=Vector2(4*cos(rotor),13*sin(rotor))
 			v.surface.draw_line(hub-blade,hub+blade,Color("281d16"),5,true)
 			v.surface.draw_line(hub-blade,hub+blade,Color("ffdf8d"),2.7,true)
 			v.surface.draw_circle(hub,3,Color("9b552e"))
 			v.surface.draw_line(center+Vector2(-11,31),center+Vector2(11,31),v.RED if p.red else v.MINT,2)
+		if airborne: v.surface.draw_set_transform(v.display_origin,0,Vector2.ONE*v.zoom)
 		return
 	if p.variant>=7:
 		if fallen: v.Ranks.fallen(v,p,pt,tint)

@@ -1,6 +1,12 @@
-# 王國邊境 · 河谷守望 V31.6.5
+# 王國邊境 · 河谷守望 V31.6.6
 
 單人即時戰略　·　繁體中文　·　Godot 4.7.2 Standard
+
+## 角色動作
+
+[Godot 實機示範](../docs/riverwatch-v31.6.6/Motion.mp4)從待機、步行到交戰，使用同一個戰局時鐘。暫停會凍結動作，兩倍速會一併加速。精緻美術預設啟用貼地動作，戰局內可用 **Ctrl + F8** 切換貼地動作與舊版繪製方式。
+
+編隊配合攻城器移速時，角色會在兩個模擬週期之間連續走完一格。動畫只影響畫面，地圖占位、單位路線、採集進度、開火時間、攻擊間隔與傷害沿用原設定。
 
 ## 主堡戰與林地攻防
 
@@ -155,6 +161,9 @@ godot --headless -s tests/gates.gd
 godot --headless -s tests/roads.gd
 godot --headless -s tests/schools.gd
 godot --headless -s tests/production.gd
+godot --headless -s tests/footwork.gd
+godot --headless -s tests/joint_motion.gd
+godot --headless -s tests/motion.gd
 godot --headless -s tests/training_keys.gd
 godot --headless -s tests/unit_parity.gd -- --matrix
 godot --headless -s tests/matchups.gd -- --full

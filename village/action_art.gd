@@ -44,7 +44,11 @@ static func contact(v,p)->float:
 	var age:float=v.g.tick+v.elapsed/v.Sim.STEP-p.last_strike
 	if age>7.: return 0.
 	# At melee distance the two logical cells are narrower than the two sprites.
-	return -signi(p.facing.x)*14.*(1.-smoothstep(5.9,7.,age))
+	var settle:=1.
+	if v.gait.active(v):
+		var first:int=v.gait.in_melee.get(p.id,p.last_strike)
+		settle=smoothstep(0.,.64,v.g.tick+v.elapsed/v.Sim.STEP-first)
+	return -signi(p.facing.x)*14.*settle*(1.-smoothstep(5.9,7.,age))
 
 static func combat_frame(p,t:float,enemy:bool)->int:
 	var age:float=t-p.last_strike
@@ -83,10 +87,11 @@ static func actor(v,p,at:Vector2,tint:Color)->bool:
 	if p.at!=p.prev:
 		frame=posmod(floori(2.*t)+p.id*2,4)
 	elif worker and p.work>0 and p.task in ["build","gather"]:
-		var period:=4 if p.task=="build" else 5
-		var phase:float=(posmod(p.work-1,period)+v.elapsed/v.Sim.STEP)/period
+		var phase:=preload("res://joint_motion.gd").work_phase(v,p)
 		var row:=3 if p.task=="build" else (2 if p.cargo_kind==v.MINE else 1)
-		frame=row*4+mini(3,int(phase*4.))
+		# Hold the raised tool briefly, then accelerate through contact.
+		var beats:=[.21,.47,.62] if row!=2 else [.18,.39,.68]
+		frame=row*4+int(phase>=beats[0])+int(phase>=beats[1])+int(phase>=beats[2])
 		chips(v,at,-1 if left else 1,(phase-(.75 if row==2 else .53))*4.,row==2)
 	elif not worker: frame=combat_frame(p,t,enemy)
 	if frame<0: return false

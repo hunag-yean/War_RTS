@@ -121,13 +121,15 @@ static func walk(v,p,at:Vector2,tint:Color)->bool:
 	var army:=int(p.red!=v.g.rules.clan)
 	var skin:String=SKIN[army][role]
 	if not skin: return false
-	var delta:Vector2=Vector2(p.at-p.prev)*v.CELL
-	var start:Vector2=v.loc(p.prev)
+	var heading:Vector2i=v.gait.stride(v,p)
+	var delta:Vector2=Vector2(heading)*v.CELL
+	var start:Vector2=v.loc(p.at-heading)
 	var d:=delta.normalized()
-	var f:=clampf(v.elapsed/v.Sim.STEP,0.,1.)
-	var step:=int((v.g.tick+p.id)%2)
+	var f:float=v.gait.phase(v,p)
+	var beat:int=v.g.tick/2 if v.gait.halves.has(p.id) else v.g.tick
+	var step:=posmod(beat+p.id,2)
 	var left:=d.x<0
-	var col:int=v.Actions.Motion.direction_column(p.at-p.prev)
+	var col:int=v.Actions.Motion.direction_column(heading)
 	var src:Rect2=v.Ranks.region(army,role,col)
 	var tex:Texture2D=v.Ranks.sheet(v.Ranks.SETS[army][role])
 	var height:float=v.Ranks.HEIGHT[role]
@@ -142,9 +144,11 @@ static func walk(v,p,at:Vector2,tint:Color)->bool:
 	var kit:=2 if army else (0 if role in [0,2,8] else 1)
 	var leather:Texture2D=[v.Royal.TROOP,v.Ranks.RANKS,v.Ranks.FANG][kit]
 	var flank:=Vector2(-d.y*7.4,d.x*3.3)*k
-	var bob:=sin(f*PI)*2.55*k
+	# Knee compression follows contact, opposite shoulder follows the loaded hip.
+	var load:bool=role==11 and p.cargo>0
+	var bob:=pow(sin(f*PI),2.)*(1.85 if load else 2.65)*k
 	var roll:=cos(PI*(f+step))
-	var swaying:=Vector2(-1.1*d.y*roll,1.9*k-bob)
+	var swaying:=Vector2(-1.35*d.y*roll,1.7*k-bob+(.85 if load else 0.))
 	var hip:=at+Vector2(0,-24.5*k)+swaying
 	var dir:=-1. if left else 1.
 	var offset:=Vector2(foot.x if not left else src.size.x-foot.x,foot.y)*scale
@@ -166,11 +170,14 @@ static func walk(v,p,at:Vector2,tint:Color)->bool:
 		limb(v.surface,leather,kit,hip+side*.78,sole,d,k,planted,f,tint*(Color(.72,.7,.68) if not j else Color.WHITE))
 	var verts:=outline(skin,col,src.size)
 	var uv:=PackedVector2Array()
-	var shoulder:=.032*roll-.043*d.x
+	var shoulder:=(.025 if load else .044)*cos(PI*(f+step-.13))-(.075 if load else .041)*d.x
+	shoulder-=.033*d.x*preload("res://joint_motion.gd").hit(v,p)
 	for i in verts.size():
 		uv.append((src.position+verts[i])/tex.get_size())
 		var pos:Vector2=(verts[i]-foot)*scale*Vector2(dir,1.)
 		verts[i]=hip+(pos+Vector2(0,24.5*k)).rotated(shoulder)
 	v.surface.draw_polygon(verts,[tint],uv,tex)
-	if role==11 and p.cargo: v.Ranks.goods(v,p,at+swaying,d)
+	if load:
+		var lag:=Vector2(-1.35*d.x*sin(TAU*f),1.45*sin(TAU*f-.75))
+		v.Ranks.goods(v,p,at+swaying+lag,d)
 	return true
