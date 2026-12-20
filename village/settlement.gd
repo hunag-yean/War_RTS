@@ -51,6 +51,7 @@ class Piece:
 	var variant := 0
 	var task := "idle"
 	var target := 0
+	# Saved resource ID for a worker, a depot, or a town hall rally.
 	var resource := 0
 	var resume_gather:=0
 	var single_tree:=false
@@ -263,6 +264,7 @@ func update_sight() -> void:
 	# Remember the appearance of stationary objects, never live data or enemy units.
 	for id in known.keys():
 		if (conquered and known[id].red) or (not things.has(id) and sight.sees(known[id].area)):
+			if known[id].kind in [MINE,TREE]: renew_rallies(known[id])
 			known.erase(id)
 	for p:Piece in things.values():
 		if p.kind>=WORKER or (not p.red and p.kind<=BARRACKS) or not seen(p): continue
@@ -733,9 +735,58 @@ func march(ids:Array,cell:Vector2i,append:bool) -> void:
 	if troops.is_empty(): return
 	if arrange(troops,cell,"move",true)>0: alert("已加入行軍路線","order")
 
+func assign_gather(worker:Piece,node:Piece,single_tree:=false) -> void:
+	exhausted.erase(worker.id)
+	worker.stop()
+	worker.resource=node.id
+	worker.single_tree=single_tree and node.kind==TREE
+	if not worker.cargo: worker.cargo_kind=node.kind
+	worker.task="gather" if not worker.cargo else "return"
+
+# A hall remembers the resource itself, even if the click hit the canopy.
+# A normal rally has only a ground destination and no resource ID.
+func resource_rally(hall:Piece,node:Piece) -> void:
+	hall.resource=node.id if node else 0
+	hall.rally=node.area.get_center() if node else INVALID
+
+func gather_exit(node:Piece,exits:Array[Vector2i]) -> Vector2i:
+	var best:=INVALID
+	var distance:=Flow.INF_COST
+	var path:=route(node.area,false,avoid_bridge)
+	for cell in exits:
+		var steps:=path.distance_at(cell)
+		if steps<distance:
+			distance=steps
+			best=cell
+	return best
+
+# Retarget only after the depletion has been observed. Keep woodcutters
+# in the same stand. Transferring to another mine is a player preference.
+func renew_rallies(old:Piece) -> void:
+	for hall:Piece in forces.values():
+		if hall.kind!=HALL or hall.resource!=old.id or hall.red or hall.banner: continue
+		var next:Piece
+		if old.kind==TREE or auto_transfer:
+			var exits:=spaces(hall.area)
+			var best:=Flow.INF_COST
+			for node:Piece in things.values():
+				if node.kind!=old.kind or node.hp<=0 or not seen(node): continue
+				var dist:=node.at.distance_squared_to(old.at)
+				if dist>=best or (old.kind==TREE and dist>36): continue
+				if gather_exit(node,exits)==INVALID: continue
+				next=node
+				best=dist
+		resource_rally(hall,next)
+
 func order(ids: Array, cell: Vector2i, target_id:=0, single_tree:=false) -> void:
 	var target: Piece=things.get(target_id)
 	if target and not seen(target): return
+	# Minimap orders supply only a tile, with no sprite hit test.
+	if not target_id and not graph.open(cell) and sight.visible(cell) and not ids.is_empty() and ids.all(func(id):return forces.has(id) and forces[id].kind==HALL):
+		for node:Piece in things.values():
+			if node.kind in [MINE,TREE] and node.area.has_point(cell):
+				target=node
+				break
 	# Ground orders into fog should not reveal whether the clicked cell is occupied.
 	var airborne:=ids.any(func(id):
 		var unit:Piece=forces.get(id)
@@ -747,7 +798,15 @@ func order(ids: Array, cell: Vector2i, target_id:=0, single_tree:=false) -> void
 	for id in ids:
 		var p: Piece=things.get(id)
 		if not p or p.red or p.banner: continue
+		if p.kind==HALL and target and target.kind in [TREE,MINE]:
+			if gather_exit(target,spaces(p.area))==INVALID:
+				alert("採集路線受阻")
+				continue
+			resource_rally(p,target)
+			alert("集結點　採金" if target.kind==MINE else "集結點　伐木")
+			continue
 		if Industry.producer(self,p) and (graph.open(cell) or (Industry.facility(self,p)==Industry.PORT and land.bounds.has_point(cell))):
+			if p.kind==HALL: p.resource=0
 			p.rally=cell
 			alert("集結點已設定")
 		if not p.kind in [WORKER,GUARD]: continue
@@ -764,12 +823,7 @@ func order(ids: Array, cell: Vector2i, target_id:=0, single_tree:=false) -> void
 					if surround[i].distance_squared_to(p.at)<surround[first].distance_squared_to(p.at): first=i
 				p.flank=surround.pop_at(first)
 		elif target and p.kind==WORKER and target.kind in [TREE,MINE]:
-			exhausted.erase(p.id)
-			p.stop()
-			p.resource=target.id
-			p.single_tree=single_tree and target.kind==TREE
-			if not p.cargo: p.cargo_kind=target.kind
-			p.task="gather" if not p.cargo else "return"
+			assign_gather(p,target,single_tree)
 		elif target and p.kind==WORKER and target.kind<=BARRACKS and (target.hp<target.total or p.cargo and target.kind==HALL):
 			var previous:=p.resource
 			var selective:=p.single_tree
@@ -1051,6 +1105,11 @@ func destroy(p: Piece, demolish:=false) -> void:
 				for i in p.queue: train_payment(p,-1,p.recruits[i] if i<p.recruits.size() else p.variant)
 			alert((Industry.title(p.variant,rules.clan) if p.kind==FARM else NAMES[p.kind])+("已拆除" if demolish else "遭到摧毀！"),"crash")
 	update_footprint(p.area,false)
+	if p.kind in [TREE,MINE] and seen(p):
+		# Production at a second hall can finish later in this same tick.
+		# Unobserved losses are handled when update_sight retires the memory.
+		known.erase(p.id)
+		renew_rallies(p)
 
 func command_power()->bool:
 	if conquered or tick-command_tick<225 or not count(GUARD): return false
@@ -1361,6 +1420,10 @@ func train(b: Piece) -> void:
 	for c in exits:
 		if c.distance_squared_to(b.at+Vector2i(2,7))<pos.distance_squared_to(b.at+Vector2i(2,7)):
 			pos=c
+	var node:Piece=things.get(b.resource) if kind==WORKER and b.resource else null
+	if node and node.kind not in [TREE,MINE]: node=null
+	var exit_cell:=gather_exit(node,exits) if node else INVALID
+	if exit_cell!=INVALID: pos=exit_cell
 	var p:=add(kind,pos)
 	if kind==GUARD:
 		equip(p,role)
@@ -1369,7 +1432,12 @@ func train(b: Piece) -> void:
 	b.trained=0
 	b.queue-=1
 	recruited+=1
-	if b.rally!=INVALID and (p.flying() or graph.open(b.rally)):
+	if node:
+		if exit_cell==INVALID:
+			alert("農民已就緒，採集路線受阻","ready")
+			return
+		assign_gather(p,node)
+	elif b.rally!=INVALID and (p.flying() or graph.open(b.rally)):
 		move(p,b.rally)
 	alert(((Corps.RED if rules.clan else Corps.BLUE)[role] if kind==GUARD else NAMES[kind])+"已就緒","ready")
 

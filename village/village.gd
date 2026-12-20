@@ -383,13 +383,27 @@ func bounds_at(p:Sim.Piece,pt:Vector2) -> Rect2:
 func single_cut(shift:bool) -> bool:
 	return action=="fell" or (shift and action in ["","work"] and not filtered(WORKER).is_empty())
 
-func pick(p:Vector2,tree_first:=false) -> Sim.Piece:
+func hall_selected() -> bool:
+	if action!="" or selected.is_empty(): return false
+	var first:Sim.Piece=g.forces.get(selected[0])
+	return first and first.kind==HALL and not first.red and not first.banner
+
+func rally_job(hall:Sim.Piece) -> String:
+	if hall.kind!=HALL or not hall.resource: return ""
+	var source:Sim.Piece=g.known.get(hall.resource)
+	if not source: return ""
+	return "採金" if source.kind==MINE else "伐木"
+
+func pick(p:Vector2,tree_first:=false,resource_first:=false) -> Sim.Piece:
 	var best:Sim.Piece
 	var cell:=tile(p)
 	var depth:=-1.0
 	var dist:=INF
 	for a:Sim.Piece in g.things.values():
 		if absi(a.at.x-cell.x)>10 or absi(a.at.y-cell.y)>13 or not g.seen(a): continue
+		# Existing miners can cover the deposit. A hall targets the resource
+		# footprint first. Unit selection and normal orders keep their priority.
+		if resource_first and a.kind in [TREE,MINE] and a.area.has_point(cell): return a
 		if tree_first and a.kind==TREE and a.area.has_point(cell): return a
 		var b:=avatar_bounds(a)
 		if a.kind>=WORKER:
@@ -632,7 +646,7 @@ func draw_entity(p:Sim.Piece,hot:bool,pt:Vector2,b:Rect2) -> void:
 		if enhanced and not atlas and not natural and not (royal_style and enemy==g.rules.clan and p.kind in [HALL,BARRACKS]) and p.hp>=p.total*.62 and (p.kind in [HALL,BARRACKS] or p.kind==FARM and p.variant in [1,4,9,10]):
 			Painted.life(self,Vector2(b.get_center().x,b.position.y+b.size.y*.25),g.tick*Sim.STEP+elapsed,enemy!=g.rules.clan,p.kind)
 		if not natural and p.hp < p.total*.62: fire(b,12 if p.hp<p.total*.3 else 6)
-		if chosen and p.rally!=Sim.INVALID:
+		if chosen and p.rally!=Sim.INVALID and not (p.kind==HALL and p.resource):
 			surface.draw_dashed_line(pt,loc(p.rally),MINT,2,7)
 			var flag:=loc(p.rally)
 			surface.draw_circle(flag,5,MINT)
@@ -870,7 +884,7 @@ func draw_world() -> void:
 	fronts.begin(g)
 	marked.clear()
 	precise_cut=single_cut(Input.is_key_pressed(KEY_SHIFT))
-	hovered=pick(world(point),precise_cut) if not atlas and place<0 and FIELD.has_point(point) else null
+	hovered=pick(world(point),precise_cut,hall_selected()) if not atlas and place<0 and FIELD.has_point(point) else null
 	var visible_world:=Rect2(Vector2.ZERO,WORLD) if atlas else Rect2(world(FIELD.position),FIELD.size/zoom)
 	var bounds:=visible_world.grow(310.)
 	# Canvas lights are culled per CanvasItem, not per draw command. In a
@@ -1002,6 +1016,20 @@ func draw_overlay() -> void:
 	draw_set_transform(display_origin,0,Vector2.ONE*zoom)
 	if not preview: draw_texture_rect(mist.paint(g.sight),Rect2(Vector2.ZERO,WORLD),false)
 	CommandHud.pulses(self,false)
+	# Keep the collection marker above the canopy and the workers.
+	for id in selected:
+		var hall:Sim.Piece=g.forces.get(id)
+		if not hall or hall.red or hall.banner or hall.kind!=HALL or not hall.resource: continue
+		var job:=rally_job(hall)
+		if not job: continue
+		var flag:=loc(hall.rally)
+		var tone:=GOLD if job=="採金" else MINT
+		draw_dashed_line(foot(hall),flag,tone,2./zoom,7./zoom)
+		draw_set_transform(display_origin+flag*zoom)
+		draw_circle(Vector2.ZERO,15.,INK)
+		draw_arc(Vector2.ZERO,14.,0.,TAU,32,tone,1.6,true)
+		icon("gold" if job=="採金" else "wood",Vector2.ZERO)
+		draw_set_transform(display_origin,0,Vector2.ONE*zoom)
 	draw_slots()
 	for id in selected:
 		var p:Sim.Piece=g.forces.get(id)
@@ -1228,6 +1256,8 @@ func hud_selection() -> void:
 		desc=g.works.state(g,p) if Sim.Industry.producer(g,p) else ("人口 +6" if not p.variant else title)
 		if p.progress<1: desc="施工 %d%%"%floori(p.progress*100)
 		elif p.queue: desc="訓練中 × %d"%p.queue if g.pop()<=g.cap() else "人口不足，訓練暫停"
+		var job:=rally_job(p)
+		if job: desc+="　集結 "+job
 	elif k==MINE or k==TREE: desc="剩餘資源"
 	elif selected.size()>1: desc="農民 %d  ·  盾衛 %d"%[work,guard]
 	if k==GUARD and p.task in Sim.TACTICS:
@@ -1580,6 +1610,9 @@ func intent()->String:
 	if not selected: return ""
 	var first:Sim.Piece=g.forces.get(selected[0])
 	if not first or first.red or first.banner: return ""
+	if hall_selected():
+		var node:=pick(world(point),false,true)
+		if node and node.kind in [MINE,TREE]: return "採金" if node.kind==MINE else "伐木"
 	if Sim.Industry.producer(g,first): return "集結"
 	if first.kind==FARM: return ""
 	var precise:=single_cut(Input.is_key_pressed(KEY_SHIFT))
@@ -2130,7 +2163,7 @@ func command(append:=false) -> void:
 		signal_ally(tile(p))
 		return
 	var precise:=single_cut(append)
-	var target:=pick(p,precise)
+	var target:=pick(p,precise,hall_selected())
 	if action=="fell" or (precise and target and target.kind==TREE):
 		if not target or target.kind!=TREE:
 			g.alert("目標不是樹木")
@@ -2187,7 +2220,7 @@ func command(append:=false) -> void:
 		return
 	g.order(selected,tile(p),target.id if target else 0)
 	tag_pos=p
-	tag_time=.76
+	tag_time=0. if hall_selected() and target and target.kind in [MINE,TREE] else .76
 	clear_target()
 
 func edit_group(key:int,remove:bool):

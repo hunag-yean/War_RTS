@@ -1,6 +1,10 @@
-# 王國邊境 · 河谷守望 V31.6.7
+# 王國邊境 · 河谷守望 V31.6.8
 
-[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.6](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.6)
+[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.7](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.7)
+
+## V31.6.8　城鎮中心採集集合點
+
+選取城鎮中心後，右鍵點[金礦](docs/riverwatch-v31.6.8/Gold.png)或[樹木](docs/riverwatch-v31.6.8/Wood.png)，新訓練的農民或苦工就會直接採金或伐木。右鍵點空地可改回一般集合。每座城鎮中心各自記住設定，已出發的村民會繼續原本的工作。
 
 ## V31.6.7　150 人同屏
 
@@ -114,7 +118,7 @@ V31.3 生產系統畫面　[赤牙氏族兵營](docs/riverwatch-v31.3/ClanQueue.
 
 網頁版的一般開局由三名農民[蓋好兵營](docs/riverwatch-v31.3/WebBarracks.png)，再[訓練第一名盾衛](docs/riverwatch-v31.3/WebFirst.png)。
 
-原始碼在 `codex/riverwatch-v31.6.7` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
+原始碼在 `codex/riverwatch-v31.6.8` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
 
 ## 歷史版本
 

@@ -159,6 +159,8 @@ func info(v,p:S.Piece) -> void:
 		if g.Industry.producer(g,p):
 			status={-1:"農民",0:"步兵",3:"騎兵",5:"法術",16:"空軍"}[g.Industry.facility(g,p)]+"　·　待命"
 			if p.queue: status="訓練"+S.Corps.label(g,p,p.first_role())
+			var job:String=v.rally_job(p)
+			if job: status=("訓練中" if p.queue else "集結")+"　·　"+job
 		if g.research.busy(p): status=g.research.title(g,g.research.jobs[p.id].x)+"中"
 		if p.progress<1: status="施工 %d%%"%int(p.progress*100.)
 	if k in [S.MINE,S.TREE]: status="剩餘資源"
