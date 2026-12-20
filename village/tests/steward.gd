@@ -24,7 +24,7 @@ func run():
 	assert(not g.things.has(mine.id) and not g.exhausted)
 	for id in crew: assert(g.forces[id].resource==second.id)
 	v.selected=crew
-	v.activate("industry")
+	v.activate("build")
 	v.activate("place_9")
 	v.point=v.loc(g.land.blue.farm+Vector2i(2,1))*v.zoom+v.offset
 	g.gold=0

@@ -11,7 +11,7 @@ func run():
 	g.gold=2000
 	g.wood=2000
 	v.activate("workers")
-	v.activate("industry")
+	v.activate("build")
 	await process_frame
 	v.activate("place_1")
 	assert(v.special==1)

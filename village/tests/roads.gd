@@ -27,7 +27,7 @@ func run():
 					break
 			if line: break
 		assert(line.size()==(5 if road else 2))
-		v.activate("industry")
+		v.activate("build")
 		v.activate("place_14" if road else "place_11")
 		var shift:=Vector2i.ZERO if road else Vector2i(2,1)
 		v.start=v.loc(line.front()+shift)*v.zoom+v.offset

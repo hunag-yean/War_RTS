@@ -203,7 +203,8 @@ func info(v,p:S.Piece) -> void:
 		keycap(v,Rect2(17,434,130,28),g.field_orders.NAMES[g.formations]+" · 戰術 F4","tactics","切換五種陣型、追擊距離、同步行軍及護衛")
 		keycap(v,Rect2(151,434,94,28),"整隊","regroup","在隊伍中心重組陣型")
 	elif k==S.WORKER:
-		keycap(v,Rect2(107,337,128,22),"工坊　O","industry","建築與科技",false,14)
+		keycap(v,Rect2(106,337,67,23),"科技 O","industry","科技研究",false,13)
+		keycap(v,Rect2(180,337,60,23),"預排","plan_mode","預排建造，動工時扣款",v.plan_mode,13)
 		v.caption(Vector2(103,377),"攜帶　%d"%p.cargo if v.selected.size()==1 else "閒置　%d 名"%g.jobs().idle.size(),14,IVORY,146)
 		var jobs:=g.jobs()
 		for i in 2:
@@ -220,17 +221,24 @@ func info(v,p:S.Piece) -> void:
 			S.Corps.queue_strip(v,p,Vector2(19,393),42)
 			v.caption(Vector2(15,456),g.works.state(g,p),14,BRASS,232)
 	elif k in [S.MINE,S.TREE]:
-		v.caption(Vector2(0,418),"派農民前來採集",15,IVORY,264)
+		v.caption(Vector2(0,418),"剩餘　%d"%p.hp,15,IVORY,264)
 
 # Draw compact, distinct silhouettes. A keycap and a verb stay readable at 720p.
 func glyph(v,key:String,at:Vector2,p:S.Piece) -> void:
 	var dest:=Rect2(at-Vector2(20,19),Vector2(40,38))
 	match key:
-		"site0","site1","site2","home","defend": v.show_house(int(key.right(1)) if key.begins_with("site") else S.HALL,dest,false)
+		"home","defend": v.show_house(S.HALL,dest,false)
 		"guards","workers","idle":
 			v.faction_icon(false,key!="guards",dest)
 		"assault","enemy_base","focus": v.show_house(0,dest,true)
-		"assign": v.icon("work" if p.kind in [S.TREE,S.MINE] else "build",at)
+		"deliver":
+			v.show_house(S.HALL,dest,false)
+			v.icon("gold",at+Vector2(10,8))
+		"build":
+			v.show_house(S.FARM,dest,false)
+			v.draw_circle(at+Vector2(10,9),10,DARK)
+			v.draw_line(at+Vector2(4,9),at+Vector2(16,9),GREEN,3)
+			v.draw_line(at+Vector2(10,3),at+Vector2(10,15),GREEN,3)
 		"split","supply":
 			if key=="supply": v.draw_texture_rect_region(v.DETAILS,dest,Front.WAGON)
 			else: v.draw_texture_rect_region(v.GROVE,dest,Front.STONE)
@@ -276,7 +284,7 @@ func glyph(v,key:String,at:Vector2,p:S.Piece) -> void:
 		"fell":
 			v.show_tree(1,dest)
 			v.icon("work",at+Vector2(8,5))
-		"plan_mode","repair": v.icon("build",at)
+		"repair": v.icon("build",at)
 		"overview","help": v.icon("star",at)
 		_: v.icon(key,at)
 
@@ -290,11 +298,9 @@ const ACTIONS:={
 	"follow":["跟隨","","跟隨進攻中的盾衛"],"workers":["農民","F","選取所有農民"],"guards":["軍隊","U","選取所有部隊"],
 	"fell":["單棵","","只砍指定樹木，送回後待命"],
 	"work":["採集","G","採集金礦或木材"],"repair":["維修","R","維修或接手工地"],"build":["建造","B","建造房屋與工事"],
-	"site1":["農舍","","增加人口上限"],"site2":["兵營","","訓練盾衛"],"site0":["主城","","城鎮中心"],
-	"plan_mode":["預排","","切換預排模式，最多預排三座建築"],
 	"idle":["閒置","I","找下一名閒置農民"],"home":["主城","","定位我方主城"],
-	"industry":["工坊","O","建築與科技"],"tower_7":["箭塔","","95 金 55 木"],"tower_8":["砲塔","","140 金 95 木"],"corps":["生產","K","查看兵種與佇列"],
-	"refund":["取消","","取消末位並退款"],"assign":["派工","","派一名農民施工或採集"],
+	"industry":["科技","O","科技研究"],"tower_7":["箭塔","","95 金 55 木"],"tower_8":["砲塔","","140 金 95 木"],"corps":["生產","K","查看兵種與佇列"],
+	"refund":["取消","","取消末位並退款"],"deliver":["交貨","","將攜帶的資源送回後待命"],
 	"demolish":["拆除","Del","拆除建築，退回部分資源"],"focus":["集火","","所有盾衛集火這個目標"]
 }
 
@@ -302,13 +308,13 @@ func commands(v,p:S.Piece) -> void:
 	var keys:=["workers","guards","home","idle"]
 	if p:
 		if p.red: keys=["focus","assault","guards"]
-		elif p.kind in [S.MINE,S.TREE]: keys=["assign","workers","idle"]
+		elif p.kind in [S.MINE,S.TREE]: keys=["workers","idle","home"]
 		elif p.kind==S.GUARD:
 			keys=["move","attack","stop","patrol","hold","defend","split","supply","assault"]
 			if v.g.conquered: keys=keys.slice(0,6)
 			elif not v.marching().is_empty(): keys[7]="follow"
 		elif p.kind==S.WORKER:
-			keys=["move","attack","stop","work","repair","hold","build","plan_mode","fell"]
+			keys=["move","attack","stop","work","repair","deliver","build","fell","hold"]
 		else:
 			keys=["","","","","","","","","demolish"]
 			if v.g.owns_producer(p):
@@ -321,7 +327,6 @@ func commands(v,p:S.Piece) -> void:
 			if p.kind==S.FARM and p.variant==2 and p.progress>=1:
 				keys[0]="tower_7"
 				keys[1]="tower_8"
-			if p.progress<1 or p.hp<p.total: keys[7 if p.progress>=1 and v.g.owns_producer(p) else 4]="assign"
 	for i in 9:
 		var r:=Rect2(14+80*(i%3),481+75*floori(i/3.),75,69)
 		if i>=keys.size() or keys[i]=="":
@@ -336,11 +341,7 @@ func commands(v,p:S.Piece) -> void:
 		if key=="supply" and not v.g.front.expected(): hint+="　等待補給車抵達"
 		if key=="corps": hint+="　查看所需建築與資源"
 		if short: hint+="　["+short+"]"
-		var active:bool=v.action==key or (key=="plan_mode" and v.plan_mode)
-		if key.begins_with("site"):
-			var k:=int(key.right(1))
-			active=v.place==k
-			hint+="　"+v.costs(k)
+		var active:bool=v.action==key
 		var hot:=r.has_point(v.point)
 		v.draw_rect(r,Color("322419") if hot else Color("141618"))
 		v.draw_rect(Rect2(r.position+Vector2(3,3),Vector2(69,43)),Color("282729") if not active else Color("294621"))
@@ -434,8 +435,10 @@ func draw(v) -> void:
 	keycap(v,Rect2(175,237,74,27),"閒置 %d"%v.g.jobs().idle.size(),"idle","I　定位閒置農民")
 	objectives(v)
 	var p:S.Piece=v.g.things.get(v.selected[0]) if not v.selected.is_empty() else null
-	info(v,p)
-	commands(v,p)
+	if v.builder_page: v.Builder.draw(v)
+	else:
+		info(v,p)
+		commands(v,p)
 	resources(v)
 	for i in v.GROUP_DIGITS.size():
 		var digit:int=v.GROUP_DIGITS[i]

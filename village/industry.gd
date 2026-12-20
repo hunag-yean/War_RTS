@@ -130,25 +130,19 @@ static func buy(g,price:Array)->bool:
 	g.wood-=price[1]
 	return true
 
+static func requirement(g,id:int)->String:
+	if id in [6,11,12,15,PORT] and not g.tech[3]:
+		return "需要氏族堡壘 III" if g.rules.clan else "需要城堡 III"
+	if id in [3,4,5] and not g.tech[0]:
+		return "需要氏族要塞 II" if g.rules.clan else "需要要塞 II"
+	return ""
+
 static func act(v,key:String):
 	var g=v.g
 	var p=g.things.get(v.selected[0]) if v.selected else null
 	v.cancel()
 	var id:=int(key.get_slice("_",1))
-	if key.begins_with("place_") and (id in BUILD or id==14):
-		if id in [6,11,12,15,PORT] and not g.tech[3]:
-			g.alert("需要升級城堡")
-			return
-		if id in [3,4,5] and not g.tech[0]:
-			g.alert("需要先升級要塞")
-			return
-		if v.filtered(g.WORKER).is_empty():
-			g.alert("沒有農民")
-			return
-		v.place=g.FARM
-		v.special=id
-		v.plan_mode=false
-	elif key.begins_with("research_") and id>=0 and id<RESEARCH.size() and not g.tech[id]:
+	if key.begins_with("research_") and id>=0 and id<RESEARCH.size() and not g.tech[id]:
 		if id>=3 and not g.tech[0 if id==3 else 3]:
 			g.alert("需要先升級要塞" if id==3 else "需要先升級城堡")
 			return
@@ -164,32 +158,21 @@ static func act(v,key:String):
 
 static func panel(v):
 	var g=v.g
-	v.panel(Rect2(125,48,1030,625))
+	v.panel(Rect2(235,115,810,490))
 	var tier:String="城堡 III" if g.tech[3] else ("要塞 II" if g.tech[0] else "城鎮 I")
-	v.text(Vector2(160,101),"建築與科技　·　"+tier,25,v.GOLD)
-	v.text(Vector2(779,100),"黃金 %d　　木材 %d"%[g.gold,g.wood],18,v.CREAM,340)
-	for i in BUILD.size():
-		var id:int=BUILD[i]
-		var x:=155+i%2*308
-		var y:=125+floori(i/2.)*76
-		var req:="需城堡" if id in [6,11,12,15,PORT] and not g.tech[3] else ("需先升要塞" if id in [3,4,5] and not g.tech[0] else "")
-		v.button(Rect2(x,y,297,69),"","place_"+str(id))
-		render(v,id,Rect2(x+8,y+5,67,60))
-		v.text(Vector2(x+91,y+32),title(id,g.rules.clan)+"　"+req,17,v.MUTED if req else v.GOLD)
-		var category:String={3:"騎兵",5:"法術",PORT:"空軍",4:"攻城科技",6:"法術科技",15:"精英科技"}.get(id,"")
-		v.text(Vector2(x+91,y+57),"%d 金　%d 木"%PRICE[id],14)
-		if category: v.text(Vector2(x+218,y+57),category,14,v.MINT)
+	if g.rules.clan: tier="氏族堡壘 III" if g.tech[3] else ("氏族要塞 II" if g.tech[0] else "營地 I")
+	v.text(Vector2(273,169),"科技研究　·　"+tier,24,v.GOLD)
+	v.text(Vector2(685,166),"黃金 %d　　木材 %d"%[g.gold,g.wood],18,v.CREAM,325)
 	for i in RESEARCH.size():
-		var y:=123+i*58
+		var x:=267+379*(i%2)
+		var y:=192+82*floori(i/2.)
 		var req:="需鐵匠鋪" if i and not has_site(g,1) else ""
-		if i>=3 and not g.tech[0 if i==3 else 3]: req="需先升要塞" if i==3 else "需城堡"
-		v.button(Rect2(779,y,340,55),"","research_"+str(i),"",g.tech[i])
-		v.text(Vector2(779,y+22),(CLAN_TECH if g.rules.clan else RESEARCH)[i],17,v.CREAM,340)
-		v.text(Vector2(779,y+44),"已完成" if g.tech[i] else ("%d 金　%d 木"%FEES[i])+"　"+req,14,v.MINT if g.tech[i] else v.GOLD,340)
-	for kind in [g.HALL,g.FARM,g.BARRACKS]:
-		v.button(Rect2(155+kind*164,592,156,48),g.NAMES[kind],"site"+str(kind),v.costs(kind))
-	v.button(Rect2(647,592,210,48),"道路　每格 2 木","place_14")
-	v.button(Rect2(865,592,254,48),"返回戰場　Esc","close")
+		if i>=3 and not g.tech[0 if i==3 else 3]: req=requirement(g,3 if i==3 else 6)
+		if not g.count(g.HALL,true): req="需城鎮中心"
+		v.button(Rect2(x,y,366,74),"","research_"+str(i),"",g.tech[i])
+		v.text(Vector2(x,y+31),(CLAN_TECH if g.rules.clan else RESEARCH)[i],18,v.CREAM,366)
+		v.text(Vector2(x,y+56),"已完成" if g.tech[i] else ("%d 金　%d 木"%FEES[i])+"　"+req,14,v.MINT if g.tech[i] else v.GOLD,366)
+	v.button(Rect2(497,532,286,46),"返回戰場　Esc","close")
 
 static func tower(g,p):
 	if p.variant==15 and p.progress>=1 and p.wait<=g.tick:

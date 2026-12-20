@@ -450,9 +450,7 @@ func site_problem(k: int, corner: Vector2i, red:=false,skip:=-1,special:=0) -> S
 func unlocked(k:int,special:int)->bool:
 	if not special: return k in [HALL,FARM,BARRACKS]
 	if k!=FARM or special not in Industry.BUILD: return false
-	if special in [3,4,5]: return tech[0]
-	if special in [6,11,12,15,Industry.PORT]: return tech[3]
-	return true
+	return Industry.requirement(self,special)==""
 
 func plan_name(job:Dictionary)->String:
 	return Industry.title(job.special,rules.clan) if job.get("special",0) else NAMES[job.kind]

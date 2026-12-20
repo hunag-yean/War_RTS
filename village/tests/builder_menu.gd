@@ -1,0 +1,136 @@
+extends SceneTree
+const S=preload("res://settlement.gd")
+const B=preload("res://builder_menu.gd")
+var v
+
+func _initialize(): call_deferred("run")
+
+func frame():
+	v.refresh_display(0,[])
+	await process_frame
+	await process_frame
+
+func hit(key:String)->Vector2:
+	for zone in v.zones:
+		if zone[1]==key: return zone[0].get_center()
+	return Vector2(-1,-1)
+
+func press(at:Vector2,right:=false,shift:=false):
+	assert(at.x>=0)
+	var e:=InputEventMouseButton.new()
+	e.position=at
+	e.button_index=MOUSE_BUTTON_RIGHT if right else MOUSE_BUTTON_LEFT
+	e.shift_pressed=shift
+	for state in [true,false]:
+		e.pressed=state
+		v._input(e)
+
+func key(k:int):
+	var e:=InputEventKey.new()
+	e.keycode=k
+	e.pressed=true
+	v._input(e)
+
+func run():
+	v=preload("res://village.tscn").instantiate()
+	v.saves.enabled=false
+	root.add_child(v)
+	v.set_process(false)
+	v.muted=true
+	for classic in [true,false]:
+		var rules:=S.Rules.new()
+		rules.practice=true
+		rules.clan=not classic
+		v.restart(60811,null,rules,1)
+		v.layout(classic)
+		v.activate("play")
+		var g:S=v.g
+		v.zoom=.88
+		v.focus_at(v.loc(g.land.blue.center))
+		var crew:Array=v.ids(S.WORKER)
+		var farmer:S.Piece=g.forces[crew[0]]
+		var idle:S.Piece=g.forces[crew[1]]
+		for group in [[],v.ids(S.GUARD),v.ids(S.HALL),[g.find_red(S.HALL).id]]:
+			v.selected=group
+			key(KEY_B)
+			v.activate("site1")
+			v.activate("place_1")
+			assert(v.place<0 and not v.builder_page and v.confirm=="")
+			await frame()
+			assert(hit("build").x<0 and hit("assign").x<0)
+		v.selected=[farmer.id]
+		await frame()
+		press(hit("build"))
+		assert(v.builder_page==1 and v.confirm=="" and not v.paused)
+		var before:=g.tick
+		v._process(.25)
+		assert(g.tick>before and farmer.task=="idle")
+		await frame()
+		for k in B.BASIC+[B.ROAD]: assert(hit(k).x>=0)
+		press(hit("site2"))
+		assert(v.place==S.BARRACKS)
+		press(hit("place_11"))
+		assert(v.place<0 and v.builder_page==1)
+		press(hit("build_next"))
+		await frame()
+		for k in B.ADVANCED: assert(hit(k).x>=0)
+		press(hit("place_3"))
+		assert(v.place<0 and v.builder_page==2)
+		g.tech[0]=true
+		press(hit("place_3"))
+		assert(v.special==3)
+		press(hit("place_16"))
+		assert(v.place<0)
+		key(KEY_ESCAPE)
+		assert(v.builder_page==1)
+		key(KEY_ESCAPE)
+		assert(not v.builder_page and v.selected==[farmer.id])
+		key(KEY_B)
+		await frame()
+		press(hit("site2"))
+		var b=g.land.blue
+		var bad:Vector2=v.loc(b.center)*v.zoom+v.offset
+		var good:Vector2=v.loc(b.camp+Vector2i(3,2))*v.zoom+v.offset
+		var gold:=g.gold
+		assert(B.problem(v,b.hall,false)!="")
+		press(bad)
+		assert(g.gold==gold and g.count(S.BARRACKS)==0)
+		press(good,true)
+		assert(not v.builder_page and v.place<0 and farmer.task=="idle")
+		key(KEY_B)
+		await frame()
+		press(hit("site2"))
+		g.gold=0
+		assert(B.problem(v,b.camp,false)=="資源不足" and B.problem(v,b.camp,true)=="")
+		press(good)
+		assert(g.gold==0 and v.place==S.BARRACKS and g.count(S.BARRACKS)==0)
+		g.gold=gold
+		await frame()
+		press(good)
+		assert(g.gold==gold-S.COST[S.BARRACKS][0] and farmer.task=="build" and idle.task=="idle")
+		assert(not v.builder_page and v.place<0)
+		for i in 110: g.step()
+		assert(g.count(S.BARRACKS,true)==1)
+		farmer.cargo=6
+		farmer.cargo_kind=S.TREE
+		var wood:=g.wood
+		v.activate("deliver")
+		for i in 50: g.step()
+		assert(farmer.task=="idle" and farmer.cargo==0 and g.wood==wood+6)
+		key(KEY_O)
+		await frame()
+		assert(hit("research_1").x>=0 and hit("site1").x<0 and hit("place_1").x<0)
+		key(KEY_ESCAPE)
+		v.activate("plan_mode")
+		key(KEY_B)
+		assert(v.plan_mode)
+		v.activate("site1")
+		v.point=v.loc(b.farm+Vector2i(2,1))*v.zoom+v.offset
+		v.click(false,false)
+		assert(g.plans.size()==1 and g.plans[0].crew==[farmer.id])
+		key(KEY_B)
+		v.selected=[]
+		v._process(.25)
+		assert(not v.builder_page)
+	print("Live palettes, locked sites, no dispatch, cost, cancellation, construction, delivery and planning PASS")
+	quit()

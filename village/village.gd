@@ -113,6 +113,8 @@ var zoom:=1.0
 var offset:=Vector2.ZERO
 var place:=-1
 var special:=0
+const Builder=preload("res://builder_menu.gd")
+var builder_page:=0
 var plan_mode:=false
 var action:=""
 var confirm:=""
@@ -303,7 +305,7 @@ func _process(dt: float) -> void:
 			if g.result!="": break
 	if not atlas:
 		selected=selected.filter(func(id):return g.things.has(id) and g.seen(g.things[id]))
-		if place>=0 and filtered(WORKER).is_empty(): cancel()
+		if builder_page and not Builder.available(self): cancel()
 	if following and not atlas and g.result=="" and not paused and not help and confirm=="":
 		var team:=marching()
 		if team.is_empty():
@@ -957,21 +959,23 @@ func draw_overlay() -> void:
 		text(pos,str(i+1)+"  "+g.plan_name(job),17,CREAM,area.size.x)
 	if not atlas and special in [11,14] and place>=0:
 		g.works.preview(self)
-	elif not atlas and place>=0:
+	elif not atlas and place>=0 and FIELD.has_point(point):
 		var corner:=site()
-		var enough:bool=g.gold>=Sim.Industry.PRICE[special][0] and g.wood>=Sim.Industry.PRICE[special][1] if special else (plan_mode or g.afford(place))
-		enough=enough or plan_mode or Input.is_key_pressed(KEY_SHIFT)
-		var tint:=MINT if g.valid_site(place,corner,special) and enough else RED
+		var queued:=plan_mode or Input.is_key_pressed(KEY_SHIFT)
+		var reason:=Builder.problem(self,corner,queued)
+		var tint:=MINT if reason.is_empty() else RED
 		var area:=Rect2(Vector2(corner)*CELL,Vector2(Sim.SIZE[place])*CELL)
 		if special in [2,15]:
 			var radius:=9 if special==2 else (5 if g.rules.clan else 10)
 			ellipse(area.get_center(),CELL*radius,Color(tint,.78),2/zoom)
 		draw_rect(area,Color(tint,.48))
-		draw_rect(area,tint,false,2)
 		for c in g.cells(Rect2i(corner,Sim.SIZE[place])):
 			draw_rect(Rect2(Vector2(c)*CELL,CELL),Color(INK,.31),false)
 		if special: Sim.Industry.render(self,special,avatar_bounds(Sim.Piece.new(0,place,corner,Sim.SIZE[place])),Color(tint,.74))
 		else: show_house(place,avatar_bounds(Sim.Piece.new(0,place,corner,Sim.SIZE[place])),false,Color(tint,.74))
+		draw_rect(area,tint,false,2.2/zoom)
+		draw_set_transform(Vector2.ZERO)
+		Builder.marker(self,area,reason,queued)
 	draw_set_transform(Vector2.ZERO)
 	FrontView.overlay(self)
 	if not atlas and down and place<0 and point.distance_to(start)>6:
@@ -1044,18 +1048,6 @@ func icon(k:String,c:Vector2) -> void:
 		for pos in part: line.append(c+Vector2(pos[0],pos[1]))
 		draw_polyline(line,gold,3,true)
 
-func costs(k:int) -> String:
-	return "%d 金  %d 木"%Sim.COST[k]
-
-func building_btn(x:int,k:int,key:String) -> void:
-	var r:=Rect2(x,624,147,78)
-	button(r,"","site%d"%k,"建築位置",place==k)
-	house(k,Rect2(x+7,638,51,49))
-	text(Vector2(x+61,645),Sim.NAMES[k],15)
-	text(Vector2(x+61,667),["繳交資源","人口 +6","訓練盾衛"][k],13,MUTED)
-	text(Vector2(x+61,690),costs(k),12,GOLD if g.afford(k) else RED)
-	text(Vector2(x+130,640),key,11,MUTED)
-
 func map_to_overview(p:Vector2) -> Vector2: return MAP.position+MAP.size*p/WORLD
 
 func hud_map() -> void:
@@ -1100,6 +1092,9 @@ func hud_map() -> void:
 	zones.append([MAP.grow(6),"map"])
 
 func hud_selection() -> void:
+	if builder_page:
+		Builder.draw(self,true)
+		return
 	panel(Rect2(204,614,478,96),Color("0c1b2bf7"))
 	if selected.is_empty():
 		text(Vector2(224,652),"河谷守望",22,GOLD)
@@ -1180,11 +1175,10 @@ func hud_selection() -> void:
 			text(Vector2(479,649),"生產　%d / 5　%s"%[p.queue,g.works.state(g,p)],14,CREAM)
 			Sim.Corps.queue_strip(self,p,Vector2(477,660),36)
 	if work:
-		building_btn(696,FARM,"")
-		building_btn(851,BARRACKS,"")
-		building_btn(1006,HALL,"")
-		button(Rect2(1160,624,108,36),"採集  G","work","採集或維修",action=="work")
-		button(Rect2(1160,666,108,36),"單棵伐木","fell","只砍指定樹木，送回後待命",action=="fell")
+		var keys:=["build","work","repair","deliver","fell","industry"]
+		var labels:=["建造  B","採集  G","維修  R","交貨","單棵伐木","科技  O"]
+		for i in keys.size():
+			button(Rect2(696+192*(i%3),621+45*floori(i/3.),184,39),labels[i],keys[i],"",action==keys[i])
 	elif guard:
 		panel(Rect2(699,618,202,90),Color("0c1b2be0"))
 		text(Vector2(710,643),"隊形",15,GOLD)
@@ -1207,11 +1201,8 @@ func hud_selection() -> void:
 		if g.owns_producer(p):
 			CommandHud.production(self,p)
 			return
-		elif p.progress<1 or p.hp<p.total:
-			button(Rect2(697,632,198,62),"派農民施工維修","assign")
+		button(Rect2(697,632,198,62),"科技  O","industry")
 		button(Rect2(1094,632,159,62),"拆除建築","demolish","拆除後回收部分資源")
-	elif k in [TREE,MINE]:
-		button(Rect2(697,632,198,62),"派農民採集","assign")
 
 func visible_count(kind:int) -> int:
 	var n:=0
@@ -1232,9 +1223,6 @@ func battle_status() -> String:
 	if paused: return "已暫停"
 	if place>=0:
 		if special in [11,14]: return g.works.plan_hint(self)
-		if FIELD.has_point(point):
-			var reason:=g.site_problem(place,site(),false,-1,special)
-			if reason!="": return reason
 		return build_hint()
 	if action.begins_with("wing_"): return Sim.Coalition.CALLS[int(action.right(1))]
 	if action!="": return {"escort":"護衛","retreat":"撤退","move":"移動","attack":"攻擊","work":"採集","repair":"維修","fell":"單棵伐木","patrol":"巡邏"}.get(action,"")
@@ -1285,6 +1273,7 @@ func hud() -> void:
 	button(Rect2(1158,7,107,36),"重新開始","restart")
 	for i in 6:
 		var key:String=["move","attack","hold","stop","build","work"][i]
+		if key in ["work","build"] and not filtered(WORKER): continue
 		var r:=Rect2(12,79+i*61,54,54)
 		button(r,"",key,["移動 M","沿路迎敵或集火 A","原地防禦 H","停止 S","建造 B","採集 G"][i],action==key)
 		icon(key,r.get_center())
@@ -1373,7 +1362,7 @@ func modal() -> void:
 			var y:=201+41*(i%6)
 			text(Vector2(left,y),controls.label(controls.BASE[i]),18,GOLD,40)
 			text(Vector2(left+63,y),controls.LABEL[i],17,CREAM)
-		text(Vector2(342,466),"B  建造　 Tab  兵種　 F3  生產　 F4  戰術　 F5  戰報",16,MUTED,596)
+		text(Vector2(342,466),"B  建造　 O  科技　 Tab  兵種　 F3  生產　 F4  戰術　 F5  戰報",16,MUTED,596)
 		text(Vector2(342,495),"Ctrl + 1～0  編隊　　Shift + 數字  加選　　空白鍵  受襲地點",15,CREAM,596)
 		button(Rect2(535,516,210,45),"回到村莊","close","",true)
 	else:
@@ -1498,6 +1487,7 @@ func _draw() -> void:
 	# Direct simulation advances (including post-battle reviews) may remove a selection.
 	if selected.any(func(id):return not g.things.has(id)):
 		selected=selected.filter(func(id):return g.things.has(id))
+	if builder_page and not Builder.available(self): cancel()
 	draw_overlay()
 	if atlas: chart()
 	else: hud()
@@ -1519,7 +1509,7 @@ func _draw() -> void:
 			text(at+Vector2(27,19),symbol,14,color,41)
 
 func intent()->String:
-	if place>=0: return "建造"
+	if place>=0: return ""
 	if action.begins_with("wing_"): return Sim.Coalition.CALLS[int(action.right(1))]
 	if action=="repair": return "維修"
 	if action=="escort": return "護衛"
@@ -1545,6 +1535,8 @@ func intent()->String:
 	return "移動"
 
 func cancel() -> void:
+	builder_page=0
+	plan_mode=false
 	action=""
 	place=-1
 	special=0
@@ -1847,11 +1839,11 @@ func activate(key:String) -> void:
 		return
 	if started and key!="info": save_delay=.4
 	var primary:Sim.Piece=g.things.get(selected[0]) if not selected.is_empty() else null
-	if confirm=="industry" and key in ["site0","site1","site2"]: cancel()
 	if confirm=="industry" or key in ["tower_7","tower_8"]:
 		Sim.Industry.act(self,key)
 		return
-	if (key=="industry" or (key=="setup" and started and primary and not primary.red and (primary.kind<=BARRACKS or primary.kind==WORKER))) and confirm=="" and g.result=="":
+	if key in ["industry","setup"] and started and primary and g.own_unit(primary.id) and (primary.kind<=BARRACKS or primary.kind==WORKER) and confirm=="" and g.result=="":
+		cancel()
 		confirm="industry"
 		return
 	if confirm in ["","corps"] and key.begins_with("role_"):
@@ -1910,6 +1902,7 @@ func activate(key:String) -> void:
 		minimap_drag=false
 		return
 	if key=="menu":
+		if builder_page: cancel()
 		confirm="options"
 		return
 	if key=="new_map":
@@ -1932,17 +1925,18 @@ func activate(key:String) -> void:
 		g.alert("尚未發現敵營")
 		return
 	if key=="overview":
+		if builder_page: cancel()
 		if atlas: leave_chart()
 		else: show_chart()
 		return
 	if key=="help":
+		if builder_page: cancel()
 		help=true
 		return
 	if atlas: leave_chart()
 	if key in ["play","info"]: return
-	if key=="plan_mode":
-		plan_mode=not plan_mode
-		if not plan_mode and place>=0 and not g.afford(place): cancel()
+	if key in ["build","build_next","build_back","plan_mode"] or Builder.PURPOSE.has(key):
+		Builder.act(self,key)
 		return
 	if key.begins_with("drop_"):
 		g.cancel_plan(int(key.right(1)))
@@ -2029,8 +2023,12 @@ func activate(key:String) -> void:
 				selected=crew
 				focus_at(loc(g.things[crew[0]].at))
 		"workers": selected=ids(WORKER)
-		"build":
-			if filtered(WORKER): confirm="industry"
+		"deliver":
+			for id in filtered(WORKER):
+				var carrier:Sim.Piece=g.forces[id]
+				if carrier.cargo>0:
+					carrier.stop()
+					carrier.task="return"
 		"patrol":
 			if filtered(GUARD).is_empty(): g.alert("未選取盾衛")
 			else: action=key
@@ -2054,12 +2052,6 @@ func activate(key:String) -> void:
 			if filtered(GUARD).is_empty(): selected=ids(GUARD)
 			g.order(filtered(GUARD),g.defense_point())
 			g.alert("盾衛在主城前方集結")
-		"assign":
-			if primary:
-				var a:=worker_for(primary.at)
-				if a:
-					selected=[a.id]
-					g.order(selected,primary.at,primary.id)
 		"assault","focus":
 			if filtered(GUARD).is_empty(): selected=ids(GUARD)
 			if filtered(GUARD).is_empty(): g.alert("沒有盾衛")
@@ -2068,29 +2060,11 @@ func activate(key:String) -> void:
 		_:
 			if key.begins_with("shape"):
 				g.formations=int(key.right(1))
-			if key.begins_with("site") or key=="barracks":
-				var k:=BARRACKS if key=="barracks" else int(key.right(1))
-				if filtered(WORKER).is_empty(): return
-				elif not plan_mode and not g.afford(k): g.alert("資源不足，需要 "+costs(k))
-				else:
-					special=0
-					place=k
 			if key.begins_with("unit"):
 				var who:=int(key.substr(4))
 				if g.forces.has(who):
 					selected=[who]
 					focus_at(loc(g.things[who].at))
-
-func worker_for(at:Vector2i) -> Sim.Piece:
-	var best:Sim.Piece
-	var best_dist:=100000
-	for id in ids(WORKER):
-		var p:Sim.Piece=g.things[id]
-		var d:=p.near(at)+(0 if p.task=="idle" else 40)
-		if d<best_dist:
-			best=p
-			best_dist=d
-	return best
 
 func clamp_pan() -> void:
 	var lower:=FIELD.end-WORLD*zoom
@@ -2214,6 +2188,7 @@ func edit_group(key:int,remove:bool):
 	save_delay=.4
 
 func box_select(area:Rect2,append:bool,include_workers:bool):
+	if builder_page: cancel()
 	cycle_view=[]
 	previous_group=-1
 	var army:=[]
@@ -2250,6 +2225,7 @@ func click(additive:bool,twice:bool) -> void:
 		return
 	cycle_view=[]
 	previous_group=-1
+	if builder_page: cancel()
 	var a:=pick(p)
 	if a and a.banner and not a.red:
 		g.alert("翠羽盟軍由電腦指揮")
@@ -2334,6 +2310,7 @@ func _input(e:InputEvent) -> void:
 			if locked: activate("close")
 			elif atlas: leave_chart()
 			elif place>=0 or action!="": cancel()
+			elif builder_page: Builder.act(self,"build_back")
 			else: selected=[]
 			return
 		if locked:
@@ -2419,7 +2396,7 @@ func _input(e:InputEvent) -> void:
 				if zone[0].has_point(point) and zone[1].begins_with("squad_"):
 					group_input(KEY_0+int(zone[1].right(1)),true,false,false)
 					return
-			if action!="" or place>=0: cancel()
+			if action!="" or place>=0 or builder_page: cancel()
 			elif MAP.has_point(point): map_order(e.shift_pressed)
 			elif FIELD.has_point(point):
 				for zone in zones:

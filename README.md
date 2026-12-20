@@ -1,6 +1,16 @@
-# 王國邊境 · 河谷守望 V31.4
+# 王國邊境 · 河谷守望 V31.5
 
-[操作表與版本說明](village/README.md)　·　[上一版 V31.3.1](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.3.1)
+[操作表與版本說明](village/README.md)　·　[上一版 V31.4](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.4)
+
+## 農民建造
+
+選取農民或苦工，按 B 或點「建造」。基礎和進階建築沿用左側九宮格，開啟時戰場照常運行。建造、採集和維修均可直接指定人員。數字 1～0 保留給編隊。
+
+![王國兵營的占地與放置預覽](docs/riverwatch-v31.5/Ready.png)
+
+[建造操作影片](docs/riverwatch-v31.5/Build.mp4)　·　[農民](docs/riverwatch-v31.5/Workers.png)　·　[基礎](docs/riverwatch-v31.5/Basic.png)　·　[王國進階](docs/riverwatch-v31.5/Advanced.png)　·　[氏族進階](docs/riverwatch-v31.5/ClanAdvanced.png)　·　[佔用](docs/riverwatch-v31.5/Blocked.png)　·　[施工](docs/riverwatch-v31.5/Building.png)　·　[完工](docs/riverwatch-v31.5/Built.png)　·　[下方介面](docs/riverwatch-v31.5/Compact.png)
+
+以上畫面為 Godot 自由練習，種子 60811，使用開局的資源與三名農民。影片由腳本模擬滑鼠操作並標示游標和點擊位置，無旁白。畫面中的施工時間為人員抵達後的估算。
 
 ## 編隊與指令
 
@@ -21,13 +31,13 @@
 | 法術 | 修道院　牧師、法師 | 祭靈殿　薩滿、巫術師 |
 | 空軍 | 飛艇港　王冠飛艇 | 戰艇塢　赤焰戰艇 |
 
-[建築與科技](docs/riverwatch-v31.3/Buildings.png)　·　[赤牙氏族兵營](docs/riverwatch-v31.3/ClanQueue.png)　·　[生產清單](docs/riverwatch-v31.3/Roster.png)　·　[下方介面](docs/riverwatch-v31.3/Compact.png)　·　[生產總覽](docs/riverwatch-v31.3/Production.png)　·　[王冠飛艇](docs/riverwatch-v31.3/CrownFlight.png)　·　[赤焰戰艇](docs/riverwatch-v31.3/ClanFlight.png)
+V31.3 生產系統畫面　[赤牙氏族兵營](docs/riverwatch-v31.3/ClanQueue.png)　·　[生產清單](docs/riverwatch-v31.3/Roster.png)　·　[下方介面](docs/riverwatch-v31.3/Compact.png)　·　[生產總覽](docs/riverwatch-v31.3/Production.png)　·　[王冠飛艇](docs/riverwatch-v31.3/CrownFlight.png)　·　[赤焰戰艇](docs/riverwatch-v31.3/ClanFlight.png)
 
 上圖與連結畫面取自 Godot 自由練習，使用種子 60811。測試腳本預置建築、資源與科技，再由遊戲處理訓練與飛行。
 
 網頁版的一般開局由三名農民[蓋好兵營](docs/riverwatch-v31.3/WebBarracks.png)，再[訓練第一名盾衛](docs/riverwatch-v31.3/WebFirst.png)。
 
-原始碼在 `codex/riverwatch-v31.4` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
+原始碼在 `codex/riverwatch-v31.5` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
 
 ## 歷史版本
 
