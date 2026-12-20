@@ -24,7 +24,7 @@ func vision(g:S):
 func migrate(v):
 	v.saves.enabled=true
 	var old:=Save.capture(v)
-	assert(old.version==14 and not old.has("front") and not old.has("control") and not old.has("posts"))
+	assert(old.version==Save.FORMAT and not old.has("front") and not old.has("control") and not old.has("posts"))
 	var guard:int=v.ids(S.GUARD)[0]
 	var enemy:int=v.g.find_red(S.RAIDER).id
 	old.serial=1

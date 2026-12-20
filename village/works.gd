@@ -21,10 +21,11 @@ func schedule(g,ids:Array,command:String,role:=-1):
 			if other.queue:
 				g.recruit(other,true)
 				return
-		elif other.queue<b.queue: b=other
+		elif not g.research.busy(other) and (g.research.busy(b) or other.queue<b.queue): b=other
 	if command=="train": g.recruit(b,false,role)
 
 func state(g,b)->String:
+	if g.research.busy(b): return "研發 %d 秒"%g.research.remaining(g,b)
 	if b.progress<1: return "建造 %d%%"%int(b.progress*100)
 	if b.queue:
 		if g.pop()>g.cap(): return "人口超額"
@@ -35,11 +36,11 @@ func state(g,b)->String:
 
 func dashboard(v):
 	var g=v.g
-	var ids:Array=v.ids(g.HALL)+v.ids(g.BARRACKS)+v.ids(g.FARM).filter(func(id):return g.Industry.producer(g,g.forces[id]))
+	var ids:Array=v.ids(g.HALL)+v.ids(g.BARRACKS)+v.ids(g.FARM).filter(func(id):return g.Industry.producer(g,g.forces[id]) or g.research.jobs.has(id))
 	var pages:=maxi(1,ceili(ids.size()/6.0))
 	v.production_page=posmod(v.production_page,pages)
 	v.panel(Rect2(182,43,916,630))
-	v.text(Vector2(220,90),"生產總覽",26,v.GOLD)
+	v.text(Vector2(220,90),"生產與研發",26,v.GOLD)
 	v.text(Vector2(418,88),"人口 %d / %d　　 黃金 %d　　 木材 %d"%[g.pop(),g.cap(),g.gold,g.wood],17)
 	v.button(Rect2(853,60,205,40),"農民避難　"+("開" if auto_shelter else "關"),"safety","",auto_shelter)
 	v.button(Rect2(218,116,221,39),"全選兵營","all_camps")
@@ -61,7 +62,11 @@ func dashboard(v):
 			var length:int=g.TIMES[g.WORKER] if b.kind==g.HALL else g.Corps.TIME[b.first_role()]
 			v.draw_rect(Rect2(520,y+50,47*minf(1,b.trained*.2/length),3),v.MINT)
 			v.button(Rect2(811,y+4,114,44),"退回末位","undo_"+str(b.id))
-		if b.progress>=1: v.button(Rect2(934,y+4,124,44),"生產","open_"+str(b.id))
+		if g.research.busy(b):
+			v.text(Vector2(520,y+33),g.research.title(g,g.research.jobs[b.id].x),16,v.GOLD)
+			v.draw_rect(Rect2(520,y+43,260,4),v.SLATE)
+			v.draw_rect(Rect2(520,y+43,260*g.research.fraction(g,b),4),v.GOLD)
+		elif b.progress>=1: v.button(Rect2(934,y+4,124,44),"生產","open_"+str(b.id))
 	v.button(Rect2(219,596,239,43),"下一頁　%d / %d"%[v.production_page+1,pages],"page")
 	v.button(Rect2(467,596,591,43),"返回戰場　Esc","close")
 
@@ -85,7 +90,7 @@ func control(v,key:String):
 				v.selected=[id]
 				v.focus_at(v.loc(b.area.get_center()))
 			elif key.begins_with("undo_"): v.g.recruit(b,true)
-			elif key.begins_with("open_") and v.g.owns_producer(b):
+			elif key.begins_with("open_") and v.g.owns_producer(b) and not v.g.research.busy(b):
 				v.selected=[id]
 				v.confirm="corps"
 

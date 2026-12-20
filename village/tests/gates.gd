@@ -13,13 +13,24 @@ func run():
 	g.wood=4000
 	v.activate("workers")
 	assert(not g.build(S.FARM,g.land.blue.farm,v.selected,12))
+	g.rules.practice=true
+	var workers:Array=v.selected
+	var town:int=v.ids(S.HALL)[0]
 	g.add(S.FARM,g.land.blue.camp).variant=1
 	g.refresh_graph()
+	var camp:=g.add(S.BARRACKS,g.destination_for_building(S.BARRACKS,g.land.blue.gate))
+	g.refresh_graph()
+	var mill:=g.add(S.FARM,g.destination_for_building(S.FARM,g.land.blue.gate))
+	mill.variant=9
+	g.refresh_graph()
 	for i in [0,3,4,5]:
-		v.activate("industry")
+		v.selected=[{0:town,3:town,4:camp.id,5:mill.id}[i]]
 		v.activate("research_"+str(i))
+		assert(not g.tech[i] and g.research.jobs)
+		for j in g.research.duration(g,i): g.step()
 		assert(g.tech[i])
-	assert(g.build(S.FARM,g.land.blue.farm,v.selected,12))
+	v.selected=workers
+	assert(g.build(S.FARM,g.destination_for_building(S.FARM,g.land.blue.farm),v.selected,12))
 	var gate:S.Piece=g.things[g.uid]
 	for i in 60: g.step()
 	var at:=gate.at+Vector2i(2,1)

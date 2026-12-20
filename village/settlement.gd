@@ -7,6 +7,7 @@ var command_tick:=-300
 var maintenance:=false
 var exhausted:Array=[]
 var auto_transfer:=false
+var research:=preload("res://research.gd").new()
 var tech:=[false,false,false,false,false,false,false,false]
 const Corps=preload("res://companies.gd")
 const Flow = preload("res://flow.gd")
@@ -216,7 +217,7 @@ func _init(number:=Map.DEMO,level:=1,options:Rules=null,dimension:=Map.SIDE,grov
 	ai.configure(level)
 	sight=Vision.new(land)
 	terrain=land.terrain.duplicate(true)
-	add(HALL,land.blue.hall)
+	var town:=add(HALL,land.blue.hall)
 	for m in land.mines: add(MINE,m)
 	add(HALL,land.red.hall,true)
 	add(BARRACKS,land.red.camp,true)
@@ -235,6 +236,7 @@ func _init(number:=Map.DEMO,level:=1,options:Rules=null,dimension:=Map.SIDE,grov
 	if rules.teams in [1,3]: Coalition.found(self,1)
 	if rules.teams in [2,3]: Coalition.found(self,2)
 	chapter.setup(self)
+	if tech[0]: town.variant=2 if tech[3] else 1
 	red_strategy()
 	update_sight()
 
@@ -596,6 +598,9 @@ func recruit(b:Piece,cancel:=false,role:=-1)->void:
 	if not owns_producer(b): return
 	if cancel:
 		cancel_recruit(b,b.queue-1)
+		return
+	if research.busy(b):
+		alert("研發中，無法訓練")
 		return
 	var options:=Industry.roles(self,b)
 	if role==-1: role=options[0]
@@ -1016,6 +1021,7 @@ func victory() -> void:
 func destroy(p: Piece, demolish:=false) -> void:
 	if not things.has(p.id) or (demolish and p.red): return
 	if not demolish and not p.red and not p.banner and p.kind==FARM and p.variant==10: history.mark(self,18,p.at)
+	research.jobs.erase(p.id)
 	things.erase(p.id)
 	forces.erase(p.id)
 	exhausted.erase(p.id)
@@ -1355,7 +1361,7 @@ func resume_work(p:Piece) -> void:
 	elif p.cargo: p.task="return"
 
 func train(b: Piece) -> void:
-	if not b.queue or not owns_producer(b) or pop()>cap(): return
+	if not b.queue or not owns_producer(b) or research.busy(b) or pop()>cap(): return
 	var kind:=WORKER if b.kind==HALL else GUARD
 	b.trained+=1
 	var role:=b.first_role()
@@ -1940,6 +1946,7 @@ func step() -> void:
 	tick+=1
 	resolve_shots()
 	if result!="": return
+	research.update(self)
 	while not deliveries.is_empty() and tick-deliveries.front().x>=INCOME_WINDOW: deliveries.pop_front()
 	while receipts and tick-receipts.front().x>=INCOME_WINDOW: receipts.pop_front()
 	while not incidents.is_empty() and tick-incidents.back().tick>=REPORT_TIME: incidents.pop_back()

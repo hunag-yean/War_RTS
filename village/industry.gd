@@ -11,12 +11,9 @@ const PORT:=16
 # may be an additional prerequisite, but never holds that unit's queue.
 const FACILITY:=[0,0,0,3,0,5,5,3,0,0,3,PORT]
 const REQUIRES:=[0,0,0,0,4,0,6,15,15,15,15,0]
-const RESEARCH=["主城升級要塞","鍛造武器　攻擊 +4","鍛造護甲　減傷 3","要塞升級城堡","精英近衛　盾衛攻擊 +6","精準射術　遠攻 +5","軍團訓練　結陣 +5","工程技術　維修與投石"]
-const FEES=[[240,160],[160,75],[145,90],[350,220],[220,120],[230,130],[240,100],[230,140]]
 const BUILD=[3,5,PORT,4,6,15,1,2,9,10,11,12]
 
 const CLAN=[Rect2(17,43,290,243),Rect2(326,10,291,287),Rect2(627,0,312,302),Rect2(946,15,305,290),Rect2(17,354,293,252),Rect2(360,306,222,319),Rect2(626,345,309,259),Rect2(944,320,307,288),Rect2(3,626,307,299),Rect2(318,627,301,296),Rect2(624,623,314,309),Rect2(944,626,308,304),Rect2(3,951,306,287),Rect2(318,938,300,297)]
-const CLAN_TECH=["氏族要塞","磨刃　攻擊 +4","硬皮　減傷 3","氏族堡壘","嗜血　半血近戰 +12","戰獵　矛、狼、巫 +5","掠奪技術　擊破獲金","野性衝鋒　首次接戰 +18"]
 static func render(v,id:int,r:Rect2,tint:=Color.WHITE,enemy:=false):
 	var clan:bool=v.g.rules.clan!=enemy
 	if id==PORT:
@@ -115,6 +112,8 @@ static func roles(g,b)->Array:
 	return []
 
 static func building_name(g,b)->String:
+	if b.kind==g.HALL and b.variant in [1,2]:
+		return (["氏族要塞 II","氏族堡壘 III"] if g.rules.clan!=b.red else ["要塞 II","城堡 III"])[b.variant-1]
 	return title(b.variant,g.rules.clan!=b.red) if b.kind==g.FARM else g.NAMES[b.kind]
 
 static func need(g,role:int)->String:
@@ -136,43 +135,6 @@ static func requirement(g,id:int)->String:
 	if id in [3,4,5] and not g.tech[0]:
 		return "需要氏族要塞 II" if g.rules.clan else "需要要塞 II"
 	return ""
-
-static func act(v,key:String):
-	var g=v.g
-	var p=g.things.get(v.selected[0]) if v.selected else null
-	v.cancel()
-	var id:=int(key.get_slice("_",1))
-	if key.begins_with("research_") and id>=0 and id<RESEARCH.size() and not g.tech[id]:
-		if id>=3 and not g.tech[0 if id==3 else 3]:
-			g.alert("需要先升級要塞" if id==3 else "需要先升級城堡")
-			return
-		if not g.count(g.HALL,true) or (id and not has_site(g,1)):
-			g.alert("需要城鎮中心與鐵匠鋪" if id else "需要城鎮中心")
-		elif buy(g,FEES[id]):
-			g.tech[id]=true
-			g.alert((CLAN_TECH if g.rules.clan else RESEARCH)[id]+"　完成","done")
-	elif key.begins_with("tower_") and id in [7,8] and p and not p.red and p.kind==g.FARM and p.variant==2 and p.progress>=1:
-		if buy(g,PRICE[id]):
-			p.variant=id
-			g.alert("已升級"+NAMES[id],"done")
-
-static func panel(v):
-	var g=v.g
-	v.panel(Rect2(235,115,810,490))
-	var tier:String="城堡 III" if g.tech[3] else ("要塞 II" if g.tech[0] else "城鎮 I")
-	if g.rules.clan: tier="氏族堡壘 III" if g.tech[3] else ("氏族要塞 II" if g.tech[0] else "營地 I")
-	v.text(Vector2(273,169),"科技研究　·　"+tier,24,v.GOLD)
-	v.text(Vector2(685,166),"黃金 %d　　木材 %d"%[g.gold,g.wood],18,v.CREAM,325)
-	for i in RESEARCH.size():
-		var x:=267+379*(i%2)
-		var y:=192+82*floori(i/2.)
-		var req:="需鐵匠鋪" if i and not has_site(g,1) else ""
-		if i>=3 and not g.tech[0 if i==3 else 3]: req=requirement(g,3 if i==3 else 6)
-		if not g.count(g.HALL,true): req="需城鎮中心"
-		v.button(Rect2(x,y,366,74),"","research_"+str(i),"",g.tech[i])
-		v.text(Vector2(x,y+31),(CLAN_TECH if g.rules.clan else RESEARCH)[i],18,v.CREAM,366)
-		v.text(Vector2(x,y+56),"已完成" if g.tech[i] else ("%d 金　%d 木"%FEES[i])+"　"+req,14,v.MINT if g.tech[i] else v.GOLD,366)
-	v.button(Rect2(497,532,286,46),"返回戰場　Esc","close")
 
 static func tower(g,p):
 	if p.variant==15 and p.progress>=1 and p.wait<=g.tick:

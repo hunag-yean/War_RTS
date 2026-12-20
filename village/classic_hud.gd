@@ -111,6 +111,7 @@ func portrait(v,p:S.Piece,r:Rect2) -> void:
 	rim(v,r)
 	r=r.grow(-4)
 	if p.kind>=S.GUARD and p.variant: S.Corps.icon(v,p.variant,p.red!=v.g.rules.clan,r)
+	elif p.kind==S.HALL and p.variant: S.Industry.render(v,-p.variant,r,Color.WHITE,p.red)
 	elif p.kind==S.FARM and p.variant: S.Industry.render(v,p.variant,r,Color.WHITE,p.red)
 	elif p.kind<=S.MINE: v.show_house(p.kind,r,p.red)
 	elif p.kind==S.TREE: v.show_tree(p.variant,r)
@@ -137,7 +138,7 @@ func info(v,p:S.Piece) -> void:
 	var k:=p.kind
 	var title:String=S.RED_NAMES[k] if p.red else S.NAMES[k]
 	if k>=S.GUARD: title=S.Corps.RED[p.variant] if p.red!=g.rules.clan else S.Corps.BLUE[p.variant]
-	if k==S.FARM: title=S.Industry.title(p.variant,p.red!=g.rules.clan)
+	if k==S.FARM or (k==S.HALL and p.variant): title=S.Industry.building_name(g,p)
 	var hp:=0
 	var total:=0
 	for id in v.selected:
@@ -158,6 +159,7 @@ func info(v,p:S.Piece) -> void:
 		if g.Industry.producer(g,p):
 			status={-1:"農民",0:"步兵",3:"騎兵",5:"法術",16:"空軍"}[g.Industry.facility(g,p)]+"　·　待命"
 			if p.queue: status="訓練"+S.Corps.label(g,p,p.first_role())
+		if g.research.busy(p): status=g.research.title(g,g.research.jobs[p.id].x)+"中"
 		if p.progress<1: status="施工 %d%%"%int(p.progress*100.)
 	if k in [S.MINE,S.TREE]: status="剩餘資源"
 	if p.red: status=S.Opponent.LABEL.get(p.task,"赤牙氏族")
@@ -202,8 +204,7 @@ func info(v,p:S.Piece) -> void:
 		keycap(v,Rect2(17,434,130,28),g.field_orders.NAMES[g.formations]+" · 戰術 F4","tactics","切換五種陣型、追擊距離、同步行軍及護衛")
 		keycap(v,Rect2(151,434,94,28),"整隊","regroup","在隊伍中心重組陣型")
 	elif k==S.WORKER:
-		keycap(v,Rect2(106,337,67,23),"科技 O","industry","科技研究",false,13)
-		keycap(v,Rect2(180,337,60,23),"預排","plan_mode","預排建造，動工時扣款",v.plan_mode,13)
+		keycap(v,Rect2(106,337,134,23),"預排建造","plan_mode","預排建造，動工時扣款",v.plan_mode,13)
 		v.caption(Vector2(103,377),"攜帶　%d"%p.cargo if v.selected.size()==1 else "閒置　%d 名"%g.jobs().idle.size(),14,IVORY,146)
 		var jobs:=g.jobs()
 		for i in 2:
@@ -215,6 +216,8 @@ func info(v,p:S.Piece) -> void:
 			keycap(v,Rect2(201,y,43,31),"+","more_"+job,"增派一人",false,19)
 	elif k<=S.BARRACKS:
 		if p.progress<1: bar(v,Rect2(21,409,219,10),p.progress,BRASS)
+		elif v.selected.size()==1 and g.research.busy(p): research_progress(v,p,false)
+		elif not p.queue and g.research.available_for_selection(v): research_list(v,p,false)
 		elif g.Industry.producer(g,p):
 			v.caption(Vector2(103,365),"佇列　%d / 5"%p.queue,15,IVORY,146)
 			S.Corps.queue_strip(v,p,Vector2(19,393),42)
@@ -245,7 +248,7 @@ func glyph(v,key:String,at:Vector2,p:S.Piece) -> void:
 			corners.append(corners[0])
 			v.draw_polyline(corners,Color("ebb788"),2,true)
 			v.draw_line(at-Vector2(8,0),at+Vector2(8,0),IVORY,4)
-		"move","refund":
+		"move","refund","cancel_research":
 			var d:=1 if key=="move" else -1
 			var shape:=PackedVector2Array()
 			for pt in [[-17,-5],[0,-5],[0,-14],[19,0],[0,14],[0,5],[-17,5]]:
@@ -295,12 +298,67 @@ const ACTIONS:={
 	"fell":["單棵","","只砍指定樹木，送回後待命"],
 	"work":["採集","G","採集金礦或木材"],"repair":["維修","R","維修或接手工地"],"build":["建造","B","建造房屋與工事"],
 	"idle":["閒置","I","找下一名閒置農民"],"home":["主城","","定位我方主城"],
-	"industry":["科技","O","科技研究"],"tower_7":["箭塔","","95 金 55 木"],"tower_8":["砲塔","","140 金 95 木"],"corps":["生產","K","查看兵種與佇列"],
+	"cancel_research":["取消研發","","取消並退回全部費用"],"corps":["生產","K","查看兵種與佇列"],
 	"refund":["取消","","取消末位並退款"],"deliver":["交貨","","將攜帶的資源送回後待命"],
 	"demolish":["拆除","Del","拆除建築，退回部分資源"],"focus":["集火","","所有盾衛集火這個目標"]
 }
 
+func research_list(v,b:S.Piece,compact:bool) -> void:
+	var g:S=v.g
+	var ids:=g.research.available_for_selection(v)
+	var x:=477 if compact else 18
+	var y:=638 if compact else 408
+	if not compact and ids.size()==1: y+=13
+	for i in ids.size():
+		var id:int=ids[i]
+		var why:=g.research.reason(g,b,id)
+		var cost:=g.research.fee(g,id)
+		var detail:="%d金  %d木  %d秒"%[cost[0],cost[1],g.research.SECONDS[id]]
+		if why and why!="資源不足": detail=why
+		var name:=g.research.KEYS[i]+"  "+g.research.title(g,id)
+		v.caption(Vector2(x,y),name,13,IVORY)
+		v.caption(Vector2(x+(80 if compact else 90),y),detail,12 if compact else 13,BRASS if not why else (GREEN if why=="已完成" else v.MUTED))
+		y+=34
+
+func research_progress(v,b:S.Piece,compact:bool) -> void:
+	var g:S=v.g
+	var ratio:=g.research.fraction(g,b)
+	var job:Vector2i=g.research.jobs[b.id]
+	var percent:=floori(100.0*(g.tick-job.y)/g.research.duration(g,job.x))
+	var label:="%d%%　剩餘 %d 秒"%[percent,g.research.remaining(g,b)]
+	if compact:
+		v.caption(Vector2(306,696),"研發中",13,BRASS)
+		v.caption(Vector2(477,643),g.research.title(g,g.research.jobs[b.id].x),16,IVORY)
+		bar(v,Rect2(477,656,188,10),ratio,BRASS)
+		v.caption(Vector2(477,692),label,14,BRASS)
+	else:
+		bar(v,Rect2(20,405,222,11),ratio,BRASS)
+		v.caption(Vector2(15,447),label,15,IVORY,232)
+
+func research_cell(v,b:S.Piece,r:Rect2,id:int,slot:int) -> void:
+	var g:S=v.g
+	var why:=g.research.reason(g,b,id)
+	var hot:=r.has_point(v.point)
+	var center:=Vector2(r.get_center().x,r.position.y+24)
+	var icon_rect:=Rect2(center-Vector2(22,20),Vector2(44,40))
+	v.draw_rect(r,Color("59422a") if hot else Color("172129"))
+	v.draw_rect(Rect2(r.position+Vector2(3,3),r.size-Vector2(6,26)),Color("263339"))
+	match id:
+		0,3: S.Industry.render(v,-1 if id==0 else -2,icon_rect)
+		1,2: v.icon("attack" if id==1 else "hold",center)
+		4,5: S.Corps.icon(v,id-4,g.rules.clan,icon_rect)
+		6: v.icon("pop",center)
+		7: S.Corps.icon(v,3 if g.rules.clan else 4,g.rules.clan,icon_rect)
+		8,9: S.Industry.render(v,id-1,icon_rect)
+	if why: v.draw_rect(r.grow(-2),Color("100f1090"))
+	rim(v,r,BRASS if hot else STEEL)
+	v.caption(r.position+Vector2(5,17),g.research.KEYS[slot],12,BRASS)
+	v.caption(Vector2(r.position.x,r.end.y-7),g.research.title(g,id),14,IVORY if not why else v.MUTED,r.size.x)
+	zone(v,r,"research_"+str(id),g.research.hint(g,b,id))
+
 func commands(v,p:S.Piece) -> void:
+	var projects:Array=v.g.research.available_for_selection(v)
+	var first_project:=-1
 	var keys:=["workers","guards","home","idle"]
 	if p:
 		if p.red: keys=["focus","assault","guards"]
@@ -313,18 +371,21 @@ func commands(v,p:S.Piece) -> void:
 			keys=["move","attack","stop","work","repair","deliver","build","fell","hold"]
 		else:
 			keys=["","","","","","","","","demolish"]
-			if v.g.owns_producer(p):
+			if v.selected.size()==1 and v.g.research.busy(p):
+				keys[0]="cancel_research"
+			elif v.g.owns_producer(p):
 				var available:=S.Industry.roles(v.g,p)
 				for i in available.size(): keys[i]="role_"+str(available[i])
 				if p.queue: keys[5]="refund"
 				keys[7]="corps"
-			keys[6]="industry"
+			if projects and not v.g.research.busy(p):
+				first_project=6 if p.kind==S.BARRACKS else (1 if v.g.owns_producer(p) else 0)
 			if p.kind==S.FARM and p.variant in [12,13] and p.progress>=1: keys[0]="gate"
-			if p.kind==S.FARM and p.variant==2 and p.progress>=1:
-				keys[0]="tower_7"
-				keys[1]="tower_8"
 	for i in 9:
 		var r:=Rect2(14+80*(i%3),481+75*floori(i/3.),75,69)
+		if first_project>=0 and i>=first_project and i<first_project+projects.size():
+			research_cell(v,p,r,projects[i-first_project],i-first_project)
+			continue
 		if i>=keys.size() or keys[i]=="":
 			v.draw_rect(r,Color("10090859"))
 			rim(v,r,Color("57402e"))
@@ -349,7 +410,6 @@ func commands(v,p:S.Piece) -> void:
 			S.Corps.portrait(v,p,role,Rect2(r.position+Vector2(17,3),Vector2(42,41)))
 			if S.Industry.need(v.g,role): v.draw_rect(r.grow(-2),Color("120e08a0"))
 		elif key=="gate": S.Industry.render(v,p.variant,Rect2(r.position+Vector2(15,4),Vector2(46,40)))
-		elif key in ["industry","tower_7","tower_8"]: S.Industry.render(v,1 if key=="industry" else int(key.right(1)),Rect2(r.position+Vector2(15,4),Vector2(46,40)))
 		elif key=="corps": S.Corps.icon(v,1,v.g.rules.clan,Rect2(r.position+Vector2(22,4),Vector2(35,40)))
 		else: glyph(v,key,r.position+Vector2(38,24),p)
 		if short: v.caption(r.position+Vector2(5,17),short,12,BRASS)

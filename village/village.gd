@@ -606,11 +606,11 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 	else:
 		if action_preview and royal_style and p.red==g.rules.clan and p.kind==FARM and p.variant==0 and p.hp<p.total*.72:
 			Actions.cottage(self,4 if p.hp<p.total*.36 else 3,b,tone)
-		elif action_preview and royal_style and not natural and p.variant==0 and p.hp<p.total*.6 and not (p.kind==HALL and g.tech[0] and not p.red):
+		elif action_preview and royal_style and not natural and p.variant==0 and p.hp<p.total*.6:
 			Actions.Motion.site(self,p.kind,enemy!=g.rules.clan,3,b,tone)
 		elif p.kind==FARM and p.variant and enemy: Sim.Industry.render(self,p.variant,b,tone,true)
 		elif p.kind==FARM and p.variant: Sim.Industry.render(self,p.variant,b,tone)
-		elif p.kind==HALL and not p.red and g.tech[0]: Sim.Industry.render(self,-2 if g.tech[3] else -1,b,tone)
+		elif p.kind==HALL and p.variant: Sim.Industry.render(self,-p.variant,b,tone,p.red)
 		else: show_house(p.kind,b,enemy,tone*(Color(.95,.96,1.) if not enemy else Color.WHITE))
 		if enhanced and not atlas and not natural and not (royal_style and enemy==g.rules.clan and p.kind in [HALL,BARRACKS]) and p.hp>=p.total*.62 and (p.kind in [HALL,BARRACKS] or p.kind==FARM and p.variant in [1,4,9,10]):
 			Painted.life(self,Vector2(b.get_center().x,b.position.y+b.size.y*.25),g.tick*Sim.STEP+elapsed,enemy!=g.rules.clan,p.kind)
@@ -629,12 +629,14 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 		caption(Vector2(pt.x-28,b.position.y-13),Sim.Opponent.LABEL[p.task],14,Color("ffbc84"),56)
 	# In a close formation, full bars would overlap the boots of the preceding row.
 	var show_selected:=chosen and not natural and (not royal_style or selected.size()==1 or p.kind<WORKER)
-	if not atlas and ((p.hp<p.total and not natural) or show_selected or hot or p.queue or p.progress<1):
+	var researching:=g.research.busy(p)
+	if not atlas and (researching or (p.hp<p.total and not natural) or show_selected or hot or p.queue or p.progress<1):
 		var small:=enhanced and p.kind>=WORKER
 		var w:=46 if small else (46 if p.kind>=WORKER else 86)
 		var bar:=Rect2(pt.x-w*.5,maxf(world(FIELD.position).y+6,b.position.y-6),w,4 if small else 6)
 		var f:=float(p.hp)/p.total
-		if p.queue:
+		if researching: f=g.research.fraction(g,p)
+		elif p.queue:
 			var delay:int=Sim.RED_TIME if p.red and p.kind!=HALL else (Sim.TIMES[WORKER] if p.kind==HALL else Sim.Corps.TIME[p.first_role()])
 			f=float(p.trained)/(5*delay)
 		elif p.progress<1: f=p.progress
@@ -644,7 +646,7 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 		if refined_art() and p.kind==FARM and p.variant in Frontier.SPECIAL: bar.position.y-=9
 		surface.draw_rect(bar.grow(1.5),INK)
 		bar.size.x*=clampf(f,0,1)
-		surface.draw_rect(bar,GOLD if p.progress<1 or p.queue or natural else (RED if enemy else Color("7edc40")))
+		surface.draw_rect(bar,GOLD if researching or p.progress<1 or p.queue or natural else (RED if enemy else Color("7edc40")))
 
 func terrain(r:Rect2) -> void:
 	surface.draw_texture_rect(ground_layer.get_texture(),r,false)
@@ -1098,13 +1100,14 @@ func hud_selection() -> void:
 	var work:=filtered(WORKER).size()
 	var guard:=filtered(GUARD).size()
 	var title:String=Sim.RED_NAMES[k] if p.red else Sim.NAMES[k]
-	if k==FARM: title=Sim.Industry.building_name(g,p)
+	if k==FARM or (k==HALL and p.variant): title=Sim.Industry.building_name(g,p)
 	if k>=GUARD: title=(Sim.Corps.RED if p.red!=g.rules.clan else Sim.Corps.BLUE)[p.variant]
 	if selected.size()>1:
 		title=("混合部隊" if work and guard else title)+" × %d"%selected.size()
 	panel(Rect2(215,624,77,76),SLATE)
 	var face_rect:=Rect2(219,628,69,68)
-	if k==FARM and p.variant: Sim.Industry.render(self,p.variant,face_rect,Color.WHITE,p.red)
+	if k==HALL and p.variant: Sim.Industry.render(self,-p.variant,face_rect,Color.WHITE,p.red)
+	elif k==FARM and p.variant: Sim.Industry.render(self,p.variant,face_rect,Color.WHITE,p.red)
 	elif k>=GUARD: Sim.Corps.icon(self,p.variant,p.red!=g.rules.clan,face_rect)
 	elif k<=MINE: show_house(k,face_rect,p.red)
 	elif p.red!=g.rules.clan and k!=TREE:
@@ -1138,6 +1141,11 @@ func hud_selection() -> void:
 		button(Rect2(702,632,215,62),"盾衛集火目標","focus","命令全軍進攻此目標")
 		button(Rect2(932,632,196,62),"進攻主堡  X" if g.keep_found else "尋找敵營  X","assault","盾衛沿路迎敵")
 		return
+	if k<=BARRACKS and selected.size()==1 and g.research.busy(p):
+		deck.research_progress(self,p,true)
+		button(Rect2(703,632,182,62),"取消研發","cancel_research","取消並退回全部費用")
+		button(Rect2(1094,632,159,62),"拆除建築","demolish")
+		return
 	if k<=BARRACKS:
 		desc=g.works.state(g,p) if Sim.Industry.producer(g,p) else ("人口 +6" if not p.variant else title)
 		if p.progress<1: desc="施工 %d%%"%floori(p.progress*100)
@@ -1161,14 +1169,15 @@ func hud_selection() -> void:
 			text(Vector2(479,648),"施工進度",15,MUTED)
 			draw_rect(Rect2(479,660,170,12),SLATE)
 			draw_rect(Rect2(479,660,170*p.progress,12),GOLD)
+		elif not p.queue and g.research.available_for_selection(self): deck.research_list(self,p,true)
 		elif g.owns_producer(p):
 			text(Vector2(479,649),"生產　%d / 5　%s"%[p.queue,g.works.state(g,p)],14,CREAM)
 			Sim.Corps.queue_strip(self,p,Vector2(477,660),36)
 	if work:
-		var keys:=["build","work","repair","deliver","fell","industry"]
-		var labels:=["建造  B","採集  G","維修  R","交貨","單棵伐木","科技  O"]
+		var keys:=["build","work","repair","deliver","fell","plan_mode"]
+		var labels:=["建造  B","採集  G","維修  R","交貨","單棵伐木","預排工地" if plan_mode else "立即施工"]
 		for i in keys.size():
-			button(Rect2(696+192*(i%3),621+45*floori(i/3.),184,39),labels[i],keys[i],"",action==keys[i])
+			button(Rect2(696+192*(i%3),621+45*floori(i/3.),184,39),labels[i],keys[i],"",plan_mode if keys[i]=="plan_mode" else action==keys[i])
 	elif guard:
 		panel(Rect2(699,618,202,90),Color("0c1b2be0"))
 		text(Vector2(710,643),"隊形",15,GOLD)
@@ -1191,7 +1200,9 @@ func hud_selection() -> void:
 		if g.owns_producer(p):
 			CommandHud.production(self,p)
 			return
-		button(Rect2(697,632,198,62),"科技  O","industry")
+		var choices:=g.research.available_for_selection(self)
+		for i in choices.size():
+			deck.research_cell(self,p,Rect2(700+i*105,626,96,75),choices[i],i)
 		button(Rect2(1094,632,159,62),"拆除建築","demolish","拆除後回收部分資源")
 
 func visible_count(kind:int) -> int:
@@ -1303,9 +1314,6 @@ func modal() -> void:
 	if confirm=="bindings":
 		controls.draw(self)
 		return
-	if confirm=="industry":
-		Sim.Industry.panel(self)
-		return
 	if confirm=="corps":
 		Sim.Corps.menu(self,g.things.get(selected[0]) if selected else null)
 		return
@@ -1340,7 +1348,7 @@ func modal() -> void:
 			var y:=201+41*(i%6)
 			text(Vector2(left,y),controls.label(controls.BASE[i]),18,GOLD,40)
 			text(Vector2(left+63,y),controls.LABEL[i],17,CREAM)
-		text(Vector2(342,466),"B  建造　 O  科技　 Tab  兵種　 F3  生產　 F4  戰術　 F5  戰報",16,MUTED,596)
+		text(Vector2(342,466),"B  建造　 Q／W  建築研發　 Tab  兵種　 F3  生產　 F4  戰術　 F5  戰報",16,MUTED,596)
 		text(Vector2(342,495),"Ctrl + 1～0  編隊　　Shift + 數字  加選　　空白鍵  受襲地點",15,CREAM,596)
 		button(Rect2(535,516,210,45),"回到村莊","close","",true)
 	else:
@@ -1789,12 +1797,12 @@ func activate(key:String) -> void:
 		return
 	if started and key!="info": save_delay=.4
 	var primary:Sim.Piece=g.things.get(selected[0]) if not selected.is_empty() else null
-	if confirm=="industry" or key in ["tower_7","tower_8"]:
-		Sim.Industry.act(self,key)
-		return
-	if key in ["industry","setup"] and started and primary and g.own_unit(primary.id) and (primary.kind<=BARRACKS or primary.kind==WORKER) and confirm=="" and g.result=="":
-		cancel()
-		confirm="industry"
+	if key.begins_with("research_") or key=="cancel_research":
+		if not started or atlas or help or confirm!="" or g.result!="" or selected.size()!=1: return
+		if key=="cancel_research": g.research.cancel(g,primary)
+		else:
+			var token:=key.trim_prefix("research_")
+			if token.is_valid_int(): g.research.start(g,primary,int(token))
 		return
 	if confirm in ["","corps"] and key.begins_with("role_"):
 		var role:=key.trim_prefix("role_")
@@ -1806,7 +1814,8 @@ func activate(key:String) -> void:
 		else: g.cancel_recruit(primary,slot)
 		return
 	if key=="corps" and confirm=="" and g.owns_producer(primary):
-		confirm="corps"
+		if g.research.busy(primary): g.alert("研發中，無法訓練")
+		else: confirm="corps"
 		return
 	if key=="yes":
 		if confirm=="demolish" and primary and g.result=="":
@@ -2274,6 +2283,11 @@ func _input(e:InputEvent) -> void:
 				if not (e.ctrl_pressed or e.alt_pressed or e.meta_pressed):
 					activate(build_key)
 				return
+		if started and not atlas and not builder_page and mapped in [KEY_Q,KEY_W] and not (e.ctrl_pressed or e.alt_pressed or e.meta_pressed):
+			var options:=g.research.available_for_selection(self)
+			var slot:=g.research.KEYS.find(String.chr(mapped))
+			if slot>=0 and slot<options.size(): activate("research_"+str(options[slot]))
+			return
 		if keys.has(mapped): activate(keys[mapped])
 	if e is InputEventMouseMotion:
 		cursor_in_window=true

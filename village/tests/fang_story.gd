@@ -32,7 +32,10 @@ func run():
 				assert(g.build(S.FARM,site,workers,1))
 				play(120)
 				preload("res://tests/fixture.gd").gather(v.g)
-				S.Industry.act(v,"research_1")
+				var smith:S.Piece=g.things.values().filter(func(b):return b.kind==S.FARM and b.at==site)[0]
+				v.selected=[smith.id]
+				v.activate("research_1")
+				assert(g.research.busy(smith) and not g.tech[1])
 			7:
 				for i in 3:
 					g.order(troops,g.chapter.point(g))
