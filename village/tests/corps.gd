@@ -18,16 +18,16 @@ func run():
 		var id:int=g.Industry.FACILITY[i]
 		var producer=b if not id else g.forces.values().filter(func(h):return h.kind==S.FARM and h.variant==id and not h.red)[0]
 		v.selected=[producer.id]
-		v.activate("corps")
-		assert(v.confirm=="corps")
+		v.refresh_display(0,[])
 		await process_frame
+		await process_frame
+		assert(v.confirm=="" and v.zones.any(func(z):return z[1]=="role_"+str(i)))
 		var cost=g.gold
 		v.activate("role_"+str(i))
 		assert(producer.recruits==[i])
 		g.recruit(producer,true)
 		assert(g.gold==cost)
 		v.activate("role_"+str(i))
-		v.activate("close")
 		for j in S.Corps.TIME[i]*5: g.train(producer)
 		assert(g.things[g.uid].variant==i and producer.queue==0)
 	var restore=preload("res://checkpoint.gd").restore(preload("res://checkpoint.gd").capture(v))

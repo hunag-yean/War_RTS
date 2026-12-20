@@ -1169,8 +1169,7 @@ func hud_selection() -> void:
 			text(Vector2(479,648),"施工進度",15,MUTED)
 			draw_rect(Rect2(479,660,170,12),SLATE)
 			draw_rect(Rect2(479,660,170*p.progress,12),GOLD)
-		elif not p.queue and g.research.available_for_selection(self): deck.research_list(self,p,true)
-		elif g.owns_producer(p):
+		elif p.queue and g.owns_producer(p):
 			text(Vector2(479,649),"生產　%d / 5　%s"%[p.queue,g.works.state(g,p)],14,CREAM)
 			Sim.Corps.queue_strip(self,p,Vector2(477,660),36)
 	if work:
@@ -1201,6 +1200,7 @@ func hud_selection() -> void:
 			CommandHud.production(self,p)
 			return
 		var choices:=g.research.available_for_selection(self)
+		if choices: deck.building_details(self,p,true)
 		for i in choices.size():
 			deck.research_cell(self,p,Rect2(700+i*105,626,96,75),choices[i],i)
 		button(Rect2(1094,632,159,62),"拆除建築","demolish","拆除後回收部分資源")
@@ -1314,9 +1314,6 @@ func modal() -> void:
 	if confirm=="bindings":
 		controls.draw(self)
 		return
-	if confirm=="corps":
-		Sim.Corps.menu(self,g.things.get(selected[0]) if selected else null)
-		return
 	if confirm=="options":
 		deck.menu(self)
 		return
@@ -1348,7 +1345,7 @@ func modal() -> void:
 			var y:=201+41*(i%6)
 			text(Vector2(left,y),controls.label(controls.BASE[i]),18,GOLD,40)
 			text(Vector2(left+63,y),controls.LABEL[i],17,CREAM)
-		text(Vector2(342,466),"B  建造　 Q／W  建築研發　 Tab  兵種　 F3  生產　 F4  戰術　 F5  戰報",16,MUTED,596)
+		text(Vector2(342,466),"B  建造　 Q／W  建築研發　 Tab  兵種　 F3  總覽　 F4  戰術　 F5  戰報",16,MUTED,596)
 		text(Vector2(342,495),"Ctrl + 1～0  編隊　　Shift + 數字  加選　　空白鍵  受襲地點",15,CREAM,596)
 		button(Rect2(535,516,210,45),"回到村莊","close","",true)
 	else:
@@ -1804,18 +1801,14 @@ func activate(key:String) -> void:
 			var token:=key.trim_prefix("research_")
 			if token.is_valid_int(): g.research.start(g,primary,int(token))
 		return
-	if confirm in ["","corps"] and key.begins_with("role_"):
+	if confirm=="" and key.begins_with("role_"):
 		var role:=key.trim_prefix("role_")
 		if role.is_valid_int() and role.to_int()>=0: g.works.schedule(g,selected,"train",role.to_int())
 		return
-	if confirm in ["","corps"] and key.begins_with("cancel_job_"):
+	if confirm=="" and key.begins_with("cancel_job_"):
 		var slot:=int(key.trim_prefix("cancel_job_"))
 		if Input.is_key_pressed(KEY_SHIFT): g.promote_recruit(primary,slot)
 		else: g.cancel_recruit(primary,slot)
-		return
-	if key=="corps" and confirm=="" and g.owns_producer(primary):
-		if g.research.busy(primary): g.alert("研發中，無法訓練")
-		else: confirm="corps"
 		return
 	if key=="yes":
 		if confirm=="demolish" and primary and g.result=="":
@@ -2275,7 +2268,7 @@ func _input(e:InputEvent) -> void:
 			KEY_J:"detour",KEY_N:"new_map",KEY_ENTER:"play",KEY_V:"overview",KEY_HOME:"home",KEY_END:"enemy_base",
 			KEY_X:"assault",KEY_SPACE:"alert_0",KEY_PAUSE:"pause",KEY_F:"workers",KEY_U:"guards",
 			KEY_C:"defend",KEY_S:"stop",KEY_H:"hold",KEY_A:"attack",KEY_P:"patrol",KEY_G:"work",
-			KEY_R:"repair",KEY_M:"move",KEY_K:"corps",KEY_T:"train",KEY_B:"build",KEY_DELETE:"demolish"}
+			KEY_R:"repair",KEY_M:"move",KEY_T:"train",KEY_B:"build",KEY_DELETE:"demolish"}
 		var mapped:=controls.remap(e.keycode) if started else int(e.keycode)
 		if builder_page and Builder.available(self):
 			var build_key:=Builder.shortcut(builder_page,mapped)
@@ -2287,6 +2280,9 @@ func _input(e:InputEvent) -> void:
 			var options:=g.research.available_for_selection(self)
 			var slot:=g.research.KEYS.find(String.chr(mapped))
 			if slot>=0 and slot<options.size(): activate("research_"+str(options[slot]))
+			return
+		if mapped==KEY_K and started and not atlas and selected and g.owns_producer(g.forces.get(selected[0])):
+			activate("portrait")
 			return
 		if keys.has(mapped): activate(keys[mapped])
 	if e is InputEventMouseMotion:

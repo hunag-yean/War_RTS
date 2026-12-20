@@ -179,16 +179,24 @@ static func pulses(v,overview:bool) -> void:
 static func production(v,b:S.Piece) -> void:
 	var roles:=S.Industry.roles(v.g,b)
 	var choices:Array=v.g.research.available_for_selection(v)
-	var width:=mini(112,(370-84*choices.size())/roles.size())
+	var width:=mini(112,(466-84*choices.size())/roles.size())
+	var preview_role:int=roles[0]
 	for i in roles.size():
 		var role:int=roles[i]
 		var x:=695+width*i
-		v.button(Rect2(x,622,width-4,81),"","role_"+str(role),S.Corps.hint(v.g,b,role))
-		S.Corps.portrait(v,b,role,Rect2(x+width*.5-24,629,44,42))
-		v.text(Vector2(x,693),S.Corps.label(v.g,b,role),13,v.MUTED if S.Industry.need(v.g,role) else v.CREAM,width-4)
+		var r:=Rect2(x,622,width-4,81)
+		if r.has_point(v.point): preview_role=role
+		var shortcut:String=v.controls.label("T") if i==0 else ""
+		var hint:=S.Corps.hint(v.g,b,role)
+		v.button(r,"","role_"+str(role),hint+("　["+shortcut+"]" if shortcut else ""))
+		S.Corps.portrait(v,b,role,Rect2(r.get_center().x-22,629,44,42))
+		var locked:=S.Industry.need(v.g,role)!=""
+		if locked: v.deck.lock_badge(v,r)
+		if shortcut: v.caption(r.position+Vector2(5,17),shortcut,12,GOLD)
+		v.text(Vector2(x,693),S.Corps.label(v.g,b,role),13,v.MUTED if locked else v.CREAM,width-4)
+	if not b.queue: v.deck.building_details(v,b,true,preview_role)
 	for i in choices.size():
 		v.deck.research_cell(v,b,Rect2(695+width*roles.size()+84*i,625,79,75),choices[i],i)
-	v.button(Rect2(1071,622,93,81),"生產 K","corps")
 	v.button(Rect2(1170,622,98,81),"拆除","demolish","拆除後回收部分資源",false,15)
 
 # Draw only the lead unit's route through explored cells. Occupants may force detours.

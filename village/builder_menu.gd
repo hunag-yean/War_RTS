@@ -117,12 +117,7 @@ static func cell(v,r:Rect2,key:String,letter:String):
 	v.draw_rect(r.grow(-3),Color("4d3926") if hot else (Color("28412d") if active else Color("253035")))
 	v.draw_rect(Rect2(r.position+Vector2(3,46),Vector2(69,20)),Color("10191b"))
 	icon(v,key,Rect2(r.position+Vector2(12,3),Vector2(51,42)))
-	if locked:
-		v.draw_rect(r.grow(-3),Color("0a10146b"))
-		var c:=r.position+Vector2(61,12)
-		v.draw_arc(c,4,PI,TAU,10,GOLD,2,true)
-		v.draw_rect(Rect2(c-Vector2(6,0),Vector2(12,9)),GOLD)
-		v.draw_circle(c+Vector2(0,4),1.7,DARK)
+	if locked: v.deck.lock_badge(v,r)
 	v.deck.rim(v,r,border)
 	var badge:=Rect2(r.position+Vector2(4,4),Vector2(17,18))
 	v.draw_rect(badge,Color("101618ed"))

@@ -138,7 +138,8 @@ static func duration(g,b,role:int)->int:
 
 static func hint(g,b,role:int)->String:
 	var cost:Array=g.train_cost(b,role)
-	var text:="%s　%d 金 %d 木　%d 秒"%[label(g,b,role),cost[0],cost[1],duration(g,b,role)]
+	var effect:String="採集與建造" if b.kind==g.HALL else TIP[role]
+	var text:="%s　%s　%d 金 %d 木　%d 秒"%[label(g,b,role),effect,cost[0],cost[1],duration(g,b,role)]
 	var missing:String=g.Industry.need(g,role)
 	if missing: return text+"　需要"+missing
 	if b.queue>=5: return text+"　佇列已滿"
@@ -168,27 +169,3 @@ static func queue_strip(v,b,start:Vector2,size:int):
 		if i==0:
 			var length:=duration(v.g,b,role)
 			v.draw_rect(Rect2(r.position+Vector2(0,size-4),Vector2(size*minf(1,b.trained*.2/length),4)),v.MINT)
-
-static func menu(v,b):
-	var g=v.g
-	if not g.owns_producer(b): return
-	var options:Array=g.Industry.roles(g,b)
-	var top:=int((720-238-70*options.size())/2)
-	v.panel(Rect2(282,top,716,238+70*options.size()))
-	v.text(Vector2(309,top+44),g.Industry.building_name(g,b)+"　·　生產",23,v.GOLD)
-	v.text(Vector2(609,top+42),"黃金 %d　木材 %d　人口 %d/%d"%[g.gold,g.wood,g.pop(),g.cap()],16,v.CREAM,363)
-	for n in options.size():
-		var role:int=options[n]
-		var y:=top+61+n*70
-		var price:Array=g.train_cost(b,role)
-		var missing:String=g.Industry.need(g,role)
-		v.button(Rect2(308,y,664,64),"","role_"+str(role),hint(g,b,role))
-		portrait(v,b,role,Rect2(321,y+5,55,53))
-		v.text(Vector2(391,y+39),label(g,b,role),18,v.GOLD if not missing else v.MUTED)
-		var effect:String="採集與建造" if b.kind==g.HALL else TIP[role]
-		v.text(Vector2(516,y+38),"需要"+missing if missing else effect,15,v.RED if missing else v.CREAM)
-		v.text(Vector2(741,y+38),"%d 金　%d 木　%d 秒"%[price[0],price[1],duration(g,b,role)],15,v.MINT)
-	var row:=top+78+70*options.size()
-	queue_strip(v,b,Vector2(311,row),51)
-	v.text(Vector2(612,row+32),"佇列 %d / 5　%s"%[b.queue,g.works.state(g,b)],17,v.CREAM)
-	v.button(Rect2(308,row+82,664,50),"返回戰場　Esc","close")

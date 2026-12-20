@@ -1,6 +1,6 @@
 extends RefCounted
 const BASE="FUIMSAPHGRTK"
-const LABEL=["農民","軍隊","閒置農民","移動","停止","攻擊","巡邏","駐守","採集","維修","訓練","兵種"]
+const LABEL=["農民","軍隊","閒置農民","移動","停止","攻擊","巡邏","駐守","採集","維修","訓練","定位生產建築"]
 const FREE=BASE
 var keys:=BASE
 var target:=-1

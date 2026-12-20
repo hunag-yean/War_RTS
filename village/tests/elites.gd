@@ -28,10 +28,8 @@ func run():
 		for role in [first,first+1]:
 			var producer=b if not S.Industry.FACILITY[role] else stable
 			v.selected=[producer.id]
-			v.activate("corps")
 			await process_frame
 			v.activate("role_"+str(role))
-			v.activate("close")
 			assert(producer.recruits==[role])
 			for n in S.Corps.TIME[role]*5: g.train(producer)
 			assert(g.things[g.uid].variant==role)

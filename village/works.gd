@@ -51,13 +51,12 @@ func dashboard(v):
 		if idx>=ids.size(): break
 		var b=g.forces[ids[idx]]
 		var y:=172+63*i
-		v.button(Rect2(218,y,165,53),g.Industry.building_name(g,b)+"  "+str(b.id),"find_"+str(b.id))
+		v.button(Rect2(218,y,165,53),g.Industry.building_name(g,b)+"  "+str(b.id),"find_"+str(b.id),"選取並定位建築")
 		v.text(Vector2(400,y+34),state(g,b),16,v.MINT)
 		for j in b.recruits.size():
 			var r:=Rect2(520+j*56,y+3,47,46)
 			v.draw_rect(r,v.INK)
-			if b.kind==g.HALL or b.recruits[j]==0: v.faction_icon(false,b.kind==g.HALL,r)
-			else: g.Corps.icon(v,b.recruits[j],g.rules.clan,r)
+			g.Corps.portrait(v,b,b.recruits[j],r)
 		if b.queue:
 			var length:int=g.TIMES[g.WORKER] if b.kind==g.HALL else g.Corps.TIME[b.first_role()]
 			v.draw_rect(Rect2(520,y+50,47*minf(1,b.trained*.2/length),3),v.MINT)
@@ -66,7 +65,7 @@ func dashboard(v):
 			v.text(Vector2(520,y+33),g.research.title(g,g.research.jobs[b.id].x),16,v.GOLD)
 			v.draw_rect(Rect2(520,y+43,260,4),v.SLATE)
 			v.draw_rect(Rect2(520,y+43,260*g.research.fraction(g,b),4),v.GOLD)
-		elif b.progress>=1: v.button(Rect2(934,y+4,124,44),"生產","open_"+str(b.id))
+		elif b.progress>=1: v.text(Vector2(935,y+34),"佇列  %d / 5"%b.queue,15,v.MUTED,120)
 	v.button(Rect2(219,596,239,43),"下一頁　%d / %d"%[v.production_page+1,pages],"page")
 	v.button(Rect2(467,596,591,43),"返回戰場　Esc","close")
 
@@ -90,9 +89,6 @@ func control(v,key:String):
 				v.selected=[id]
 				v.focus_at(v.loc(b.area.get_center()))
 			elif key.begins_with("undo_"): v.g.recruit(b,true)
-			elif key.begins_with("open_") and v.g.owns_producer(b) and not v.g.research.busy(b):
-				v.selected=[id]
-				v.confirm="corps"
 
 func shelter(g,p):
 	if not auto_shelter or p.task not in ["idle","gather","return","build","shelter"]: return

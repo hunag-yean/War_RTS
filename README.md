@@ -1,6 +1,16 @@
-# 王國邊境 · 河谷守望 V31.6.2
+# 王國邊境 · 河谷守望 V31.6.3
 
-[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.1](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.1)
+[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.2](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.2)
+
+## V31.6.3　在建築直接訓練
+
+點城鎮中心，直接點農民或苦工頭像。選兵營、馬廄、修道院或飛艇港時，指令格會列出該棟能訓練的兵種。每點一次排入一名，戰場照常運作。
+
+滑鼠移到頭像可查看費用、時間和解鎖條件。**T** 訓練第一格，**K** 定位選取的生產建築。**F3** 查看各棟的訓練與研發進度，點建築名稱即可回到戰場。
+
+[城鎮中心](docs/riverwatch-v31.6.3/Hall.png)　·　[兵營](docs/riverwatch-v31.6.3/Barracks.png)　·　[氏族主城](docs/riverwatch-v31.6.3/ClanHall.png)　·　[F2 下方介面](docs/riverwatch-v31.6.3/Compact.png)
+
+![弓箭手、盾衛與長槍兵依點擊順序排入兵營佇列](docs/riverwatch-v31.6.3/Mixed.png)
 
 ## V31.6.2　建築研發
 
@@ -65,7 +75,7 @@ V31.3 生產系統畫面　[赤牙氏族兵營](docs/riverwatch-v31.3/ClanQueue.
 
 網頁版的一般開局由三名農民[蓋好兵營](docs/riverwatch-v31.3/WebBarracks.png)，再[訓練第一名盾衛](docs/riverwatch-v31.3/WebFirst.png)。
 
-原始碼在 `codex/riverwatch-v31.6.2` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
+原始碼在 `codex/riverwatch-v31.6.3` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
 
 ## 歷史版本
 

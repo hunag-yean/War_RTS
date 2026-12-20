@@ -2,6 +2,56 @@ extends SceneTree
 const S=preload("res://settlement.gd")
 const C=preload("res://checkpoint.gd")
 func _initialize(): call_deferred("run")
+func click(v,action:String):
+	var button:=InputEventMouseButton.new()
+	button.button_index=MOUSE_BUTTON_LEFT
+	var found:=false
+	for zone in v.zones:
+		if zone[1]==action:
+			button.position=zone[0].get_center()
+			found=true
+			break
+	assert(found)
+	for down in [true,false]:
+		button.pressed=down
+		v._input(button)
+
+func frame(v):
+	v.refresh_display(0,[])
+	await process_frame
+	await process_frame
+	assert(not v.zones.any(func(z):return z[1]=="corps" or z[1].begins_with("open_")))
+
+func check_hall(v):
+	var g:S=v.g
+	var hall:S.Piece=g.forces[v.ids(S.HALL)[0]]
+	v.selected=[hall.id]
+	var start:=Vector2i(g.gold,g.wood)
+	for classic in [true,false]:
+		v.layout(classic)
+		await frame(v)
+		assert(v.zones.filter(func(z):return z[1].begins_with("role_")).size()==1)
+		assert(v.zones.any(func(z):return z[1]=="research_0"))
+		var key:=InputEventKey.new()
+		key.keycode=KEY_K
+		key.pressed=true
+		v._input(key)
+		assert(v.confirm=="" and not hall.queue and v.selected==[hall.id])
+		click(v,"role_0")
+		assert(hall.recruits==[0] and v.confirm=="")
+		for j in 5: v._process(S.STEP)
+		assert(hall.trained==5)
+		await frame(v)
+		click(v,"cancel_job_0")
+		assert(hall.queue==0 and start==Vector2i(g.gold,g.wood))
+		v.activate("production")
+		await frame(v)
+		click(v,"find_"+str(hall.id))
+		assert(v.confirm=="" and v.selected==[hall.id])
+		await frame(v)
+		assert(v.zones.any(func(z):return z[1]=="role_0"))
+	v.layout(true)
+
 func run():
 	var v=preload("res://village.tscn").instantiate()
 	v.saves.enabled=false
@@ -11,6 +61,7 @@ func run():
 	var g:S=v.g
 	g.gold=6000
 	g.wood=6000
+	await check_hall(v)
 	for n in 5:
 		g.add(S.BARRACKS,Vector2i(35+n*8,60))
 		g.add(S.FARM,Vector2i(35+n*8,66))
@@ -20,9 +71,7 @@ func run():
 	for id in v.selected: v.activate("role_0")
 	var ids:Array=v.selected.duplicate()
 	for id in ids: assert(g.things[id].recruits==[0])
-	v.activate("corps")
 	for id in ids: v.activate("role_1")
-	v.activate("close")
 	v.activate("role_2")
 	var b:S.Piece=g.things[ids[0]]
 	assert(b.recruits==[0,1,2])

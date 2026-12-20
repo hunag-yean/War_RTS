@@ -81,10 +81,9 @@ func run():
 		v.selected=[magic.id]
 		v.activate("role_5")
 		v.activate("production")
-		v.activate("open_"+str(port.id))
-		assert(v.selected==[port.id] and v.confirm=="corps")
+		v.activate("find_"+str(port.id))
+		assert(v.selected==[port.id] and v.confirm=="")
 		v.activate("role_11")
-		v.activate("close")
 		assert(port.recruits==[11] and magic.recruits==[5])
 		for classic in [false,true]:
 			v.layout(classic)
