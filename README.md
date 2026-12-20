@@ -1,6 +1,14 @@
-# 王國邊境 · 河谷守望 V31.6.6
+# 王國邊境 · 河谷守望 V31.6.7
 
-[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.5](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.5)
+[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.6](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.6)
+
+## V31.6.7　150 人同屏
+
+[75 對 75 實機畫面](docs/riverwatch-v31.6.7/Crowd.png)　·　[效能量測與畫面比對](docs/riverwatch-v31.6.7/Performance.md)
+
+- 合併選取圈、小地圖標記、刀光與法術的繪圖工作。命中閃光依角色所在範圍計算。保留角色原畫、貼地步伐、受擊、陰影、光效與戰爭迷霧。
+- 減少交戰選敵時重複計算的距離、視野與路徑檢查。保留同分目標的先後順序、兵種數值和戰鬥節奏。
+- 在執行檔所在資料夾開啟 PowerShell，執行 `.\Riverwatch.exe -- --crowd=150` 可進入暫停的 75 對 75 練習戰。點「繼續」開打。直接雙擊仍會進入一般遊戲。
 
 ## V31.6.6　角色動作
 
@@ -106,7 +114,7 @@ V31.3 生產系統畫面　[赤牙氏族兵營](docs/riverwatch-v31.3/ClanQueue.
 
 網頁版的一般開局由三名農民[蓋好兵營](docs/riverwatch-v31.3/WebBarracks.png)，再[訓練第一名盾衛](docs/riverwatch-v31.3/WebFirst.png)。
 
-原始碼在 `codex/riverwatch-v31.6.6` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
+原始碼在 `codex/riverwatch-v31.6.7` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
 
 ## 歷史版本
 

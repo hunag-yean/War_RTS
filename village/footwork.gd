@@ -122,10 +122,21 @@ func draw(v,p,tex:Texture2D,rect:Rect2,src:Rect2,tint:Color,page:int,row:int,col
 		var motion:=Pose.sample(v,p,landed(v,p))
 		Pose.draw(v.surface,tex,rect,src,tint,pt,boot_a,boot_b,motion)
 
+const Ink=preload("res://battle_ink.gd")
+var rings:={}
+var ring_width:=-1.
+
 func ring(v,p,pt:Vector2,color:Color):
 	var k:=.74 if p.kind==v.WORKER else (1.25 if p.variant in [3,4,7,10] else 1.)
 	var radius:=Vector2(29.,9.7)*k
 	var width:=clampf(1.7/v.zoom,.9,2.3)
-	var center:=pt-Vector2(0,2.)
-	v.ellipse(center,radius,Color(.055,.087,.037,.75),width+1.3)
-	v.ellipse(center,radius,Color(color,.92),width)
+	if width!=ring_width:
+		ring_width=width
+		rings.clear()
+	var key:=[k,color]
+	if not rings.has(key):
+		var shape:=Ink.new()
+		shape.arc(radius,33,Color(.055,.087,.037,.75),width+1.3)
+		shape.arc(radius,33,Color(color,.92),width)
+		rings[key]=shape
+	rings[key].draw(v.surface,pt-Vector2(0,2.))

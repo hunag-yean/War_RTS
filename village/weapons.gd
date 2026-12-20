@@ -1,4 +1,5 @@
 extends RefCounted
+const Ink=preload("res://battle_ink.gd")
 ## Combat cues use fractional simulation time, including paused and double speed.
 static func action(v,p,foot:Vector2):
 	var t:float=v.g.tick+v.elapsed/v.Sim.STEP
@@ -36,19 +37,32 @@ static func action(v,p,foot:Vector2):
 			if prep:
 				s.draw_line(hand,hand-dir*23.*prep-Vector2(0,20),Color("9a683a"),4,true)
 			else:
-				for k in 6:
-					var pos:=foot+side*(k-2.5)*8.-dir*f*22.-Vector2(0,8*f)
-					s.draw_circle(pos,4+f*7,Color(.84,.69,.43,.34*fade))
+				var key:=[role,f]
+				if not v.weapon_shapes.has(key):
+					var smoke:=Ink.new()
+					for k in 6: smoke.disc(Vector2((k-2.5)*8.,0),4+f*7,Color(.84,.69,.43,.34*fade))
+					v.weapon_shapes[key]=smoke
+				v.weapon_shapes[key].draw(s,foot-dir*f*22.-Vector2(0,8*f),side.angle())
 		5,6:
 			var hue:=Color("7fffd5") if role==5 else (Color("ff8959") if p.red else Color("92c3ff"))
 			var center:=hand-Vector2(0,17)
-			for i in 3:
-				var point:=center+Vector2.from_angle(t*3+i*TAU/3)*(7+f*12.-prep*12.)
-				s.draw_circle(point,2.4,Color(hue,maxf(prep,fade)))
-			s.draw_arc(center,6+f*14.,0,TAU,18,Color(hue,.86*maxf(fade,prep)),1.8,true)
+			var key:=[hue,f,prep]
+			if not v.weapon_shapes.has(key):
+				var spell:=Ink.new()
+				for i in 3:
+					var point:=Vector2.from_angle(t*3+i*TAU/3)*(7+f*12.-prep*12.)
+					spell.disc(point,2.4,Color(hue,maxf(prep,fade)))
+				spell.arc(Vector2.ONE*(6+f*14.),18,Color(hue,.86*maxf(fade,prep)),1.8)
+				v.weapon_shapes[key]=spell
+			v.weapon_shapes[key].draw(s,center)
 		_:
 			var a:=dir.angle()-.98+f*1.98
 			if prep: return
 			var length:=32. if role==3 else 23.
-			for j in 5:
-				s.draw_arc(hand,length-j*1.4,a-.68,a+.21,9,Color(gleam,fade*(.8-j*.15)),1.6,true)
+			var key:=[length,fade]
+			if not v.weapon_shapes.has(key):
+				var slash:=Ink.new()
+				for j in 5:
+					slash.arc(Vector2.ONE*(length-j*1.4),9,Color(gleam,fade*(.8-j*.15)),1.6,-.68,.89)
+				v.weapon_shapes[key]=slash
+			v.weapon_shapes[key].draw(s,hand,a)

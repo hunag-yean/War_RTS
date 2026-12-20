@@ -124,6 +124,9 @@ class Piece:
 		home = at
 
 	func near(c: Vector2i) -> int:
+		if area.size==Vector2i.ONE:
+			var delta:=(area.position-c).abs()
+			return maxi(delta.x,delta.y)
 		return maxi(0,maxi(maxi(area.position.x-c.x,c.x-area.end.x+1),
 			maxi(area.position.y-c.y,c.y-area.end.y+1)))
 
@@ -1397,17 +1400,20 @@ func enemy_target(p: Piece) -> Piece:
 	var fallback: Piece
 	var far:=100000
 	for q: Piece in (nearby(p,8,false) if p.task!="raid" else forces.values()):
-		if q.hp<=0: continue
-		if q.red or q.kind in [MINE,TREE] or not can_hit(p,q): continue
+		if q.red or q.hp<=0 or q.kind==MINE or q.kind==TREE: continue
 		var d:=q.near(p.at)
-		if p.task!="raid" and d>1 and (q.near(land.red.center)>13 or d>8 or q.near(p.home)>7): continue
-		if q.kind>=WORKER and d>6:
-			if d<far:
-				far=d
-				fallback=q
-			continue
-		var weight:=d+(0 if q.kind>=WORKER else 5)
-		if weight<score:
+		var mobile:=q.kind>=WORKER
+		var distant:=mobile and d>6
+		var weight:=d+(0 if mobile else 5)
+		if distant:
+			if best or d>=far: continue
+		elif weight>=score: continue
+		if p.task!="raid" and d>1 and (d>8 or q.near(land.red.center)>13 or q.near(p.home)>7): continue
+		if not can_hit(p,q): continue
+		if distant:
+			far=d
+			fallback=q
+		else:
 			score=weight
 			best=q
 	return best if best else fallback
@@ -1422,15 +1428,20 @@ func intercept_enemy(p:Piece) -> Piece:
 	var best:Piece
 	var score:=100
 	var dry:=detour(p)
+	var reach:int=Corps.REACH[p.variant]
+	var leash:int=5 if p.leash<0 else p.leash
+	var radius:=maxi(reach,mini(4,leash))
+	# Preserve insertion order for tied targets. Only test sight, weapon
+	# eligibility and paths for candidates that could improve the score.
 	for q:Piece in forces.values():
-		var reach:int=Corps.REACH[p.variant]
-		var leash:int=5 if p.leash<0 else p.leash
-		if not can_hit(p,q) or not q.red or q.near(p.at)>maxi(reach,mini(4,leash)) or not seen(q): continue
-		if q.kind<=BARRACKS and (p.task!="advance" or q.near(p.at)>2): continue
-		if p.intercept!=INVALID and q.near(p.intercept)>maxi(leash,reach): continue
+		if not q.red: continue
 		var priority:=0 if q.kind==RAIDER else (10 if q.kind==WORKER else 20)
+		if priority>=score: continue
 		var distance:=q.near(p.at)
-		if priority+distance>=score: continue
+		if distance>radius or priority+distance>=score: continue
+		if q.kind<=BARRACKS and (p.task!="advance" or distance>2): continue
+		if p.intercept!=INVALID and q.near(p.intercept)>maxi(leash,reach): continue
+		if not can_hit(p,q) or not seen(q): continue
 		if distance>reach and route(q.area,false,dry).distance_at(p.at)>leash: continue
 		best=q
 		score=priority+distance

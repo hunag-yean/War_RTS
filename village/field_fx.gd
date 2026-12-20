@@ -113,7 +113,10 @@ func update(g:Sim,dt:float,now:float,view:Rect2,speed:float) -> void:
 			i+=1
 	queue_redraw()
 
+const Ink=preload("res://battle_ink.gd")
+
 func _draw() -> void:
+	var slashes:={}
 	for hit in heat:
 		var t:float=hit.age/.36
 		var center:Vector2=hit.at
@@ -139,10 +142,14 @@ func _draw() -> void:
 			continue
 		var pivot:=center-axis*26
 		# A tapering sword trail sweeps past the contact point.
-		for j in 10:
-			var a:=angle-1.13+t*1.8+j*.135
-			var alpha:float=(j+1)*.083*pow(1-t,2)
-			draw_arc(pivot,28,a,a+.15,4,Color(shade,alpha),1+j*.25,true)
+		var key:=[t,shade]
+		if not slashes.has(key):
+			var slash:=Ink.new()
+			for j in 10:
+				var alpha:float=(j+1)*.083*pow(1-t,2)
+				slash.arc(Vector2(28,28),4,Color(shade,alpha),1+j*.25,j*.135,.15)
+			slashes[key]=slash
+		slashes[key].draw(self,pivot,angle-1.13+t*1.8)
 		if t<.45:
 			draw_circle(center,3.4*(1-t),Color(1,.94,.68,1-t/.45))
 			draw_arc(center,6+t*22,0,TAU,26,Color(shade,.6-t),1.3,true)

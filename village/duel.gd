@@ -45,3 +45,32 @@ func start(v):
 	v.g.arena.configure(v.g,scenario)
 	active=true
 	v.activate("play")
+
+# Optional, paused practice encounter. This clearing is part of seed 60811.
+# Use stock equipment and health. Keep the player's orders and save slots free.
+func crowd(v):
+	var opts:=S.Rules.new()
+	opts.practice=true
+	v.lobby.page=""
+	v.restart(60811,null,opts,1)
+	var center:=Vector2i(63,82)
+	var team:=[]
+	var g:S=v.g
+	for red in [false,true]:
+		var side:=1 if red else -1
+		for j in 75:
+			var column:=j/15
+			var at:=center+Vector2i(side*[2,3,4,6,7][column],j%15-7)
+			assert(g.graph.open(at) and not g.occupied.has(at))
+			var p:=g.add(S.RAIDER if red else S.GUARD,at,red)
+			g.equip(p,[0,2,3,1,5,6,4][(column*2+j%15)%7])
+			p.facing=Vector2i(-side,0)
+			if red: p.task="raid"
+			else: team.append(p.id)
+	g.update_sight()
+	v.activate("play")
+	v.selected=team
+	v.paused=true
+	v.zoom=1.1 if v.classic else .94
+	v.focus_at(v.loc(center))
+	v.refresh_display(0.,[])

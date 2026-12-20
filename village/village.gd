@@ -131,6 +131,9 @@ const Effects=preload("res://field_fx.gd")
 const Guard=preload("res://guard_rig.tscn")
 var tiles:TerrainTiles
 var field:=Node2D.new()
+const Ink=preload("res://battle_ink.gd")
+var trails:={}
+var weapon_shapes:={}
 var fx:=Effects.new()
 var rig:=Guard.instantiate()
 var surface:Node2D
@@ -147,6 +150,10 @@ func _ready() -> void:
 	field.z_index=-2
 	field.draw.connect(draw_world)
 	add_child(field)
+	foreground.z_index=-2
+	foreground.hide()
+	foreground.draw.connect(paint_foreground)
+	add_child(foreground)
 	fx.z_index=-1
 	add_child(fx)
 	add_child(rig)
@@ -158,6 +165,9 @@ func _ready() -> void:
 	var query=""
 	if OS.has_feature("web"):
 		query=JavaScriptBridge.eval("window.location.search")
+	if show_title and (query=="?crowd=150" or "--crowd=150" in OS.get_cmdline_user_args()):
+		duel.crowd(self)
+		return
 	open_skirmish(query if query is String else "")
 	pending_save=saves.latest(self)
 	if show_title and query=="?trial=1": lobby.page="duel"
@@ -354,6 +364,9 @@ func foot(p:Sim.Piece) -> Vector2:
 		return anchor+Vector2(Actions.contact(self,p),0)
 	return Vector2(p.at.x+p.area.size.x*.5,p.area.end.y)*CELL
 func avatar_bounds(p:Sim.Piece) -> Rect2:
+	return bounds_at(p,foot(p))
+
+func bounds_at(p:Sim.Piece,pt:Vector2) -> Rect2:
 	var size:=Vector2(62,65)
 	match p.kind:
 		HALL: size=Vector2(273,260) if p.red else Vector2(280,254)
@@ -364,8 +377,8 @@ func avatar_bounds(p:Sim.Piece) -> Rect2:
 		WORKER: size=Vector2(49,59) if p.red else Vector2(47,58)
 		GUARD: size=Vector2(77,76)
 		RAIDER: size=Vector2(68,77)
-	if p.flying(): return Rect2(foot(p)-Vector2(51,112),Vector2(102,69))
-	return Rect2(foot(p)-Vector2(size.x*.5,size.y),size)
+	if p.flying(): return Rect2(pt-Vector2(51,112),Vector2(102,69))
+	return Rect2(pt-Vector2(size.x*.5,size.y),size)
 
 func single_cut(shift:bool) -> bool:
 	return action=="fell" or (shift and action in ["","work"] and not filtered(WORKER).is_empty())
@@ -463,8 +476,7 @@ func shadow(pt:Vector2,scale:Vector2) -> void:
 	ellipse(pt+Vector2(3,-2),scale,Color("151b1140"))
 	ellipse(pt+Vector2(2,-2),scale*.77,Color("18200f39"))
 
-func draw_man(p:Sim.Piece,b:Rect2,tint:Color) -> void:
-	var pt:=foot(p)
+func draw_man(p:Sim.Piece,b:Rect2,tint:Color,pt:Vector2) -> void:
 	if gait.active(self):
 		if p.kind>=GUARD and p.variant in [3,4,7,10]:
 			if preload("res://mounts.gd").draw(self,p,pt,tint): return
@@ -534,9 +546,7 @@ func fire(b:Rect2,n:int) -> void:
 		surface.draw_circle(flame,r,Color(1,.21,.01,.77))
 		surface.draw_circle(flame+Vector2(0,3),r*.62,Color("ffdf60"))
 
-func draw_entity(p:Sim.Piece,hot:bool) -> void:
-	var pt:=foot(p)
-	var b:=avatar_bounds(p)
+func draw_entity(p:Sim.Piece,hot:bool,pt:Vector2,b:Rect2) -> void:
 	var chosen:=not atlas and selected.has(p.id)
 	var flash:=Color(1.22,.78,.7) if enhanced else Color(1.65,.64,.52)
 	if action_preview and royal_style and p.kind>=GUARD and not p.variant and Actions.lateral(p): flash=Color(1.07,.91,.86)
@@ -573,7 +583,7 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 			ellipse(pt-Vector2(0,r.y*.34),r*1.09,Color("1e302caa"),4.3)
 			ellipse(pt-Vector2(0,r.y*.34),r*1.09,c,1.5 if royal_style else 2.0)
 	if p.kind>=WORKER:
-		draw_man(p,b,tone)
+		draw_man(p,b,tone,pt)
 		if not atlas and p.kind>=GUARD:
 			preload("res://weapons.gd").action(self,p,pt)
 			if refined_art():
@@ -790,11 +800,19 @@ func missiles() -> void:
 			surface.draw_colored_polygon([pt+d*4,pt-d*5+d.orthogonal()*3,pt-d*5-d.orthogonal()*3],Color.WHITE)
 		else:
 			var color:=Color("ffaa42") if shot[7]==4 else Color("ac7cff" if shot[4] else "6af2ff")
-			for i in 5: surface.draw_circle(pt-d*5*i,8-i,Color(color,.33-i*.05))
-			surface.draw_circle(pt,6,INK if shot[7]==4 else Color.WHITE)
+			if not trails.has(color):
+				var trail:=Ink.new()
+				for i in 5: trail.disc(Vector2(-5*i,0),8-i,Color(color,.33-i*.05))
+				trail.disc(Vector2.ZERO,6,INK if shot[7]==4 else Color.WHITE)
+				trails[color]=trail
+			if d==Vector2.ZERO:
+				for i in 5: surface.draw_circle(pt,8-i,Color(color,.33-i*.05))
+				surface.draw_circle(pt,6,INK if shot[7]==4 else Color.WHITE)
+			else: trails[color].draw(surface,pt,d.angle())
 			surface.draw_circle(pt-Vector2(1,2),3,color)
 
 func draw_world() -> void:
+	weapon_shapes.clear()
 	surface=field
 	surface.draw_set_transform(display_origin,0,Vector2.ONE*zoom)
 	scenery()
@@ -849,28 +867,79 @@ func draw_world() -> void:
 				var tex:=frames.get_frame_texture("fall_se",mini(3,int(t*9))) as AtlasTexture
 				surface.draw_texture_rect_region(tex.atlas,body,tex.region,fade)
 			else: Painted.troop(self,e,base,fade,true)
-	var precise:=single_cut(Input.is_key_pressed(KEY_SHIFT))
-	var hot:=pick(world(point),precise) if not atlas and place<0 and FIELD.has_point(point) else null
-	var visible_world:=Rect2(Vector2.ZERO,WORLD) if atlas else Rect2(world(FIELD.position),FIELD.size/zoom)
 	fronts.begin(g)
-	var marked:={}
+	marked.clear()
+	precise_cut=single_cut(Input.is_key_pressed(KEY_SHIFT))
+	hovered=pick(world(point),precise_cut) if not atlas and place<0 and FIELD.has_point(point) else null
+	var visible_world:=Rect2(Vector2.ZERO,WORLD) if atlas else Rect2(world(FIELD.position),FIELD.size/zoom)
 	var bounds:=visible_world.grow(310.)
+	# Canvas lights are culled per CanvasItem, not per draw command. In a
+	# lit battle give each visible actor its own bounds, in painter order.
+	var lit:=fx.visible and fx.lights.any(func(l):return l.enabled)
+	var previous:=on_screen.size()
+	on_screen.clear()
 	for p:Sim.Piece in actors:
 		if not bounds.has_point(loc(p.at)): continue
-		var rect:=avatar_bounds(p)
+		var pt:=foot(p)
+		var rect:=bounds_at(p,pt)
 		if not visible_world.intersects(rect): continue
-		draw_entity(p,p==hot)
-		if atlas: continue
-		if p.kind>=WORKER and (p==hot or p.id in selected):
-			marked[p]=rect.get_center()
-		elif p.kind<WORKER:
-			for unit in marked:
-				if rect.has_point(marked[unit]):
-					var c:Vector2=marked[unit]
-					var ink:=RED if unit.red else MINT
-					surface.draw_circle(c,10/zoom,INK)
-					surface.draw_arc(c,9/zoom,0,TAU,18,ink,2/zoom,true)
-					surface.draw_circle(c,4/zoom,ink)
+		if lit: on_screen.append([p,pt,rect])
+		else: paint_actor(p,pt,rect)
+	for i in range(on_screen.size(),previous): layers[i].hide()
+	if on_screen.is_empty():
+		finish_field()
+		foreground.hide()
+	else:
+		for i in on_screen.size():
+			if i==layers.size():
+				var layer:=Node2D.new()
+				layer.draw.connect(paint_layer.bind(i))
+				layers.append(layer)
+				field.add_child(layer)
+			layers[i].show()
+			layers[i].queue_redraw()
+		foreground.show()
+		foreground.queue_redraw()
+	surface=self
+
+var on_screen:=[]
+var layers:Array[Node2D]=[]
+var foreground:=Node2D.new()
+var marked:={}
+var hovered:Sim.Piece
+var precise_cut:=false
+
+func paint_layer(i:int) -> void:
+	if i>=on_screen.size(): return
+	surface=layers[i]
+	surface.draw_set_transform(display_origin,0,Vector2.ONE*zoom)
+	var entry:Array=on_screen[i]
+	paint_actor(entry[0],entry[1],entry[2])
+	surface=self
+
+func paint_actor(p:Sim.Piece,pt:Vector2,rect:Rect2) -> void:
+	var hot:=hovered
+	draw_entity(p,p==hot,pt,rect)
+	if atlas: return
+	if p.kind>=WORKER and (p==hot or p.id in selected):
+		marked[p]=rect.get_center()
+	elif p.kind<WORKER:
+		for unit in marked:
+			if rect.has_point(marked[unit]):
+				var c:Vector2=marked[unit]
+				var ink:=RED if unit.red else MINT
+				surface.draw_circle(c,10/zoom,INK)
+				surface.draw_arc(c,9/zoom,0,TAU,18,ink,2/zoom,true)
+				surface.draw_circle(c,4/zoom,ink)
+
+func paint_foreground() -> void:
+	surface=foreground
+	surface.draw_set_transform(display_origin,0,Vector2.ONE*zoom)
+	finish_field()
+
+func finish_field() -> void:
+	var hot:=hovered
+	var precise:=precise_cut
 	if precise and hot and hot.kind==TREE:
 		var plot:=Rect2(Vector2(hot.area.position)*CELL,Vector2(hot.area.size)*CELL)
 		surface.draw_rect(plot,Color(MINT,.16))
@@ -1051,6 +1120,7 @@ func icon(k:String,c:Vector2) -> void:
 
 func map_to_overview(p:Vector2) -> Vector2: return MAP.position+MAP.size*p/WORLD
 
+var dots:=preload("res://map_dots.gd").new()
 func hud_map() -> void:
 	panel(MAP.grow(5))
 	terrain(MAP)
@@ -1063,11 +1133,12 @@ func hud_map() -> void:
 		draw_rect(Rect2(map_to_overview(Vector2(cell)*CELL),MAP.size*CELL*2./WORLD),Color("b48a4c"))
 	for a:Sim.Piece in actors:
 		var pos:=map_to_overview(foot(a))
-		if a.kind==TREE: draw_circle(pos,1.65 if g.land.side==Sim.Map.SIDE else 3,Color("23572d"))
+		if a.kind==TREE: dots.dot(self,pos,1.65 if g.land.side==Sim.Map.SIDE else 3,Color("23572d"))
 		else:
 			var color:Color=Sim.Coalition.COLORS[a.banner] if a.banner else Color("ff6543") if a.red else (Color("ffe465") if a.kind==MINE else Color("6dbfff"))
-			draw_circle(pos,4 if a.kind<WORKER else 2.6,INK)
-			draw_circle(pos,3 if a.kind<WORKER else 1.9,color)
+			dots.dot(self,pos,4 if a.kind<WORKER else 2.6,INK)
+			dots.dot(self,pos,3 if a.kind<WORKER else 1.9,color)
+	dots.flush(self)
 	draw_texture_rect(mist.paint(g.sight),MAP,false)
 	var ally=Sim.Coalition.wing(g)
 	if ally and ally.get("directive",0) in [3,4,5]:
