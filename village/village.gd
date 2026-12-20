@@ -326,9 +326,6 @@ func _process(dt: float) -> void:
 		if save_delay>=0: save_delay=maxf(0.,save_delay-dt)
 		if save_delay==0 or (not saves.problem and (saved_tick<0 or g.tick-saved_tick>=50 or (g.result!="" and saved_tick!=g.tick))):
 			save_game()
-	var voice:Sim.Piece=g.forces.get(selected[0]) if selected else null
-	audio.clan=g.rules.clan
-	audio.speaker=(11 if voice.kind==WORKER else (12 if voice.flying() else voice.variant)) if voice and not voice.red and voice.kind>=WORKER else -1
 	audio.mix(g,Rect2(world(FIELD.position),FIELD.size/zoom),dt,muted or atlas)
 	tag_time=maxf(0,tag_time-dt)
 	refresh_display(delta,impacts)
@@ -354,6 +351,19 @@ func ids(kind: int) -> Array:
 
 func filtered(kind: int) -> Array:
 	return selected.filter(func(id):return g.things.has(id) and not g.things[id].red and not g.things[id].banner and g.things[id].kind==kind)
+
+# Resolve the speaker once, after selection changes and before simulation ticks.
+# Selecting a structure, a neutral object or another player's unit has no voice.
+func unit_reply(key:String) -> void:
+	if muted or atlas or g.result!="" or not selected or not g.own_unit(selected[0]): return
+	var first:Sim.Piece=g.forces[selected[0]]
+	if first.kind==WORKER:
+		audio.respond(key,"苦工" if g.rules.clan else "農民")
+	elif first.kind==GUARD:
+		audio.respond(key,(Sim.Corps.RED if g.rules.clan else Sim.Corps.BLUE)[first.variant])
+
+func selected_troops() -> Array:
+	return selected.filter(func(id):return g.own_unit(id) and g.forces[id].kind in [WORKER,GUARD])
 
 func world(p: Vector2) -> Vector2: return (p-offset)/zoom
 func tile(p: Vector2) -> Vector2i: return Vector2i((p/CELL).floor())
@@ -1584,7 +1594,7 @@ func _draw() -> void:
 	else: hud()
 	if g.rules.mission and not classic and not atlas and not help and confirm=="" and g.result=="":
 		button(Rect2(365,55,545,38),g.chapter.goal(g)+"　◎ 定位","mission_focus")
-	if audio.response_time>1 and not atlas and not muted and not help and confirm=="":
+	if audio.response_time>0 and not atlas and not muted and not help and confirm=="":
 		panel(Rect2(547,55,260,33),Color("13231cee"),MINT)
 		text(Vector2(547,78),audio.reply,16,CREAM,260)
 
@@ -1674,6 +1684,7 @@ func squad(key:int,assign:bool,mouse:=false) -> void:
 	previous_group=-1 if focus else key
 	group_time=now
 	selected=team
+	if not focus: unit_reply("select")
 	if focus:
 		var center:=Vector2.ZERO
 		for id in team: center+=loc(g.things[id].area.get_center())
@@ -1698,6 +1709,7 @@ func group_input(key:int,ctrl:bool,shift:bool,alt:bool,mouse:=false):
 		selected=selected.filter(func(id):return g.own_unit(id))
 		for id in team:
 			if id not in selected: selected.append(id)
+		unit_reply("select")
 		save_delay=.4
 	else: squad(key,ctrl,mouse)
 
@@ -1718,14 +1730,20 @@ func cycle_roles():
 	cycle_index=(cycle_index+1)%(roles.size()+1)
 	cancel()
 	selected=cycle_source.duplicate() if cycle_index==roles.size() else roles.values()[cycle_index].duplicate()
+	unit_reply("select")
 	cycle_view=selected.duplicate()
 	roster=0
 	by_role=true
 	save_delay=.4
 
+func give_order(crew:Array,cell:Vector2i,target:Sim.Piece=null,single_tree:=false) -> void:
+	if g.order(crew,cell,target.id if target else 0,single_tree):
+		unit_reply("attack" if target and target.red else "order")
+
 func field_order(cell:Vector2i,mode:String,append:=false) -> void:
 	var crew:=filtered(GUARD)
 	if g.deploy(crew,cell,mode,append)>0:
+		unit_reply("attack" if mode=="advance" else "order")
 		tag_pos=loc(cell)
 		tag_time=.88
 		cancel()
@@ -1734,6 +1752,7 @@ func filter_role(role:int):
 	selected=selected.filter(func(id):
 		var p:Sim.Piece=g.forces.get(id)
 		return p and (p.kind==WORKER if role<0 else p.kind==GUARD and p.variant==role))
+	unit_reply("select")
 	roster=0
 	by_role=false
 
@@ -2060,7 +2079,9 @@ func activate(key:String) -> void:
 			muted=not muted
 			if show_title: lobby.prefs(self,true)
 			if muted: audio.stop_all()
-		"guards": selected=ids(GUARD)
+		"guards":
+			selected=ids(GUARD)
+			unit_reply("select")
 		"fold": workers_open=not workers_open
 		"idle":
 			var idle:Array=g.jobs().idle
@@ -2069,6 +2090,7 @@ func activate(key:String) -> void:
 				var current:=idle.find(primary.id) if primary and selected.size()==1 else -1
 				var id:int=idle[(current+1)%idle.size()]
 				selected=[id]
+				unit_reply("select")
 				focus_at(loc(g.things[id].at))
 				g.alert("已選閒置農民")
 		"more_gold","more_wood","less_gold","less_wood":
@@ -2078,8 +2100,11 @@ func activate(key:String) -> void:
 			if crew.is_empty(): g.alert("無人工作")
 			else:
 				selected=crew
+				unit_reply("select")
 				focus_at(loc(g.things[crew[0]].at))
-		"workers": selected=ids(WORKER)
+		"workers":
+			selected=ids(WORKER)
+			unit_reply("select")
 		"deliver":
 			for id in filtered(WORKER):
 				var carrier:Sim.Piece=g.forces[id]
@@ -2107,13 +2132,15 @@ func activate(key:String) -> void:
 			if primary and not primary.red and not primary.banner and primary.kind<=BARRACKS: confirm="demolish"
 		"defend":
 			if filtered(GUARD).is_empty(): selected=ids(GUARD)
-			g.order(filtered(GUARD),g.defense_point())
+			give_order(filtered(GUARD),g.defense_point())
 			g.alert("盾衛在主城前方集結")
 		"assault","focus":
 			if filtered(GUARD).is_empty(): selected=ids(GUARD)
 			if filtered(GUARD).is_empty(): g.alert("沒有盾衛")
-			elif key=="focus" and primary and primary.red: g.order(filtered(GUARD),primary.at,primary.id)
-			else: g.assault(filtered(GUARD))
+			elif key=="focus" and primary and primary.red: give_order(filtered(GUARD),primary.at,primary)
+			else:
+				g.assault(filtered(GUARD))
+				unit_reply("attack")
 		_:
 			if key.begins_with("shape"):
 				g.formations=int(key.right(1))
@@ -2121,6 +2148,7 @@ func activate(key:String) -> void:
 				var who:=int(key.substr(4))
 				if g.forces.has(who):
 					selected=[who]
+					unit_reply("select")
 					focus_at(loc(g.things[who].at))
 
 func clamp_pan() -> void:
@@ -2147,7 +2175,7 @@ func map_order(append:bool):
 	if action in ["attack","patrol"]:
 		field_order(dest,"patrol" if action=="patrol" else "advance",append)
 	else:
-		g.march(selected,dest,append)
+		if g.march(selected,dest,append): unit_reply("order")
 		clear_target()
 
 func look_map() -> void:
@@ -2168,7 +2196,7 @@ func command(append:=false) -> void:
 		if not target or target.kind!=TREE:
 			g.alert("目標不是樹木")
 			return
-		g.order(filtered(WORKER),target.at,target.id,true)
+		give_order(filtered(WORKER),target.at,target,true)
 		save_delay=.4
 		tag_pos=p
 		tag_time=.76
@@ -2181,7 +2209,7 @@ func command(append:=false) -> void:
 		if action=="repair" and (not target or not g.own_unit(target.id) or target.kind>BARRACKS or (target.progress>=1 and target.hp>=target.total)):
 			g.alert("無法維修")
 			return
-		g.order(filtered(WORKER),target.at,target.id)
+		give_order(filtered(WORKER),target.at,target)
 		tag_pos=p
 		tag_time=.76
 		clear_target()
@@ -2189,12 +2217,14 @@ func command(append:=false) -> void:
 	if action=="" and target and target.kind>=WORKER and g.own_unit(target.id) and (filtered(WORKER) or filtered(GUARD)):
 		var count:=g.field_orders.protect(g,selected,target,true)
 		if count:
+			unit_reply("order")
 			tag_pos=p
 			tag_time=.76
 			clear_target()
 		return
 	if action=="escort":
 		if g.field_orders.protect(g,filtered(GUARD),target):
+			unit_reply("order")
 			clear_target()
 			g.alert("開始護衛","order")
 		else: g.alert("護衛目標無效")
@@ -2204,13 +2234,13 @@ func command(append:=false) -> void:
 		clear_target()
 		return
 	if action=="retreat":
-		g.order(filtered(GUARD),tile(p))
+		give_order(filtered(GUARD),tile(p))
 		clear_target()
 		g.alert("撤退並重新集結","order")
 		return
 	if action=="move": target=null
 	if append and not target and action in ["","move"]:
-		g.march(selected,tile(p),true)
+		if g.march(selected,tile(p),true): unit_reply("order")
 		tag_pos=p
 		tag_time=.76
 		clear_target()
@@ -2218,7 +2248,7 @@ func command(append:=false) -> void:
 	if action=="patrol" or (action=="attack" and (not target or not target.red)):
 		field_order(tile(p),"patrol" if action=="patrol" else "advance",append)
 		return
-	g.order(selected,tile(p),target.id if target else 0)
+	give_order(selected,tile(p),target)
 	tag_pos=p
 	tag_time=0. if hall_selected() and target and target.kind in [MINE,TREE] else .76
 	clear_target()
@@ -2247,10 +2277,11 @@ func box_select(area:Rect2,append:bool,include_workers:bool):
 		if area.intersection(box).get_area()>=box.get_area()*.3 or area.has_point(box.get_center()) or area.has_point(foot(p)):
 			if p.kind==GUARD: army.append(p.id)
 			else: workers.append(p.id)
-	selected=filtered(GUARD)+filtered(WORKER) if append else []
+	selected=selected_troops() if append else []
 	if include_workers or not army: army.append_array(workers)
 	for id in army:
 		if id not in selected: selected.append(id)
+	if army: unit_reply("select")
 	roster=0
 	by_role=true
 
@@ -2284,15 +2315,16 @@ func click(additive:bool,twice:bool) -> void:
 		var batch:=matching(a) if twice else [a.id]
 		if not additive: selected=batch
 		else:
-			if a.kind in [GUARD,WORKER]: selected=filtered(GUARD)+filtered(WORKER)
+			if a.kind in [GUARD,WORKER]: selected=selected_troops()
 			else: selected=filtered(a.kind)
 			for id in batch:
 				if selected.has(id): selected.erase(id)
 				else: selected.append(id)
-			if filtered(GUARD): selected=filtered(GUARD)+filtered(WORKER)
 	elif a: selected=[a.id]
 	elif not additive: selected.clear()
-	if a: g.cue("select")
+	if a:
+		g.cue("select")
+		unit_reply("select")
 
 var double_press:=false
 func _input(e:InputEvent) -> void:

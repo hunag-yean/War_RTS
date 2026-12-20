@@ -23,62 +23,55 @@ var cooldown:={}
 var cursor:={}
 var levels:=[80,75,80,85]
 var combat_time:=0.
-var clan:=false
-var speaker:=-1
-var last_line:=""
-const LINES=[
-	["盾陣就緒","誓守主堡","向前推進","緊隨王旗","舉盾迎敵","守住陣線"],
-	["箭已上弦","弓手待命","移往高地","保持距離","齊射","瞄準後排"],
-	["長槍就位","槍陣待命","列隊前進","跟緊前排","架槍","攔住騎兵"],
-	["騎隊聽令","準備出擊","策馬前行","繞過側翼","衝鋒","突破防線"],
-	["車組就緒","投石車待命","收起支架","向前推車","校準距離","發射"],
-	["願光照耀","聽見召喚","跟隨傷員","我會趕上","守護同伴","治療傷員"],
-	["魔力充盈","法陣已備","即刻前往","越過河谷","釋放法術","風暴降臨"],
-	["誓護同袍","聖騎士就緒","隨我前進","守住同袍","以光之名","突破敵陣"],
-	["重弩就緒","弩手待命","佔領高地","掩護前排","破甲","放箭"],
-	["雙斧聽令","渴望戰鬥","跟緊我","進軍","劈開防線","開戰"],
-	["巨獸就緒","大地在響","重步前進","靠近主堡","攻擊建築","衝破防線"],
-	["有何吩咐","工具帶齊了","馬上動工","這就過去","保護村莊","快來幫忙"],
-	["航向已定","全員待命","保持高度","順風前進","瞄準目標","從空中掩護"]]
+const Voices=preload("res://voice_bank.gd")
+const NOTICES={
+	"build":["開始準備。"], "done":["工程完成。"], "ready":["部隊就緒！"],
+	"warning":["我方遭到攻擊！"], "hurt":["需要支援！","有人受傷了！","請求掩護！"]
+}
+var dialogue:=AudioStreamPlayer.new()
+var voice_clips:={}
+var next_line:={}
+
 func gain(index:int)->float:
 	return linear_to_db(maxf(.0001,levels[index]*.01))
 var music:=true
 var ambience:=true
-var speech:=false
-var answering:=false
+var speech:=true
 var reply:=""
 var response_time:=0.
 var tracks:Array[AudioStreamPlayer]=[]
 
-func respond(key:String) -> void:
-	if response_time>0 or not speech or levels[2]==0: return
-	reply={"select":"聽候指令","order":"立即出發","build":"開始準備","done":"工程完成","ready":"部隊就緒","warning":"我方遭到攻擊"}.get(key,"")
-	if key=="hurt": reply=["需要支援","我受傷了","請求掩護"].pick_random()
-	if speaker in range(LINES.size()) and key in ["select","order","attack"]:
-		var index:int=["select","order","attack"].find(key)*2
-		var coin:=randi_range(0,1)
-		reply=LINES[speaker][index+coin]
-		if last_line.ends_with(reply): reply=LINES[speaker][index+1-coin]
-	if reply=="": return
-	if clan and key in ["attack","order","select"]:
-		reply=("赤牙！" if key=="attack" else "遵命，酋長！")+reply
-	last_line=reply
-	response_time=2.6
-	if DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
-		var voices:=DisplayServer.tts_get_voices_for_language("zh")
-		if voices.size()>0:
-			var k:=maxi(0,speaker)
-			DisplayServer.tts_speak(reply,voices[(k+int(clan))%voices.size()],levels[2],[.86,1.14,.97,.92,.78,1.08,.89,.91,1.07,.85,.77,1.03,.94][k]*(.8 if clan else 1.),1.)
-			answering=true
+# Unit replies originate at the input boundary. Automatic orders and movement
+# ticks share sound effects with player orders, but must never request dialogue.
+func respond(key:String,role:String) -> void:
+	var bank:Dictionary=Voices.ROLES.get(role,{})
+	if bank.has(key): speak(bank.id,key,bank[key])
+
+func speak(id:String,key:String,captions:Array) -> void:
+	if not speech or levels[2]==0: return
+	var group:=id+"_"+key
+	var index:int=next_line.get(group,0)
+	var clip:=group+str(index)
+	if not voice_clips.has(clip):
+		voice_clips[clip]=load("res://art/voices/"+clip+".ogg")
+	var stream:AudioStreamOggVorbis=voice_clips[clip]
+	if not stream: return
+	next_line[group]=(index+1)%captions.size()
+	# A move immediately after selection takes precedence. Never queue a backlog.
+	dialogue.stop()
+	dialogue.stream=stream
+	dialogue.volume_db=gain(2)-2.
+	dialogue.play()
+	reply=captions[index]
+	response_time=maxf(1.25,stream.get_length()+.15)
 
 func silence():
-	if answering:
-		DisplayServer.tts_stop()
-		answering=false
+	dialogue.stop()
 	response_time=0.
 	reply=""
 
 func layers(dt:float,quiet:bool):
+	if (quiet or not speech or levels[2]==0) and (response_time>0 or dialogue.playing): silence()
 	response_time=maxf(0,response_time-dt)
 	combat_time=maxf(0,combat_time-dt)
 	for i in tracks.size():
@@ -92,6 +85,8 @@ func layers(dt:float,quiet:bool):
 
 
 func _ready() -> void:
+	dialogue.playback_type=AudioServer.PLAYBACK_TYPE_STREAM
+	add_child(dialogue)
 	for name in ["valley","woodlands","battle"]:
 		var layer:=AudioStreamPlayer.new()
 		var loop:AudioStreamOggVorbis=load("res://art/sound/"+name+".ogg")
@@ -134,15 +129,12 @@ func stop_all() -> void:
 	cooldown.clear()
 
 func play(key:String,distance:=0.,balance:=0.) -> void:
-	if key in ["attack","hurt"]:
-		respond(key)
-		return
+	# Battle reports are lower priority than a direct response.
+	if NOTICES.has(key) and response_time<=0 and not dialogue.playing:
+		speak("notice",key,NOTICES[key])
+	if not CLIPS.has(key): return
 	if key in FIGHT: combat_time=7.
-	if levels[3]==0:
-		respond(key)
-		return
-	if cooldown.get(key,0.)>0: return
-	respond(key)
+	if levels[3]==0 or cooldown.get(key,0.)>0: return
 	var voice:=0
 	match key:
 		"won","lost":
@@ -163,7 +155,9 @@ func play(key:String,distance:=0.,balance:=0.) -> void:
 	ch.stream=samples[key][index]
 	ch.volume_db=CLIPS[key][1]+gain(3)-clampf(distance,0.,1.)*10.
 	ch.pitch_scale=1.+(index-1)*.024-clampf(distance,0.,1.)*.055 if count>1 else 1.
-	if key in FIGHT and response_time>0: ch.volume_db-=3.
+	if response_time>0:
+		if key in FIGHT: ch.volume_db-=3.
+		elif key in ["select","order"]: ch.volume_db-=7.
 	ch.play()
 	cursor[key]=(index+1)%count
 	cooldown[key]=CLIPS[key][2]

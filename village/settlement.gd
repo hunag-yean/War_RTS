@@ -723,17 +723,16 @@ func move(p: Piece, cell: Vector2i) -> void:
 	p.goal=cell
 
 # Each leg stores the final slot and the common route destination.
-func march(ids:Array,cell:Vector2i,append:bool) -> void:
-	if not append:
-		order(ids,cell)
-		return
+func march(ids:Array,cell:Vector2i,append:bool) -> bool:
+	if not append: return order(ids,cell)
 	var troops:Array[Piece]=[]
 	for id in ids:
 		var p:Piece=things.get(id)
 		if p and not p.red and not p.banner and p.kind in [WORKER,GUARD] and p.waypoints.size()<12:
 			troops.append(p)
-	if troops.is_empty(): return
-	if arrange(troops,cell,"move",true)>0: alert("已加入行軍路線","order")
+	if troops.is_empty() or arrange(troops,cell,"move",true)==0: return false
+	alert("已加入行軍路線","order")
+	return true
 
 func assign_gather(worker:Piece,node:Piece,single_tree:=false) -> void:
 	exhausted.erase(worker.id)
@@ -778,9 +777,12 @@ func renew_rallies(old:Piece) -> void:
 				best=dist
 		resource_rally(hall,next)
 
-func order(ids: Array, cell: Vector2i, target_id:=0, single_tree:=false) -> void:
+# Return whether at least one mobile unit accepted the order. A building
+# changing its rally point does not count as a new unit action.
+func order(ids: Array, cell: Vector2i, target_id:=0, single_tree:=false) -> bool:
 	var target: Piece=things.get(target_id)
-	if target and not seen(target): return
+	if target and not seen(target): return false
+	var assigned:=false
 	# Minimap orders supply only a tile, with no sprite hit test.
 	if not target_id and not graph.open(cell) and sight.visible(cell) and not ids.is_empty() and ids.all(func(id):return forces.has(id) and forces[id].kind==HALL):
 		for node:Piece in things.values():
@@ -812,7 +814,7 @@ func order(ids: Array, cell: Vector2i, target_id:=0, single_tree:=false) -> void
 		if not p.kind in [WORKER,GUARD]: continue
 		if target and target.red:
 			if not can_hit(p,target): continue
-			cue("attack")
+			assigned=true
 			p.stop()
 			p.target=target.id
 			p.goal=target.at
@@ -823,8 +825,10 @@ func order(ids: Array, cell: Vector2i, target_id:=0, single_tree:=false) -> void
 					if surround[i].distance_squared_to(p.at)<surround[first].distance_squared_to(p.at): first=i
 				p.flank=surround.pop_at(first)
 		elif target and p.kind==WORKER and target.kind in [TREE,MINE]:
+			assigned=true
 			assign_gather(p,target,single_tree)
 		elif target and p.kind==WORKER and target.kind<=BARRACKS and (target.hp<target.total or p.cargo and target.kind==HALL):
+			assigned=true
 			var previous:=p.resource
 			var selective:=p.single_tree
 			p.stop()
@@ -836,8 +840,9 @@ func order(ids: Array, cell: Vector2i, target_id:=0, single_tree:=false) -> void
 			troops.append(p)
 	if not airborne and troops.is_empty() and not target and not graph.open(cell):
 		alert("目的地無法通行")
-	arrange(troops,cell,"move")
+	var moved:=arrange(troops,cell,"move")
 	cue("order")
+	return assigned or moved>0
 
 # A ground attack, a patrol and a relief force all use the current formation.
 # Never redirect a worker, even if the selection contains both unit types.

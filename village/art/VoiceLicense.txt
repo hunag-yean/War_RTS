@@ -1,0 +1,18 @@
+Riverwatch V31.6.9 | Mandarin voice credits
+
+The game contains 198 original role responses and 7 status announcements.
+The Traditional Chinese scripts are stored in voice_bank.gd and soundscape.gd.
+The short clips were synthesized offline using Kokoro-82M v1.0 (Apache-2.0)
+via ONNX Runtime and Misaki. Stock Mandarin voice styles were mixed per
+role, with speed, pitch, filtering, room reflections and level adjustments.
+The game distributes the rendered Ogg Vorbis audio only. No model weights,
+style vectors or speech service are required to play.
+
+Model and license
+https://huggingface.co/hexgrad/Kokoro-82M
+https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX
+https://www.apache.org/licenses/LICENSE-2.0
+
+Stock voice styles
+zm_yunjian, zm_yunxi, zm_yunyang, zm_yunxia
+zf_xiaobei, zf_xiaoyi, zf_xiaoxiao

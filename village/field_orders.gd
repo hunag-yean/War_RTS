@@ -272,4 +272,4 @@ func control(v,key:String):
 		elif key=="regroup":
 			var center:=Vector2.ZERO
 			for id in ids: center+=Vector2(g.forces[id].at)
-			g.order(ids,Vector2i((center/ids.size()).round()))
+			v.give_order(ids,Vector2i((center/ids.size()).round()))

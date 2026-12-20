@@ -10,14 +10,13 @@ func run():
 	a.layers(.1,false)
 	assert(a.tracks[1].stream_paused and not a.tracks[0].stream_paused)
 	a.speech=true
-	a.respond("order")
-	assert(a.reply=="立即出發")
-	a.speaker=3
+	a.respond("order","騎士")
+	assert(a.reply=="策馬前行！" and a.dialogue.playing)
 	a.silence()
-	a.respond("attack")
+	a.respond("attack","騎士")
 	var first=a.reply
 	a.silence()
-	a.respond("attack")
+	a.respond("attack","騎士")
 	assert(a.reply!=first and first!="")
 	a.play("arrow",.85)
 	assert(a.combat_time>0 and a.tracks.size()==3)
@@ -26,8 +25,9 @@ func run():
 	a.layers(9.,false)
 	assert(a.tracks[0].volume_db>a.tracks[2].volume_db)
 	a.stop_all()
-	assert(not a.tracks[0].playing and a.reply=="")
+	assert(not a.tracks[0].playing and not a.dialogue.playing and a.reply=="")
 	print("Music, ambience, response and mute PASS")
+	await create_timer(.45).timeout
 	a.queue_free()
-	await create_timer(.4).timeout
+	await process_frame
 	quit()
