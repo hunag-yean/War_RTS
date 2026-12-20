@@ -22,7 +22,7 @@ func run():
 	depot.variant=10
 	g.destroy(depot)
 	assert(g.history.events.back()[1]==18)
-	for i in 8: g.log_event(5)
+	for i in 8: g.log_event(3,g.land.blue.farm)
 	assert(g.journal.size()==5)
 	v.activate("report")
 	v.activate("history")

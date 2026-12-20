@@ -19,7 +19,8 @@ func opening() -> bool:
 	g.order(workers.slice(1),mine.at,mine.id)
 	# Cover the rear of the hall while the other three guards watch the gate.
 	g.order(ids(S.GUARD).slice(0,3),g.land.blue.center+Vector2i(0,-5))
-	run(460)
+	# Begin production before a second enemy mine can fund reinforcements.
+	run(240)
 	print("Resources ",g.gold," ",g.wood)
 	if not g.build(S.FARM,g.land.blue.farm,workers):
 		push_error("farm site unavailable")
@@ -31,7 +32,7 @@ func opening() -> bool:
 	var barracks=g.things[g.uid]
 	run(120)
 	g.order(workers,mine.at,mine.id)
-	for i in 5: g.recruit(barracks)
+	for role in [1,1,1,2,2]: g.recruit(barracks,false,role)
 	run(230)
 	for i in 2: g.recruit(barracks)
 	run(90)
@@ -46,7 +47,7 @@ func counterattack() -> bool:
 	# Continue in free build mode. The old enemy camp must now be usable.
 	g.result=""
 	run(50)
-	return g.valid_site(S.BARRACKS,g.land.red.camp) and g.front.phase==S.Front.OFF
+	return g.valid_site(S.BARRACKS,g.land.red.camp)
 
 func _initialize() -> void:
 	var success:=opening() and counterattack()

@@ -2,7 +2,7 @@ extends RefCounted
 ## Two alternating local records. Verify the payload before decoding any values.
 ## The map is deterministic. Only data is stored, never scripts, resources or nodes.
 const S=preload("res://settlement.gd")
-const FORMAT:=13
+const FORMAT:=14
 const CURRENT:="riverwatch_286_"
 const GAME:=["uid","gold","wood","tick","slain","losses","result","formations","recruited",
 	"built","delivered","red_gold","red_wood","red_delivered","red_trained","conquered",
@@ -10,9 +10,7 @@ const GAME:=["uid","gold","wood","tick","slain","losses","result","formations","
 const PIECE:=["id","kind","at","red","prev","hp","progress","variant","task","target","resource",
 	"resume_gather","cargo","cargo_kind","goal","facing","wait","work","animation","last_strike",
 	"shield_until","flash","queue","trained","repeating","rally","home","intercept"]
-const FRONT:=["phase","lane","until","collecting","collector","blocked","last","supplies"]
-const POST:=["side","claimant","progress","contested"]
-const UI:=["speed","front_open","selected","groups","muted","enhanced","following","elapsed","workers_open"]
+const UI:=["speed","selected","groups","muted","enhanced","following","elapsed","workers_open"]
 const LIMIT:=2097152
 var sequence:=0
 var problem:=false
@@ -58,10 +56,9 @@ static func capture(v) -> Dictionary:
 		if p.source_mine or p.trip_started>=0: loads[p.id]=Vector2i(p.source_mine,p.trip_started)
 	return {"groves":g.land.sheltered,"clearings":g.clearings.keys(),"selective":selective,
 		"manual":true,"history":g.history.capture(),"receipts":g.receipts.duplicate(),"loads":loads,"patrol":Vector3i(g.ai.scout_start,g.ai.search_step,g.ai.last_attack),"journal":g.journal.duplicate(),"auto_transfer":g.auto_transfer,"income_history":g.income_history.duplicate(),"mission":g.rules.mission,"chapter":[g.chapter.stage,g.chapter.marked.duplicate(),g.chapter.rescued.duplicate(),g.chapter.stars],"biome":g.rules.biome,"deck":[g.broken,g.bridge_job,g.deck_progress],"ruins":g.claimed.duplicate(),"field_orders":g.field_orders.capture(g),"works":g.works.capture(g),"clan":g.rules.clan,"command_tick":g.command_tick,"profile":g.rules.style,"counter":g.ai.counter,"tactics":tactics,"maintenance":g.maintenance,"exhausted":g.exhausted.duplicate(),"blocked":blocked,"flags":flags,"wings":g.wings.duplicate(true),"teams":g.rules.teams,"spawn":g.rules.spawn,"shots":g.shots.duplicate(true),"stumps":g.stumps.duplicate(),"tech":g.tech.duplicate(),"orders":extra,"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
-		"rules":fields(g.rules,S.Rules.SAVED),"control":g.front.control,
+		"rules":fields(g.rules,S.Rules.SAVED),
 		"delivered_gold":g.delivered_gold,"guards":g.guard_history.duplicate(),
-		"plans":g.plans.duplicate(true),"memory":memory,"explored":g.sight.explored,"front":fields(g.front,FRONT),
-		"posts":[fields(g.front.posts[0],POST),fields(g.front.posts[1],POST)],
+		"plans":g.plans.duplicate(true),"memory":memory,"explored":g.sight.explored,
 		"ui":fields(v,UI),"classic":v.classic,"camera":v.previous_offset if v.atlas else v.offset,
 		"zoom":v.previous_zoom if v.atlas else v.zoom}
 
@@ -83,13 +80,13 @@ static func unpack_piece(row:Variant,version:int,side:int) -> S.Piece:
 	return unit
 
 static func restore(data:Dictionary) -> S:
-	if not data.has_all(["version","seed","game","units","memory","explored","front","posts","ui","camera","zoom"]): return null
+	if not data.has_all(["version","seed","game","units","memory","explored","ui","camera","zoom"]): return null
 	if not data.version is int or data.version<1 or data.version>FORMAT or not data.seed is int or data.seed<S.Map.MIN_SEED or data.seed>S.Map.MAX_SEED: return null
 	var side=data.get("side",S.Map.LEGACY_SIDE if data.version<8 else 0)
 	if not side is int or side not in [S.Map.SIDE,S.Map.LEGACY_SIDE]: return null
 	if not data.explored is PackedByteArray or data.explored.size()!=side*side: return null
 	if not data.units is Array or data.units.is_empty() or data.units.size()>4096: return null
-	if not data.memory is Array or not data.posts is Array or data.posts.size()!=2: return null
+	if not data.memory is Array: return null
 	if not data.camera is Vector2 or not data.zoom is float: return null
 	if data.version>=7 and not data.get("classic") is bool: return null
 	var rules:=S.Rules.new()
@@ -106,9 +103,11 @@ static func restore(data:Dictionary) -> S:
 	rules.teams=data.get("teams",0)
 	if not rules.valid(): return null
 	if data.version>=6:
-		if not apply_fields(rules,S.Rules.SAVED,data.get("rules")) or not rules.valid(): return null
-		if not data.get("control") is int or data.control < -S.Rules.HOLD_SECONDS*5 or data.control>S.Rules.HOLD_SECONDS*5: return null
-		if not rules.beacons and data.control!=0: return null
+		var settings=data.get("rules")
+		if data.version<14:
+			if not settings is Array or settings.size()!=3 or not settings[2] is bool: return null
+			settings=settings.slice(0,2)
+		if not apply_fields(rules,S.Rules.SAVED,settings) or not rules.valid(): return null
 	# Old maps must use their original terrain even after subsequent saves.
 	if data.version>=12 and not data.has_all(["groves","clearings","selective"]): return null
 	if not data.get("groves",false) is bool: return null
@@ -138,8 +137,7 @@ static func restore(data:Dictionary) -> S:
 		for t in data.tech:
 			if not t is bool: return null
 		for i in data.tech.size(): g.tech[i]=data.tech[i]
-	if data.version>=6: g.front.control=data.control
-	if not apply_fields(g,GAME,data.game) or not apply_fields(g.front,FRONT,data.front): return null
+	if not apply_fields(g,GAME,data.game): return null
 	if g.incidents.size()>3: return null
 	for a in g.incidents:
 		if not a is Dictionary or not a.get("pos") is Vector2i or not g.land.bounds.has_point(a.pos): return null
@@ -169,13 +167,7 @@ static func restore(data:Dictionary) -> S:
 	g.ai.scout_start=patrol.x
 	g.ai.search_step=patrol.y
 	g.ai.last_attack=patrol.z
-	if g.command_tick>g.tick or g.tick<0 or g.front.lane not in [0,1] or g.front.supplies.size()!=2: return null
-	for i in 2:
-		if not apply_fields(g.front.posts[i],POST,data.posts[i]): return null
-	if g.front.control:
-		if absi(g.front.control)>g.tick: return null
-		for post in g.front.posts:
-			if post.side!=signi(g.front.control): return null
+	if g.command_tick>g.tick or g.tick<0: return null
 	g.things.clear()
 	g.forces.clear()
 	g.occupied.clear()
@@ -184,6 +176,12 @@ static func restore(data:Dictionary) -> S:
 	for row in data.units:
 		var p:=unpack_piece(row,data.version,side)
 		if not p or g.things.has(p.id) or p.id>g.uid: return null
+		if data.version<14:
+			# Retire old objective orders, including obsolete intermediate waypoints.
+			if p.task=="secure":
+				p.stop()
+				if p.red: g.ai.withdraw(g,p)
+			elif p.task in ["raid","flank","recon"]: p.goal=p.home
 		g.things[p.id]=p
 		if p.kind not in [S.MINE,S.TREE]: g.forces[p.id]=p
 		if p.kind>=S.WORKER:
@@ -390,6 +388,8 @@ func load_pair(v) -> Dictionary:
 			recovered=true
 			continue
 		var data=Marshalls.base64_to_variant(raw.substr(64),false)
+		if data is Dictionary and data.get("version") is int and data.version<14 and data.get("ui") is Array and data.ui.size()==UI.size()+1:
+			data.ui.remove_at(1)
 		if not data is Dictionary or not data.get("serial") is int or not data.get("ui") is Array or data.ui.size()!=UI.size():
 			recovered=true
 			continue

@@ -5,8 +5,8 @@ const LEVELS:=["簡單","普通","困難","專家","大師"]
 const FIRST:=[225,120,60,53,43]
 const REST:=[420,235,155,144,132]
 const DETACHMENT:=[1,2,3,4,5]
-const FIELD:=["recon","raid","flank","withdraw"]
-const LABEL:={"recon":"偵察","raid":"突襲","flank":"包抄","withdraw":"撤回"}
+const FIELD:=["recon","raid","flank","withdraw","protect"]
+const LABEL:={"recon":"偵察","raid":"突襲","flank":"包抄","withdraw":"撤回","protect":"護礦"}
 const SAVED:=["level","next_scout","report_at","objective","economic","lane","departed","sightings","attacks"]
 var counter:=0
 var profile:=0
@@ -171,11 +171,34 @@ func defend(g)->bool:
 	var reserve:=[]
 	for unit in g.forces.values():
 		if unit.kind==g.GUARD and eyes.sees(unit.area): threats+=1
-		elif unit.kind==g.RAIDER and not unit.banner and unit.task in ["raid","flank"]: reserve.append(unit)
+		elif unit.kind==g.RAIDER and not unit.banner and unit.task in ["raid","flank","protect"]: reserve.append(unit)
 	if threats==0: return false
 	reserve.sort_custom(func(a,b):return a.at.distance_squared_to(home)<b.at.distance_squared_to(home))
 	for i in mini(threats,reserve.size()): withdraw(g,reserve[i])
 	return true
+
+# Reserve at most two spare ground troops for a working expansion. The
+# building and mine must both exist. Replacements still cost production time.
+func protect_mine(g,site):
+	if not site or site.progress<1 or g.tick%25 or not g.things.has(site.resource): return
+	if decision=="home_defence": return
+	var sent:=0
+	var available:=[]
+	for unit in g.forces.values():
+		if unit.kind!=g.RAIDER or unit.banner or unit.flying(): continue
+		if unit.task=="protect": sent+=1
+		elif unit.task=="idle" and unit.hp*2>=unit.total and unit.last_strike<g.tick-15: available.append(unit)
+	if sent>=2 or available.size()<=DETACHMENT[level]+2: return
+	var approach=g.route(site.area)
+	available.sort_custom(func(a,b):return site.near(a.at)<site.near(b.at))
+	for guard in available:
+		if guard.variant not in [0,1,2,3,7,9] or approach.distance_at(guard.at)>=g.Flow.INF_COST: continue
+		guard.stop()
+		guard.task="protect"
+		guard.target=site.id
+		guard.goal=site.area.get_center()
+		guard.home=guard.goal
+		return
 
 func plan(g,camp) -> void:
 	decision="home_defence"
@@ -202,8 +225,8 @@ func plan(g,camp) -> void:
 			if scout.variant in [4,5,10] and runner.variant not in [4,5,10]: scout=runner
 		scout.stop()
 		scout.task="recon"
-		scout.goal=g.land.posts[lane]
-		scout.home=g.land.blue.gate
+		scout.home=g.land.blue.gate if lane==0 else g.land.blue.mine+g.Map.MINE_GATE
+		scout.goal=scout.home
 		lane=1-lane
 		scout_start=g.tick
 		next_scout=g.tick+110
@@ -211,7 +234,7 @@ func plan(g,camp) -> void:
 		return
 	decision="deployed"
 	if active>DETACHMENT[level] or (last_attack>=0 and g.tick-last_attack<65): return
-	# Stockpiles, field control and a home defence are all required to leave.
+	# Stockpiles, a recent sighting and a home defence are all required to leave.
 	var size:int=DETACHMENT[level]
 	if profile==3: size=1
 	if profile==2: size=mini(5,size+1) if level>=3 else mini(3,size+1)
@@ -234,8 +257,6 @@ func plan(g,camp) -> void:
 	if profile==5 or counter==4:
 		var role:=4 if counter==4 else 3
 		ready.sort_custom(func(a,b):return a.variant!=role and b.variant==role)
-	decision="contest_beacon"
-	if level<3 and not g.front.posts.any(func(post):return post.side==g.Front.RED): return
 	for i in size:
 		var soldier=ready.pop_back()
 		soldier.stop()
@@ -245,14 +266,28 @@ func plan(g,camp) -> void:
 			elif soldier.variant in [3,9] and economic!=objective: side=true
 			elif level==4 and economic!=objective and i==2: side=true
 		soldier.task="flank" if side else "raid"
-		soldier.goal=g.land.posts[1 if side else 0]
 		soldier.home=economic if side else objective
+		soldier.goal=flank_approach(g,soldier) if side else objective
 	decision="attack"
 	departed=g.tick
 	last_attack=g.tick
 	attacks+=1
 	report_at=-1
 	next_scout=g.tick+maxi(90,REST[level]+[0,50,-60,80,0,-65][profile])
+
+# Flankers use the alternate road only if it leads towards the sighting.
+# The flow field recalculates the route as buildings and trees change.
+func flank_approach(g,p)->Vector2i:
+	var road:Array=g.land.flank_path
+	var end:Vector2i=p.home
+	var direct:float=p.at.distance_to(end)
+	if direct<16: return end
+	for i in range(road.size()/3,road.size()*2/3,4):
+		var via:Vector2i=road[i]
+		if via.distance_to(end)>=direct or not g.graph.open(via): continue
+		if p.at.distance_to(via)+via.distance_to(end)>direct*1.55: continue
+		if g.route(Rect2i(via,Vector2i.ONE),true).distance_at(p.at)<g.Flow.INF_COST: return via
+	return end
 
 func withdraw(g,p) -> void:
 	p.stop()
@@ -275,7 +310,9 @@ func survey(g,p) -> bool:
 			if q.variant in [3,7,10]: response=2
 			elif q.variant in [1,5,6,8] and not response: response=3
 		if q.kind==g.HALL or not sighting: sighting=q
-		if q.kind==g.WORKER or (not vulnerable and q.kind in [g.FARM,g.BARRACKS]): vulnerable=q
+		if q.kind==g.WORKER:
+			if not vulnerable or vulnerable.kind!=g.WORKER or q.near(p.at)<vulnerable.near(p.at): vulnerable=q
+		elif not vulnerable and q.kind==g.FARM and q.variant in [9,10]: vulnerable=q
 	if not sighting: return false
 	if not vulnerable and sighting.kind==g.GUARD and not search_step and p.at.distance_squared_to(p.home)>100: return false
 	counter=response
@@ -308,7 +345,7 @@ func local_target(g,p):
 			if p.variant in [4,10] and q.kind==g.FARM and q.variant in [7,8,11,12,15]: cost-=12
 			if p.variant==2 and q.kind==g.GUARD and q.variant in [3,7,10]: cost-=5
 		if p.task=="flank":
-			cost+=0 if q.kind==g.WORKER else (3 if q.kind in [g.FARM,g.BARRACKS] else 7)
+			cost+=0 if q.kind==g.WORKER else (2 if q.kind==g.FARM and q.variant in [9,10] else 7)
 		elif q.kind<g.WORKER: cost+=5
 		if cost<score:
 			score=cost
@@ -333,6 +370,15 @@ func approach_entrance(g,p) -> bool:
 	return true
 
 func act(g,p):
+	if p.task=="protect":
+		var depot=g.forces.get(p.target)
+		if not depot or not g.things.has(depot.resource) or p.hp*4<p.total or g.route(depot.area).distance_at(p.at)>=g.Flow.INF_COST:
+			withdraw(g,p)
+			return null
+		var threat=local_target(g,p)
+		if threat and (threat.near(p.at)==1 or threat.near(p.home)<=7): return threat
+		if depot.near(p.at)>2: g.approach(p,depot)
+		return null
 	# The three chapter guards defend a fixed ambush, without a rear camp
 	# to rotate into. A surviving guard must stay near the patrol objective.
 	if g.rules.mission==2 and p.id in g.chapter.marked:
@@ -366,7 +412,7 @@ func act(g,p):
 		p.goal=search_site(g)
 		p.home=p.goal
 		p.blocked=0
-	# Each column passes through a different beacon before converging on a sighting.
+	# Skip the optional approach if a road has closed since the last scout report.
 	if p.at.distance_squared_to(p.goal)<=4 and not (p.task=="recon" and p.goal==p.home):
 		if p.goal==p.home:
 			withdraw(g,p)
@@ -379,6 +425,9 @@ func act(g,p):
 		return null
 	var f=g.route(Rect2i(at,Vector2i.ONE),true)
 	var blocked:bool=f.distance_at(p.at)==g.Flow.INF_COST
+	if blocked and p.task=="flank" and p.goal!=p.home:
+		p.goal=p.home
+		return null
 	if blocked and approach_entrance(g,p): return null
 	if blocked or (p.at==at and p.goal==p.home):
 		if p.task=="withdraw": p.stop()

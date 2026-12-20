@@ -76,8 +76,6 @@ var grass:Array[Vector2i]=[]
 var lakes:Array[Vector2i]=[]
 var main_path:Array[Vector2i]=[]
 var flank_path:Array[Vector2i]=[]
-var posts:Array[Vector2i]=[]
-var stops:Array[Vector2i]=[]
 var scout_path:Array[Vector2i]=[]
 var rng:=RandomNumberGenerator.new()
 var noise:=FastNoiseLite.new()
@@ -116,7 +114,7 @@ func _init(map_number:=DEMO,dimension:=SIDE,region:=0,climate:=0,groves:=true) -
 		if not roads(): continue
 		if not highlands(): continue
 		forest()
-		if connected() and place_posts(): break
+		if connected() and routes_have_space(): break
 	# Only open the deck after validating both land routes with the final forest in place.
 	for y in range(bridge.position.y,bridge.end.y):
 		for x in range(bridge.position.x,bridge.end.x): terrain[y][x]=0
@@ -478,15 +476,15 @@ func connected() -> bool:
 			grid.fill_solid_region(lane,false)
 	return not grid.get_id_path(blue.gate,red.gate).is_empty()
 
-# Put the beacon beside the path and the wagon on the path. Both are walkable.
-# Use the closed-deck grid and no randomness, so bridges are never required.
-func place_posts() -> bool:
-	posts.clear()
-	stops.clear()
+# Preserve the old seed rejection sequence for saved worlds and map codes.
+# These temporary samples only check road separation. No tile is reserved.
+func routes_have_space() -> bool:
+	var edges:Array[Vector2i]=[]
+	var bends:Array[Vector2i]=[]
 	for path:Array[Vector2i] in [main_path,flank_path]:
 		var best:=INF
-		var post:=NONE
-		var stop:=NONE
+		var edge:=NONE
+		var bend:=NONE
 		for i in range(5,path.size()-5):
 			var c:Vector2i=path[i]
 			if c.distance_to(blue.gate)<10 or c.distance_to(red.gate)<10: continue
@@ -495,22 +493,22 @@ func place_posts() -> bool:
 				var spot:=c+d
 				if grid.is_point_solid(spot) or terrain[spot.y][spot.x] or spot in path: continue
 				if bridge.has_area() and bridge.grow(2).has_point(spot): continue
-				if not posts.is_empty() and spot.distance_to(posts[0])<10: continue
+				if not edges.is_empty() and spot.distance_to(edges[0])<10: continue
 				var score:=absf(i-(path.size()-1)*.5)+absf(spot.distance_to(blue.gate)-spot.distance_to(red.gate))*.3
 				score+=maxi(0,7-spot.y)*2+(0 if d==Vector2i.UP else 1)
 				if score>=best: continue
 				for sign_value:int in [-1,1]:
-					var crate:=path[i+4*sign_value]
-					if crate.distance_to(spot)<3.5 or crate.distance_to(spot)>6: continue
-					if not posts.is_empty() and (crate.distance_to(posts[0])<7 or spot.distance_to(stops[0])<7): continue
-					if bridge.has_area() and bridge.grow(1).has_point(crate): continue
-					post=spot
-					stop=crate
+					var turn:=path[i+4*sign_value]
+					if turn.distance_to(spot)<3.5 or turn.distance_to(spot)>6: continue
+					if not edges.is_empty() and (turn.distance_to(edges[0])<7 or spot.distance_to(bends[0])<7): continue
+					if bridge.has_area() and bridge.grow(1).has_point(turn): continue
+					edge=spot
+					bend=turn
 					best=score
 					break
-		if post==NONE: return false
-		posts.append(post)
-		stops.append(stop)
+		if edge==NONE: return false
+		edges.append(edge)
+		bends.append(bend)
 	return true
 
 func decorate() -> void:

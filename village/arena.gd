@@ -39,10 +39,6 @@ func configure(g,n:int):
 		elif n==4:
 			for i in 4:
 				g.equip(group[i],[3,1,2,3][i])
-				if red:
-					group[i].task="secure"
-					group[i].goal=g.land.posts[i%2]
-					group[i].home=group[i].goal
 		else:
 			var gate=structure(g,red,12,base.gate+Vector2i(-2,5))
 			if gate:

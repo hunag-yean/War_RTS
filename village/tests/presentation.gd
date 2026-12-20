@@ -75,6 +75,7 @@ func verify() -> void:
 	var data:=Save.capture(v)
 	check(not data.has("shake") and data.classic,"no stored shake")
 	data.version=6
+	data.rules.append(false)
 	data.erase("classic")
 	data.shake=true
 	data.simulation=Save.restore(data)

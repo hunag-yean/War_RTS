@@ -19,7 +19,6 @@ func reset(clan:bool):
 	v.restart(60811,S.new(60811,1,rules,S.Map.SIDE,false))
 	v.activate("play")
 	v.layout(true)
-	v.front_open=true
 	v.muted=true
 	v.enhanced=true
 	v.point=Vector2.ONE
@@ -126,7 +125,6 @@ func battle():
 		enemy.facing=Vector2i.LEFT
 	g.update_sight()
 	v.selected=army
-	v.front_open=false
 	camera(Vector2i(24,29),1.56,-108.)
 	for i in 3: await process_frame
 	for i in 160:

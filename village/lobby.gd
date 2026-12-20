@@ -98,7 +98,7 @@ func draw(v):
 		for i in items.size():
 			var row:Array=items[i]
 			v.button(Rect2(457,top+(45 if v.pending_save else 51)*i,366,41),row[0],"title_"+row[1],"",i==0,19)
-		v.caption(Vector2(0,681),"V31.5　·　單人即時戰略",15,v.CREAM,1280)
+		v.caption(Vector2(0,681),"V31.6　·　單人即時戰略",15,v.CREAM,1280)
 		return
 	v.draw_rect(Rect2(0,0,1280,720),Color("0611278a"))
 	v.panel(Rect2(282,91,716,538),Color("0c192af8"),v.GOLD,12)
@@ -142,7 +142,7 @@ func draw(v):
 			var detail:="尚未儲存戰局"
 			if data:
 				var g=data.simulation
-				label="種子 %d　·　%s　·　%s"%[g.land.number,g.rules.MODES[int(g.rules.beacons)],v.clock_text(g.tick)]
+				label="種子 %d　·　%s　·　%s"%[g.land.number,g.rules.MODE,v.clock_text(g.tick)]
 				detail="%s　·　%s　·　%s　·　%s"%[("赤牙" if g.rules.clan else "王國"),g.ai.LEVELS[g.ai.level],g.rules.STYLES[g.rules.style],["單挑","有盟軍","孤軍","聯軍"][g.rules.teams]]
 			v.panel(Rect2(318,y,644,92),Color("12253a"),Color("48637b"))
 			v.text(Vector2(343,y+55),str(i+1),24,v.GOLD)

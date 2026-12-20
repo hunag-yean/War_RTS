@@ -74,8 +74,6 @@ static func trend(v,g:S) -> void:
 	v.text(Vector2(910,378),v.clock_text(g.tick),13,SOFT)
 
 static func summary(g:S) -> String:
-	if g.front.objective_won():
-		return "我方控制雙臺 60 秒" if g.conquered else "敵軍控制雙臺 60 秒"
 	if g.conquered or g.result=="won": return "敵方主堡已陷落"
 	if g.result=="lost": return "我方主城失守"
 	return "農民 %d　　軍隊 %d　　工地 %d　　建造佇列 %d"%[g.count(S.WORKER),g.count(S.GUARD),g.forces.values().filter(func(p):return not p.red and not p.banner and p.kind<=S.BARRACKS and p.progress<1).size(),g.plans.size()]
@@ -85,7 +83,6 @@ static func draw(v) -> void:
 	var ended:=g.result!=""
 	var won:=g.result=="won"
 	var title:="攻下赤牙主堡" if won else ("村莊失守" if ended else "即時戰報")
-	if ended and g.front.objective_won(): title="王國守住雙臺" if won else "赤牙控制雙臺"
 	if g.rules.mission: title=g.chapter.NAMES[g.rules.mission]+("　"+("★".repeat(g.chapter.stars) if won else "失守") if ended else "")
 	v.panel(Rect2(267,89,746,575),v.INK,v.GOLD,13)
 	v.button(Rect2(519,610,242,39),"戰局時間軸","history")
@@ -109,7 +106,7 @@ static func draw(v) -> void:
 	if g.delivered_gold<0: economy="金木送回合計 %d"%g.delivered
 	var extra:="探索 %d%%"%g.sight.percent()
 	if ended or g.conquered: extra="赤牙突襲 %d 次"%g.ai.attacks
-	v.text(Vector2(302,440),"%s      ·      取得補給 %d 次      ·      %s"%[economy,g.front.supplies[0],extra],17,v.GOLD,677)
+	v.text(Vector2(302,440),"%s      ·      建築完工 %d 座      ·      %s"%[economy,g.built,extra],17,v.GOLD,677)
 	v.draw_line(Vector2(302,463),Vector2(979,463),RULE,1)
 	var review:=summary(g)
 	if g.rules.mission:

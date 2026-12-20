@@ -103,7 +103,6 @@ func act(v,action:String) -> void:
 			elif action.begins_with("spawn_"):
 				options.spawn=n
 				load_map(S.Map.new(terrain.number,S.W,n,options.biome))
-			elif action.begins_with("mode_"): options.beacons=n==1
 
 func map_view(v) -> void:
 	var r:=Rect2(222,326,320,210)
@@ -128,10 +127,6 @@ func map_view(v) -> void:
 		v.draw_texture_rect_region(v.HIGHLANDS,Rect2(bridge-Vector2(10,5),Vector2(20,10)),v.DECKS[terrain.bridge_variant])
 	for at:Vector2i in terrain.mines:
 		v.house(S.MINE,Rect2(r.position+(Vector2(at)+Vector2(2.5,1.5))*scale-Vector2(8,8),Vector2(16,14)))
-	for post:Vector2i in terrain.posts:
-		var point:=r.position+(Vector2(post)+Vector2(.5,.5))*scale
-		v.draw_circle(point,6,v.INK)
-		v.draw_circle(point,4,v.GOLD)
 	var home:=r.position+Vector2(terrain.blue.center)*scale
 	v.draw_circle(home,15,Color("152941d9"))
 	v.draw_arc(home,15,0,TAU,48,SKY,2,true)
@@ -176,12 +171,13 @@ func draw(v) -> void:
 		v.button(Rect2(222+109*i,546,102,34),("範例 " if options.spawn else ["木橋 ","石橋 ","無橋 "][i])+str(EXAMPLES[i]),"sample_"+str(i),"",digits==str(EXAMPLES[i]),14)
 	choices(v,144,"敵軍難度",["單兵襲擾","兩路突襲","提早偵察，三人包抄","依偵察結果準備反制","雙路施壓，協同攻城"][level],S.Opponent.LEVELS,level,"level")
 	var supply:Vector2i=S.Rules.RESOURCES[options.stock]
-	choices(v,220,"起始資源","我方 %d 金、%d 木，敵方同步調整"%[supply.x,supply.y],S.Rules.STOCKS,options.stock,"stock")
+	choices(v,230,"起始資源","我方 %d 金、%d 木，敵方同步調整"%[supply.x,supply.y],S.Rules.STOCKS,options.stock,"stock")
 	var size:int=S.Rules.GUARDS[options.army]
-	choices(v,296,"起始兵力","我軍 %d 名　 ·　 敵軍 %d 名"%[size,size+1],S.Rules.ARMIES,options.army,"army")
-	choices(v,372,"勝利條件","兩種模式都能攻下主堡獲勝",S.Rules.MODES,int(options.beacons),"mode")
-	choices(v,448,"陣營",["一對一","翠羽協助我方","敵方聯合灰狼","雙方各有一支電腦盟軍"][options.teams],["單挑","我方聯軍","孤軍迎敵","雙方聯軍"],options.teams,"teams")
-	choices(v,524,"我方起點","改變方位會重新生成地形",S.Rules.STARTS,options.spawn,"spawn")
+	choices(v,316,"起始兵力","我軍 %d 名　 ·　 敵軍 %d 名"%[size,size+1],S.Rules.ARMIES,options.army,"army")
+	choices(v,402,"陣營",["一對一","翠羽協助我方","敵方聯合灰狼","雙方各有一支電腦盟軍"][options.teams],["單挑","我方聯軍","孤軍迎敵","雙方聯軍"],options.teams,"teams")
+	choices(v,488,"我方起點","改變方位會重新生成地形",S.Rules.STARTS,options.spawn,"spawn")
+	v.text(Vector2(599,577),"勝利條件",19,v.CREAM)
+	v.text(Vector2(705,577),"主堡戰　·　摧毀敵方主堡",16,SKY,354)
 	v.button(Rect2(389,614,254,46),"地形　"+S.Rules.BIOMES[options.biome]+"　▶","biome","",options.biome!=0)
 	v.draw_line(Vector2(221,597),Vector2(1058,597),RULE,1)
 	v.button(Rect2(222,614,149,46),"還原預設","default")

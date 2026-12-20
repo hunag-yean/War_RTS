@@ -44,7 +44,7 @@ static func projects(v) -> void:
 static func workers(v) -> void:
 	var g:S=v.g
 	var jobs:=g.jobs()
-	var y:=239 if v.front_open else 65
+	var y:=65
 	if g.conquered: y=65
 	var card:=Rect2(995,y,270,185 if v.workers_open else 52)
 	v.panel(card,CARD)
@@ -85,8 +85,7 @@ static func location(v,cell:Vector2i) -> String:
 	var g:S=v.g
 	if cell.distance_squared_to(g.land.blue.center)<=121: return "我方"
 	if g.keep_found and cell.distance_squared_to(g.land.red.center)<=121: return "敵營"
-	for i in 2:
-		if cell.distance_squared_to(g.land.posts[i])<=36: return S.Front.ROUTES[i]
+	if cell.distance_squared_to(g.land.blue.mine+S.Map.MINE_GATE)<=36: return "礦區"
 	return v.compass(cell).left(2)
 
 static func groups(v) -> void:
@@ -195,13 +194,13 @@ static func route(v) -> void:
 	var p:S.Piece
 	for id in v.selected:
 		var unit:S.Piece=g.things.get(id)
-		if unit and not unit.red and unit.task in ["move","secure","scout","assault","attack","advance","patrol","aid"]:
+		if unit and not unit.red and unit.task in ["move","scout","assault","attack","advance","patrol","aid"]:
 			p=unit
 			break
 	if not p: return
 	var target:S.Piece=g.things.get(p.target)
 	var dry:=g.detour(p)
-	var dest:=p.home if p.task=="secure" else p.goal
+	var dest:=p.goal
 	var f:S.Flow
 	if p.flying():
 		if target and g.seen(target): dest=target.area.get_center()
@@ -225,7 +224,7 @@ static func route(v) -> void:
 		cell=next
 		path.append(v.loc(cell))
 	if path.size()<2: return
-	var tint:=MINT if p.task in ["move","secure"] else GOLD
+	var tint:=MINT if p.task=="move" else GOLD
 	if p.task=="patrol": tint=Color("77dcff")
 	if p.task=="aid": tint=HOT
 	v.surface.draw_polyline(path,Color("0b1e25a0"),4,true)

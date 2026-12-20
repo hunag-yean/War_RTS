@@ -48,10 +48,8 @@ func run():
 				g.order(troops,c+Vector2i(d*4,1))
 				g.bridge_order(workers)
 			4:
-				g.secure(troops,g.land.posts[0])
-				play(160)
-				var spot:=g.destination_for_building(S.FARM,g.land.posts[0])
-				print("Tower ",spot," post ",g.front.posts[0].side)
+				var spot:=g.destination_for_building(S.FARM,g.chapter.point(g))
+				assert(not g.chapter.bonus(g))
 				assert(spot!=S.INVALID and g.build(S.FARM,spot,workers,2))
 			5:
 				preload("res://tests/fixture.gd").gather(v.g)

@@ -16,5 +16,15 @@ func _initialize():
 		g.step()
 		if b.progress>=1: break
 	assert(b.progress==1 and g.find_red(S.FARM)!=b)
-	print("Paid enemy outpost and low-health retreat PASS")
+	var guard=null
+	for i in 125:
+		g.step()
+		for u in g.forces.values():
+			if u.task=="protect" and u.target==b.id: guard=u
+		if guard: break
+	assert(guard and guard.red)
+	g.destroy(b)
+	g.ai.act(g,guard)
+	assert(guard.task=="withdraw")
+	print("Paid enemy outpost, economic defence and retreat PASS")
 	quit()

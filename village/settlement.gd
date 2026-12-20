@@ -168,13 +168,13 @@ var delivered_gold:=0
 const HISTORY_LIMIT:=256
 var income_history:Array=[]
 var guard_history:Array=[]
-const EVENTS=["出發建立營地","首次擊退敵軍","我方首次傷亡","新建築完工","發現敵方主堡","主路烽火臺點亮","側路烽火臺點亮","敵軍佔領主路","敵軍佔領側路","我方取得補給","敵軍取得補給","發動盾陣","發動齊射","發動戰吼","發動破城","發現古蹟"]
+# Keep saved event IDs stable. Slots 5–10 were retired in V31.6.
+const EVENTS=["出發建立營地","首次擊退敵軍","我方首次傷亡","新建築完工","發現敵方主堡","","","","","","","發動盾陣","發動齊射","發動戰吼","發動破城","發現古蹟"]
 var journal:Array=[Vector2i.ZERO]
 
 var history=preload("res://timeline.gd").new()
 
 func log_event(code:int,at:=INVALID):
-	if code in [5,6,7,8]: at=land.posts[(code-5)%2]
 	history.mark(self,code,at)
 	journal.append(Vector2i(tick,code))
 	if journal.size()>5: journal.pop_front()
@@ -185,7 +185,7 @@ func restore_journal(entries)->bool:
 	for e in entries:
 		if not e is Vector2i or e.x<0 or e.x<last or e.x>tick or e.y<0 or e.y>=EVENTS.size(): return false
 		last=e.x
-	journal=entries.duplicate()
+	journal=entries.filter(func(e):return EVENTS[e.y]!="")
 	return true
 
 var cues:={}
@@ -194,8 +194,6 @@ var red_wood:int
 var red_delivered := 0
 var red_trained := 0
 var conquered := false
-const Front=preload("res://front.gd")
-var front:=Front.new()
 var rebuild_after := 0
 var garrison_index := 0
 
@@ -237,8 +235,6 @@ func _init(number:=Map.DEMO,level:=1,options:Rules=null,dimension:=Map.SIDE,grov
 	if rules.teams in [1,3]: Coalition.found(self,1)
 	if rules.teams in [2,3]: Coalition.found(self,2)
 	chapter.setup(self)
-	front.begin(tick)
-	if not rules.practice and rules.mission not in [1,2,3,6]: front.dispatch(self)
 	red_strategy()
 	update_sight()
 
@@ -252,13 +248,10 @@ func update_sight() -> void:
 		var c:=p.area.get_center()
 		var radius:=10 if p.kind==GUARD else 8
 		if p.kind==HALL: radius=15
+		elif p.kind==FARM and p.variant in [2,7,8]: radius=12
 		if land.heights.has(c): radius+=4
 		if p.progress<1: radius=3
 		observers[Vector3i(c.x,c.y,radius)]=true
-	for i in 2:
-		if front.posts[i].side==Front.BLUE:
-			var c:=land.posts[i]
-			observers[Vector3i(c.x,c.y,11)]=true
 	sight.update(observers)
 	# Only record a change to the forest when our own observers can see it.
 	if clearings.size()<stumps.size():
@@ -429,8 +422,6 @@ func site_problem(k: int, corner: Vector2i, red:=false,skip:=-1,special:=0) -> S
 		for x in range(site.position.x,site.end.x):
 			if not red and not sight.visible(Vector2i(x,y)): return "工地不在視野內"
 			if terrain[y][x]: return "山崖與水域無法建造"
-	for spot:Vector2i in land.posts+land.stops:
-		if site.has_point(spot): return "烽火臺和補給車停靠處需保持暢通"
 	if not red:
 		for i in plans.size():
 			var job:Dictionary=plans[i]
@@ -865,31 +856,6 @@ func find_red(kind:int) -> Piece:
 		if not p.banner and p.red and p.kind==kind and not (kind==FARM and p.variant): return p
 	return null
 
-func secure(ids:Array,cell:Vector2i) -> void:
-	if cell not in land.posts and (not front.expected() or cell!=land.stops[front.lane]): return
-	for id in ids:
-		var p:Piece=things.get(id)
-		if not p or p.kind!=GUARD or p.red or p.banner: continue
-		p.stop()
-		p.task="secure"
-		p.goal=cell
-		p.home=station(p,cell)
-		cue("order")
-
-# Assign a clear position beside the objective, without blocking or revealing hidden troops.
-func station(p:Piece,cell:Vector2i) -> Vector2i:
-	var used:={}
-	for q:Piece in forces.values():
-		if q!=p and not q.red and q.task=="secure": used[q.home]=true
-	var f:=route(Rect2i(cell,Vector2i.ONE),true,detour(p))
-	var offsets:=[Vector2i(-2,0),Vector2i(2,0),Vector2i(0,2),Vector2i(-1,1),Vector2i(1,1),Vector2i(0,-2)]
-	if cell in land.posts:
-		offsets=[Vector2i(-2,1),Vector2i(2,1),Vector2i(0,3),Vector2i(-2,-1),Vector2i(2,-1),Vector2i(-1,2),Vector2i(1,2)]
-	for offset:Vector2i in offsets:
-		var slot:=cell+offset
-		if f.distance_at(slot)<=3 and not used.has(slot) and not land.bridge.has_point(slot): return slot
-	return cell
-
 func assault(ids:Array) -> void:
 	var keep:=find_red(HALL)
 	if not keep: return
@@ -981,6 +947,7 @@ func red_strategy() -> void:
 			if node.kind==MINE: miners+=1
 			else: loggers+=1
 	ai.plan(self,camp)
+	ai.protect_mine(self,outpost)
 	var army:=count(RAIDER,false,true)
 	if pop(true)>=cap(true): return
 	if laborers<(5 if rules.style==1 else (4 if outpost else 3)) and keep.queue==0 and red_gold>=COST[WORKER][0]:
@@ -1034,7 +1001,6 @@ func victory() -> void:
 		return
 	conquered=true
 	shots.clear()
-	front.finish()
 	result="won"
 	chapter.update(self)
 	cue("won")
@@ -1458,26 +1424,6 @@ func return_to_post(p:Piece) -> void:
 	if p.at!=p.home and p.task=="idle" and graph.open(p.home) and not occupied.has(p.home):
 		advance(p,route(Rect2i(p.home,Vector2i.ONE),true,detour(p)))
 
-func secure_target(p:Piece) -> Piece:
-	var radius:=2 if p.goal in land.stops else Front.RADIUS
-	var inside:=p.at.distance_squared_to(p.goal)<=radius*radius
-	var foe:=closest(p,GUARD if p.red else RAIDER,1)
-	if foe: return foe
-	if inside:
-		# Opponents on opposite edges of the same circle must engage.
-		for q:Piece in forces.values():
-			if q.red==p.red or q.kind not in [GUARD,RAIDER]: continue
-			if not p.red and not seen(q): continue
-			if q.at.distance_squared_to(p.goal)<=radius*radius: return q
-	if p.at==p.home or (inside and occupied.has(p.home)): return null
-	if not graph.open(p.home): p.home=p.goal
-	var path:=route(Rect2i(p.home,Vector2i.ONE),true,detour(p))
-	if path.distance_at(p.at)==Flow.INF_COST:
-		if not p.red: alert("道路阻斷，無法抵達")
-		p.stop()
-	else: advance(p,path)
-	return null
-
 # Only pursue enemies that can be reached locally. The contact point limits
 # the chase, even if a retreating raider stays just ahead of the squad.
 func intercept_enemy(p:Piece) -> Piece:
@@ -1695,7 +1641,6 @@ func flight_target(p:Piece)->Piece:
 		"raid","flank","recon":
 			if p.at.distance_squared_to(goal)<=4: p.goal=p.home
 			goal=p.goal
-		"secure": goal=p.home
 	if p.at==goal or p.blocked>4:
 		if p.task=="patrol":
 			p.goal=p.home
@@ -1720,7 +1665,6 @@ func fight(p: Piece) -> void:
 	elif p.banner and p.kind>=GUARD: target=Coalition.act(self,p)
 	elif p.task=="escort": target=field_orders.cover(self,p)
 	elif p.task in TACTICS: target=tactical_step(p)
-	elif p.task=="secure": target=secure_target(p)
 	elif p.kind==RAIDER and p.task in Opponent.FIELD and p.goal!=INVALID:
 		target=ai.act(self,p)
 	elif p.kind==RAIDER:
@@ -1790,8 +1734,8 @@ func fight(p: Piece) -> void:
 	var damage:=24 if p.kind==GUARD else (14 if p.kind==RAIDER else 6)
 	if target.kind<=BARRACKS: damage+=10
 	# Barracks support defenders near their home base. Field patrols and raiders lose that bonus.
-	if p.kind==RAIDER and p.task not in ["raid","flank","recon","withdraw","secure"] and count(BARRACKS,true,true)>0: damage=22
-	if target.kind==RAIDER and target.task not in ["raid","flank","recon","withdraw","secure"] and count(BARRACKS,true,true)>0:
+	if p.kind==RAIDER and p.task not in ["raid","flank","recon","withdraw"] and count(BARRACKS,true,true)>0: damage=22
+	if target.kind==RAIDER and target.task not in ["raid","flank","recon","withdraw"] and count(BARRACKS,true,true)>0:
 		damage=maxi(1,damage-6)
 	# Emit the point of contact, including the nearest edge of a large building.
 	if p.variant:
@@ -2010,7 +1954,6 @@ func step() -> void:
 		idle_repairs()
 		if wings: Coalition.plan(self)
 		red_strategy()
-		if not rules.practice and rules.mission not in [1,2,3,6]: front.dispatch(self)
 	index_forces()
 	field_orders.relieved.clear()
 	for p: Piece in march_sequence():
@@ -2074,15 +2017,9 @@ func step() -> void:
 		var rates:=income()
 		income_history.append(Vector3i(tick,rates.x,rates.y))
 		if income_history.size()>HISTORY_LIMIT: income_history.pop_front()
-	if result=="": front.update(self)
 	if result=="" and count(HALL)==0 and (count(WORKER)==0 or not afford(HALL)):
 		result="lost"
-	elif result=="" and rules.beacons and not conquered:
-		match front.advance_control(self):
-			Front.BLUE: victory()
-			Front.RED: result="lost"
 	chapter.update(self)
 	if result=="lost":
 		cue("lost")
-		front.finish()
 	update_sight()

@@ -47,7 +47,7 @@ func restore(g,data)->bool:
 		if not e[1] is int or e[1]<0 or e[1]>=16+EXTRA.size() or not e[2] is Vector2i or not e[3] is Vector3i: return false
 		if e[2]!=g.INVALID and not g.land.bounds.has_point(e[2]): return false
 		last=e[0]
-	events=data[0].duplicate(true)
+	events=data[0].filter(func(e):return e[1]<5 or e[1]>10).duplicate(true)
 	earlier_missing=data[1]
 	first=data[2]
 	full=data[3]

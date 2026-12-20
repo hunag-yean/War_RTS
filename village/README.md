@@ -1,6 +1,20 @@
-# 王國邊境 · 河谷守望 V31.5
+# 王國邊境 · 河谷守望 V31.6
 
 單人即時戰略　·　繁體中文　·　Godot 4.7.2 Standard
+
+## 主堡戰與林地攻防
+
+- 一般遭遇戰與 AI 對戰以摧毀敵方主堡獲勝。我方失去所有城鎮中心後，只要還有農民且付得起重建費用，就能繼續作戰。
+- 左鍵選取軍隊，右鍵點空地移動。移除野外搶點、補給車與雙臺勝利條件後，Z、Q、W、Y 不再派兵。舊地圖代碼仍可讀取，原有的烽火戰改為主堡戰。
+- 哨塔、箭塔、砲塔完工後提供 12 格基本視野。山崖和密林會遮住後方地形。敵人看見農民、伐木場或收集站後，可能派部隊突襲。
+- 舊存檔保留原地圖、建築、資源及編隊。我方執行舊搶點指令的士兵改為原地待命，執行該指令的敵兵會撤回。新存檔使用格式 14。
+- 戰役第 4 關的目標為起始金礦入口 8 格內有哨塔，額外星等需要該礦區的收集站。第 8 關的目標為任一野外金礦入口 8 格內有收集站，額外星等需要同一礦區的哨塔。建築均須完工。
+
+### 種子 60811 的實機範例
+
+[封路](../docs/riverwatch-v31.6/Sealed.png)　·　[伐木前](../docs/riverwatch-v31.6/Before.png)　·　[伐木後](../docs/riverwatch-v31.6/Opened.png)
+
+自由練習中，兩座農舍分別封住下方山口與右側林間的通道。主堡左後方有兩排樹，用「單棵」依序砍掉同一直線上的兩棵樹後，地面部隊可從新缺口通行。這條通道也能被敵軍利用，或再用建築封住。
 
 ## 農民建造
 
@@ -28,7 +42,7 @@
 
 ## 樹木顯示修正
 
-同一排的樹冠依地圖位置及固定編號決定前後順序。農民採集或視野改變時，樹冠不再來回覆蓋。保留落葉、砍倒動畫與迷霧中的地形記憶，沿用 V31.3 的存檔格式。
+同一排的樹冠依地圖位置及固定編號決定前後順序。農民採集或視野改變時，樹冠不再來回覆蓋。保留落葉、砍倒動畫與迷霧中的地形記憶。
 
 ## 四類生產建築
 
@@ -62,11 +76,7 @@
 | 右鍵 | 點地面移動，點友軍跟隨，點敵人集火，點資源採集，點工地或受損建築施工和維修 |
 | 選取生產建築後按右鍵 | 在空地設定新兵的集結點 |
 | I、L | 定位下一名閒置農民、查看最近受襲地點 |
-| F、U、C | 全選農民、全選軍隊、派選取的部隊守前線 |
-| Z | 全軍分為主路、側路和回防三隊，至少需要三名盾衛 |
-| Q、W | 派選取的盾衛前往主路、側路烽火臺並移動鏡頭 |
-| Y | 預告或停靠期間派選取的盾衛前往補給車 |
-| 點右上角路名、補給列 | 定位目標，有駐守小隊時一併選取 |
+| F、U、C | 全選農民、全選軍隊、回主城前方集結 |
 | X | 盾衛沿路偵察，發現主堡後進攻 |
 | F2 | 切換左欄和原介面，保留目前的戰局 |
 | J | 有橋時切換「允許過橋」和「只走陸路」 |
@@ -86,9 +96,15 @@ Windows x64 發行包的主程式為 `Riverwatch.exe`，Godot 專案入口為 `p
 以下是 Godot 專案目錄下的回歸測試。測試檔案不包含在遊戲執行包。
 
 ```sh
+godot --headless --editor --import
+godot --headless -s tests/objectives.gd
+godot --headless -s tests/skirmish.gd
+godot --headless -s tests/ai.gd
+godot --headless -s tests/expansion.gd
+godot --headless -s tests/story.gd
+godot --headless -s tests/fang_story.gd
 godot --headless -s tests/classic_controls.gd
 godot --headless -s tests/builder_menu.gd
-godot --headless --editor --import
 godot --headless -s tests/schools.gd
 godot --headless -s tests/production.gd
 godot --headless -s tests/tree_order.gd
@@ -104,4 +120,4 @@ godot --headless -s tests/checkpoint.gd
 
 ## 素材與授權
 
-山脈、懸崖、橋梁、村莊環境、人物和建築採用依本作概念圖生成的 2D 圖像。赤牙戰士、苦工、敵方建築、旗幟和部分林木沿用本作 V24.4 素材。音效取樣自 [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds) 和 [Versilian Studios Chamber Orchestra 2 Community Edition](https://github.com/sgossner/VSCO-2-CE)，兩者均採 CC0 1.0 授權。本作另做配器、合成與混音，來源及授權見 `art/KenneyLicense.txt`。引擎及相依元件授權收錄於 `art/GodotLicense.txt`，繁體中文介面使用 Noto Sans CJK TC 字型子集，授權收錄於 `art/FontLicense.txt`。Windows 壓縮檔將三份授權文件放在執行檔旁。
+山脈、懸崖、橋梁、村莊環境、人物和建築採用依本作概念圖生成的 2D 圖像。赤牙戰士、苦工、敵方建築、旗幟和部分林木沿用本作 V24.4 素材。音效取樣自 [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds) 和 [Versilian Studios Chamber Orchestra 2 Community Edition](https://github.com/sgossner/VSCO-2-CE)，兩者均採 CC0 1.0 授權。本作另做配器、合成與混音，來源及授權見 `art/KenneyLicense.txt`。引擎及相依元件授權收錄於 `art/GodotLicense.txt`，繁體中文介面使用 Noto Sans CJK TC 字型子集，授權收錄於 `art/FontLicense.txt`。三份授權文件皆可在 art 目錄查閱。

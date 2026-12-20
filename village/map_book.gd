@@ -18,7 +18,8 @@ static func encode(m)->String:
 	if not m.valid(): return ""
 	var o=m.options
 	var s:String=m.digits
-	for n in [o.spawn,o.biome,m.level,o.style,o.teams,int(o.clan),int(o.beacons),o.stock,o.army]: s+=str(n)
+	# Position 11 stays zero so existing map codes and checksums remain valid.
+	for n in [o.spawn,o.biome,m.level,o.style,o.teams,int(o.clan),0,o.stock,o.army]: s+=str(n)
 	return s+str(checksum(s))
 
 static func valid(s:String)->bool:
@@ -36,7 +37,6 @@ static func decode(m,s:String)->bool:
 	o.style=int(s[8])
 	o.teams=int(s[9])
 	o.clan=s[10]=="1"
-	o.beacons=s[11]=="1"
 	o.stock=int(s[12])
 	o.army=int(s[13])
 	m.level=int(s[7])
@@ -98,7 +98,7 @@ func draw(v,m):
 		v.text(Vector2(280,y+40),str(i+1),21,v.GOLD)
 		if row:
 			v.text(Vector2(325,y+28),format_code(row)+"　·　"+S.Rules.BIOMES[int(row[6])],17,v.CREAM)
-			v.text(Vector2(325,y+53),("王國" if row[10]=="0" else "赤牙")+"　"+S.Opponent.LEVELS[int(row[7])]+"　"+S.Rules.STYLES[int(row[8])]+"　"+S.Rules.MODES[int(row[11])],15,v.MUTED)
+			v.text(Vector2(325,y+53),("王國" if row[10]=="0" else "赤牙")+"　"+S.Opponent.LEVELS[int(row[7])]+"　"+S.Rules.STYLES[int(row[8])]+"　"+S.Rules.MODE,15,v.MUTED)
 			v.button(Rect2(870,y+12,132,42),"還原設定","recall_"+str(i))
 		else: v.text(Vector2(325,y+41),"尚未收藏",17,v.MUTED)
 		v.button(Rect2(726,y+12,130,42),"確認覆寫" if pending==i else "收藏本局","keep_"+str(i),"",pending==i)

@@ -50,7 +50,7 @@ static func spawn(g,w:Dictionary,b,miner:bool):
 	else:
 		g.equip(p,[0,1,2,3,4][w.trained%5])
 		p.task="wing"
-		p.goal=g.land.posts[b.banner-1]
+		p.goal=b.area.get_center()
 		w.trained+=1
 
 const CALLS=["自動","支援","進攻","集結","求援","同步","撤回"]
@@ -173,7 +173,7 @@ static func plan(g):
 			elif not b.red and g.incidents: p.goal=g.land.blue.gate
 			elif ranks.size()>=4 and g.tick>220:
 				p.goal=g.land.blue.gate if b.red else g.land.red.gate
-			else: p.goal=g.land.posts[b.banner-1]
+			else: p.goal=b.area.get_center()
 			if b.near(p.at)<=2: p.hp=mini(p.total,p.hp+4)
 
 static func act(g,p):

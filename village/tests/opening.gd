@@ -35,18 +35,15 @@ func run() -> void:
 		game.refresh_display(0,[])
 		await process_frame
 		await process_frame
-		check(game.selected.is_empty() and not game.front_open and not game.following,"no startup action")
+		check(game.selected.is_empty() and not game.following,"no startup action")
 		check(g.jobs().idle.size()==3 and g.plans.is_empty() and g.delivered==0,"no unpaid work")
 		check(balance==Vector2i(g.gold,g.wood) and g.recruited==0,"no spend")
 		for id in at: check(g.forces[id].at==at[id] and g.forces[id].task=="idle","unit remained in place")
-		check(game.battle_status() in ["主路補給抵達","側路補給抵達"],"supply event without tactical advice")
-		for key in ["workers","guards","toggle_front"]:
+		check(game.battle_status() =="","no periodic objective messages")
+		for key in ["workers","guards"]:
 			check(game.zones.any(func(z):return z[1]==key),"manual control "+key)
 		for z in game.zones:
-			check(not z[1].begins_with("quick_") and z[1] not in ["pair","gather_all","toggle_guide","autoplay"],"no guided actions")
-		game.activate("toggle_front")
-		check(game.front_open,"open battlefield info")
-		game.activate("toggle_front")
+			check(not z[1].begins_with("quick_") and z[1] not in ["pair","gather_all","toggle_guide","autoplay","toggle_front","split","supply"],"no guided actions")
 		game.activate("workers")
 		var w:Sim.Piece=g.forces[game.selected.front()]
 		var mine:=g.closest(w,Sim.MINE)
@@ -62,13 +59,12 @@ func run() -> void:
 		check(g.count(Sim.FARM,true)==1 and g.plans.is_empty() and g.count(Sim.BARRACKS)==0,"only chosen site built")
 		var save:Dictionary=game.Checkpoint.capture(game)
 		save.erase("manual")
-		save.ui[1]=true
 		save.works.safety=true
 		save.field_orders.cooperate=true
 		save.simulation=game.Checkpoint.restore(save)
 		game.pending_save=save
 		game.resume_game()
-		check(game.paused and not game.front_open and not game.g.works.auto_shelter and not game.g.field_orders.cooperate,"legacy settings")
+		check(game.paused and not game.g.works.auto_shelter and not game.g.field_orders.cooperate,"legacy settings")
 		check(game.g.tick==g.tick and game.g.gold==g.gold,"legacy economy unchanged")
 	game.queue_free()
 	await process_frame

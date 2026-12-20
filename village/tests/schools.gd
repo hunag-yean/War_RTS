@@ -51,6 +51,7 @@ func run():
 		assert(not camp.queue and not camp.repeating and gold==g.gold and wood==g.wood)
 		var old:=Save.capture(v)
 		old.version=12
+		old.rules.append(false)
 		for row in old.units:
 			if row[0]!=camp.id: continue
 			row[Save.PIECE.find("queue")]=2

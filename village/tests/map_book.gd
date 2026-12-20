@@ -10,9 +10,12 @@ func run():
 	v.lobby.act(v,"title_custom")
 	var m=v.setup
 	var original=v.g
-	for k in ["spawn_2","faction","teams_3","style","level_4","mode_1","army_0","biome","stock_2","book","keep_2"]: v.activate(k)
+	for k in ["spawn_2","faction","teams_3","style","level_4","army_0","biome","stock_2","book","keep_2"]: v.activate(k)
 	var code:String=Book.encode(m)
 	assert(Book.valid(code) and m.book.slots[2]==code)
+	var old_code:=code.left(11)+"1"+code.substr(12,2)
+	old_code+=str(Book.checksum(old_code))
+	assert(Book.decode(m,old_code) and Book.encode(m)==code)
 	for i in 15:
 		var bad:=code.left(i)+str((int(code[i])+1)%10)+code.substr(i+1)
 		assert(not Book.decode(m,bad) and Book.encode(m)==code)
@@ -26,7 +29,7 @@ func run():
 	v.activate("decode")
 	assert(v.g==original and Book.encode(m)==code and not m.book.opened)
 	v.activate("apply")
-	assert(v.g.rules.clan and v.g.ai.level==4 and v.g.rules.teams==3 and v.g.rules.stock==2 and v.g.rules.beacons)
+	assert(v.g.rules.clan and v.g.ai.level==4 and v.g.rules.teams==3 and v.g.rules.stock==2)
 	print("Saved map settings, check digits, preview and application PASS")
 	v.queue_free()
 	quit()

@@ -175,6 +175,7 @@ func run():
 	v.g=S.new(60811,1,null,128,false)
 	var legacy:=Save.capture(v)
 	legacy.version=11
+	legacy.rules.append(false)
 	for field in ["groves","clearings","selective"]: legacy.erase(field)
 	var old:=Save.restore(legacy)
 	assert(old and not old.land.sheltered and old.land.trees==v.g.land.trees)

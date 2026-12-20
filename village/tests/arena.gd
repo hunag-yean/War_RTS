@@ -15,11 +15,10 @@ func run():
 				v.duel.start(v)
 				var g:S=v.g
 				assert(g.arena.scene==n and g.ai.level==level and g.rules.clan==clan)
-				assert(g.rules.beacons==(n==4))
 				for site in [[10],[],[12,4]][n-3]:
 					assert(g.Industry.has_site(g,site) and g.arena.red_site(g,site)!=null,str(n)+"/"+str(site))
 				var initial:=Vector2i(g.gold,g.wood)
-				assert(g.jobs().idle.size()==3 and v.selected.is_empty() and not v.front_open)
+				assert(g.jobs().idle.size()==3 and v.selected.is_empty())
 				for i in 45: g.step()
 				assert(g.jobs().idle.size()==3 and g.plans.is_empty() and g.built==0 and g.recruited==0)
 				assert(g.delivered==0 and initial==Vector2i(g.gold,g.wood))

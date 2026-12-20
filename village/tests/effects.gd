@@ -29,8 +29,6 @@ func verify() -> void:
 	var mine:Sim.Piece=g.things[game.ids(Sim.MINE)[0]]
 	var bounds:Rect2=game.avatar_bounds(mine)
 	check(bounds.size==Vector2(172,148) and game.pick(bounds.get_center())==mine,"smaller mine and mouse hit")
-	game.activate("toggle_front")
-	check(game.front_open,"toggle optional field controls")
 	var guard:Sim.Piece=g.things[game.ids(Sim.GUARD)[0]]
 	var foe:=g.add(Sim.RAIDER,guard.at+Vector2i.RIGHT,true)
 	var fixed:Vector2=game.offset
@@ -65,26 +63,11 @@ func verify() -> void:
 	await process_frame
 	check(game.tiles.get_used_cells().size()==16384 and game.fx.heat.is_empty(),"fresh map")
 	game.activate("play")
-	game.activate("split")
 	g=game.g
-	check(game.selected.size()==2,"split leaves a defence squad")
-	for key in ["look_main","look_flank"]:
-		game.activate(key)
-		check(game.selected.size()==2 and g.things[game.selected[0]].task=="secure","inspect patrol")
 	for i in 4: g.step()
-	for cell in g.land.posts:
-		var nearby:=0
-		for p:Sim.Piece in g.things.values():
-			if p.kind==Sim.GUARD and p.goal==cell: nearby+=1
-		check(nearby==2,"two guards ordered to each beacon")
-	check(g.front.expected(),"supply is available without extra actions")
-	game.activate("look_main")
-	game.activate("supply")
-	check(g.things[game.selected[0]].goal==g.land.stops[0],"send selected patrol to wagon")
-	var until:=g.front.until
 	game.activate("pause")
 	game._process(.4)
-	check(g.tick==4 and g.front.until==until,"pause supply timer")
+	check(g.tick==4 and game.selected.is_empty(),"quiet restart and pause")
 	await create_timer(.4).timeout
 	game.queue_free()
 	await process_frame

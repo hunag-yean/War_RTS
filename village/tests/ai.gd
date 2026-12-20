@@ -35,7 +35,7 @@ func run():
 				if p.task=="recon" and scout_at<0: scout_at=g.tick
 				if p.task in ["raid","flank"]:
 					var slot:=int(p.task=="flank")
-					if p.at.distance_squared_to(g.land.posts[slot])<=4: reached[slot]=true
+					if p.at.distance_squared_to(p.home)<=81: reached[slot]=true
 			if g.ai.attacks>0 and launches.size()==mode:
 				launches.append(g.tick)
 				var raid:Array=g.things.values().filter(func(p):return p.task in ["raid","flank"])
@@ -48,7 +48,7 @@ func run():
 				for unit in raid:
 					check(copy.things[unit.id].at==unit.at,"resume both columns")
 			if reached.size()==mini(2,mode+1): break
-		check(reached.size()==mini(2,mode+1),"physically crosses assigned route")
+		check(reached.size()==mini(2,mode+1),"reaches vicinity of reported target")
 		print("level ",mode," first scout ",scout_at," lanes ",reached)
 	check(launches.size()==3 and launches[0]>launches[1] and launches[1]>launches[2],"timing differs")
 	var g:=S.new()
@@ -64,9 +64,11 @@ func run():
 	g.ai.plan(g,g.find_red(S.BARRACKS))
 	check(not g.ai.attacks,"empty treasury")
 	g.red_gold=500
-	for post in g.front.posts: post.side=S.Front.BLUE
+	g.red_wood=120
+	g.ai.objective=g.land.blue.gate
+	g.ai.economic=g.land.blue.mine+S.Map.MINE_GATE
 	g.ai.plan(g,g.find_red(S.BARRACKS))
-	check(not g.ai.attacks,"beacon denial")
+	check(g.ai.attacks==1,"report and resources suffice for raid")
 	v.queue_free()
 	await process_frame
 	print("Enemy command ", "FAIL" if failed else "PASS")

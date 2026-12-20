@@ -10,7 +10,6 @@ var lobby:=preload("res://lobby.gd").new()
 const SkirmishMenu=preload("res://skirmish_menu.gd")
 var setup:=SkirmishMenu.new()
 const BattleReport=preload("res://battle_report.gd")
-const FrontView=preload("res://front_view.gd")
 const Painted=preload("res://painted.gd")
 const Sim = preload("res://settlement.gd")
 const HALL=Sim.HALL
@@ -84,7 +83,6 @@ var saved_tick:=-1
 var save_delay:=-1.
 var workers_open:=true
 var audio:=preload("res://soundscape.gd").new()
-var front_open:=false
 var following:=false
 var g: Sim
 var selected: Array=[]
@@ -171,7 +169,6 @@ func open_skirmish(query:String) -> void:
 	var seed_text:String=params.get("seed","")
 	var level:=["easy","normal","hard","expert","master"].find(params.get("level","normal"))
 	var options:=Sim.Rules.new()
-	options.beacons=params.get("mode")=="beacons"
 	if params.get("army")=="small": options.army=0
 	if params.get("stock")=="low": options.stock=0
 	if params.get("stock")=="high": options.stock=2
@@ -194,8 +191,6 @@ func resume_game() -> void:
 	pending_save={}
 	restart(data.seed,data.simulation)
 	Checkpoint.apply_fields(self,Checkpoint.UI,data.ui)
-	# Older saves used this UI slot for the opening tutorial.
-	if not data.get("manual",false): front_open=false
 	layout(data.get("classic",true))
 	var saved_center:=FIELD.get_center()
 	if show_title: lobby.prefs(self)
@@ -226,7 +221,6 @@ func restart(number:=Sim.Map.DEMO,restored:Sim=null,options:Sim.Rules=null,level
 	workers_open=true
 	pan=false
 	minimap_drag=false
-	front_open=false
 	following=false
 	WORLD=CELL*g.land.side
 	FULL=VIEW.x/WORLD.x
@@ -801,7 +795,6 @@ func draw_world() -> void:
 		if not g.sight.visible(cell) or g.graph.open(cell):
 			var shift:=Vector2(-4 if (cell.x+cell.y)%3==0 else 17,6)
 			sprite(15,Rect2(loc(cell)+shift-Vector2(10,8),Vector2(23,17)))
-	FrontView.terrain(self)
 	if not atlas: CommandHud.route(self)
 	for e in g.effects:
 		if e.style=="impact" or not g.sight.sees(e.area): continue
@@ -934,13 +927,13 @@ func draw_overlay() -> void:
 	draw_slots()
 	for id in selected:
 		var p:Sim.Piece=g.forces.get(id)
-		if not p or p.red or p.goal==Sim.INVALID or (p.waypoints.is_empty() and p.task not in ["move","advance","patrol","aid","secure"]): continue
+		if not p or p.red or p.goal==Sim.INVALID or (p.waypoints.is_empty() and p.task not in ["move","advance","patrol","aid"]): continue
 		var from:=foot(p)
 		var leg:=0
 		for d in [[p.goal,p.column,p.task]]+p.waypoints:
 			leg+=1
 			var to:=loc(d[0])
-			var tone:=RED if d.size()==3 and d[2]=="advance" else (GOLD if d.size()==3 and d[2] in ["aid","secure"] else MINT)
+			var tone:=RED if d.size()==3 and d[2]=="advance" else (GOLD if d.size()==3 and d[2]=="aid" else MINT)
 			if not atlas:
 				draw_circle(to,10/zoom,INK)
 				text(to+Vector2(-14,5)/zoom,str(leg),maxi(10,int(14/zoom)),tone,28/zoom)
@@ -977,7 +970,6 @@ func draw_overlay() -> void:
 		draw_set_transform(Vector2.ZERO)
 		Builder.marker(self,area,reason,queued)
 	draw_set_transform(Vector2.ZERO)
-	FrontView.overlay(self)
 	if not atlas and down and place<0 and point.distance_to(start)>6:
 		var box:=Rect2(start,point-start).abs()
 		draw_rect(box,Color("92ffae39"))
@@ -1068,18 +1060,17 @@ func hud_map() -> void:
 			draw_circle(pos,4 if a.kind<WORKER else 2.6,INK)
 			draw_circle(pos,3 if a.kind<WORKER else 1.9,color)
 	draw_texture_rect(mist.paint(g.sight),MAP,false)
-	FrontView.minimap(self)
 	var ally=Sim.Coalition.wing(g)
 	if ally and ally.get("directive",0) in [3,4,5]:
 		var mark:=map_to_overview(loc(ally.point))
 		draw_arc(mark,6+sin(g.tick*.6),0,TAU,20,MINT,2,true)
 	for id in selected:
 		var u:Sim.Piece=g.forces.get(id)
-		if not u or u.red or u.banner or u.goal==Sim.INVALID or u.task not in ["advance","move","patrol","aid","secure"]: continue
+		if not u or u.red or u.banner or u.goal==Sim.INVALID or u.task not in ["advance","move","patrol","aid"]: continue
 		var prev:=map_to_overview(foot(u))
 		for leg in [[u.goal,u.column,u.task]]+u.waypoints:
 			var pos:=map_to_overview(loc(leg[0]))
-			var tone:=RED if leg.size()>2 and leg[2]=="advance" else (GOLD if leg.size()>2 and leg[2] in ["aid","secure"] else MINT)
+			var tone:=RED if leg.size()>2 and leg[2]=="advance" else (GOLD if leg.size()>2 and leg[2]=="aid" else MINT)
 			draw_line(prev,pos,tone,1.5,true)
 			draw_circle(pos,2.6,tone)
 			prev=pos
@@ -1132,7 +1123,7 @@ func hud_selection() -> void:
 	draw_rect(Rect2(307,660,148.*hp/total,14),Color("289760") if not p.red else Color("b54a33"))
 	caption(Vector2(306,672),"%d / %d"%[hp,total],12,CREAM,150)
 	var desc: String={"idle":"待命","move":"移動","build":"施工或維修","return":"搬運資源",
-		"gather":"採集","attack":"攻擊","hold":"駐守","secure":"野外駐守","scout":"沿路偵察","assault":"進攻主堡"}.get(p.task,"")
+		"gather":"採集","attack":"攻擊","hold":"駐守","scout":"沿路偵察","assault":"進攻主堡"}.get(p.task,"")
 	if p.red:
 		if k<=BARRACKS:
 			desc=["敵方指揮中心","供應敵軍人口","訓練赤牙戰士"][k]
@@ -1140,7 +1131,6 @@ func hud_selection() -> void:
 			if p.progress<1: desc="施工 %d%%"%floori(p.progress*100)
 		if k==RAIDER:
 			desc="進攻中" if p.task=="raid" else ("駐防中 · 兵營加成" if g.count(BARRACKS,true,true)>0 else "駐防中")
-			if p.task=="secure": desc="野外搶點"
 			if p.task in Sim.Opponent.FIELD: desc="赤牙"+Sim.Opponent.LABEL[p.task]+"中"
 		text(Vector2(306,696),desc,13,RED)
 		text(Vector2(477,654),"赤牙氏族",17,RED)
@@ -1252,20 +1242,9 @@ func hud() -> void:
 	text(Vector2(142,31),Sim.Opponent.LEVELS[g.ai.level],14,MUTED)
 	CommandHud.resources(self)
 	if g.conquered:
-		text(Vector2(506,32),"赤牙已撤退" if g.front.objective_won() else "赤牙主堡已陷落",18,MINT,271)
+		text(Vector2(506,32),"赤牙主堡已陷落",18,MINT,271)
 	else:
-		if g.rules.beacons:
-			var held:=g.front.control
-			var label:="雙臺 60 秒"
-			if held:
-				label=("我方" if held>0 else "赤牙")+("暫停 " if g.front.suspended() else "剩 ")+str(Sim.Rules.HOLD_SECONDS-floori(absi(held)*Sim.STEP))+" 秒"
-			var tint:=RED if held<0 else MINT
-			text(Vector2(505,30),label,15,tint if held else GOLD,146)
-			draw_rect(Rect2(515,38,126,3),SLATE)
-			draw_rect(Rect2(515,38,126.*absi(held)*Sim.STEP/Sim.Rules.HOLD_SECONDS,3),tint)
-		else: text(Vector2(509,31),"自由練習" if g.rules.practice else ("河谷戰役" if g.rules.mission else "主堡戰"),17,CREAM,132)
-		if not g.rules.practice and not g.rules.mission:
-			button(Rect2(655,7,119,36),"野外爭奪","toggle_front","烽火臺與補給",front_open)
+		text(Vector2(509,31),"自由練習" if g.rules.practice else ("河谷戰役" if g.rules.mission else Sim.Rules.MODE),17,CREAM,265)
 	button(Rect2(798,7,75,36),"×%d"%int(speed),"speed","遊戲速度")
 	button(Rect2(881,7,84,36),"繼續" if paused else "暫停","pause","Pause")
 	button(Rect2(973,7,79,36),"靜音" if muted else "音效","sound","切換音效")
@@ -1281,7 +1260,6 @@ func hud() -> void:
 	button(Rect2(12,504,55,41),"盾衛","guards","U · 全選部隊",false,14)
 	hud_map()
 	hud_selection()
-	if front_open and not g.conquered and not g.rules.practice and not g.rules.mission: FrontView.hud(self)
 	CommandHud.projects(self)
 	CommandHud.workers(self)
 	CommandHud.groups(self)
@@ -1356,7 +1334,7 @@ func modal() -> void:
 		button(Rect2(662,377,199,52),"繼續上次  ▶","resume","",true)
 		return
 	if help:
-		text(Vector2(342,151),"河谷守望　·　"+Sim.Rules.MODES[int(g.rules.beacons)],24,GOLD,596)
+		text(Vector2(342,151),"河谷守望　·　"+Sim.Rules.MODE,24,GOLD,596)
 		for i in controls.BASE.length():
 			var left:=393+285*(i/6)
 			var y:=201+41*(i%6)
@@ -1468,11 +1446,11 @@ func chart() -> void:
 			var label:String=Sim.Opponent.LEVELS[i]+"    "+["單兵襲擾","雙路突襲","加強包抄","偵察反制","協同攻城"][i]
 			button(Rect2(1088,459+i*32,175,30),label,"difficulty_"+str(i),"",i==g.ai.level,15)
 		text(Vector2(1094,627),["較晚偵察","雙路突襲","偵察早，三人分攻","攻城與追擊後排","合圍與盟軍回防"][g.ai.level],15,MINT)
-		text(Vector2(1094,661),"雙臺 60 秒或攻下主堡" if g.rules.beacons else "摧毀赤牙主堡獲勝",15,GOLD)
+		text(Vector2(1094,661),"摧毀赤牙主堡獲勝",15,GOLD)
 		text(Vector2(1094,688),"%s資源   ·   盾衛 %d 名"%[Sim.Rules.STOCKS[g.rules.stock],g.count(GUARD)],14,MUTED)
 	else:
 		text(Vector2(1094,489),Sim.Opponent.LEVELS[g.ai.level]+"   ·   本局已鎖定",16,MINT)
-		text(Vector2(1094,530),"雙臺 60 秒或攻下主堡" if g.rules.beacons else "摧毀赤牙主堡獲勝",15)
+		text(Vector2(1094,530),"摧毀赤牙主堡獲勝",15)
 		text(Vector2(1094,575),"C   回防主城",15,MUTED)
 		text(Vector2(1094,608),"G   選全部盾衛",15,MUTED)
 		text(Vector2(1094,640),"X   偵察進軍",15,MUTED)
@@ -1550,39 +1528,6 @@ func cancel() -> void:
 
 func roll_map() -> void:
 	restart(Sim.Map.random_seed(g.land.number))
-
-func split_force() -> void:
-	var army:=ids(GUARD)
-	if army.size()<3:
-		g.alert("分兵需至少 3 名盾衛")
-		return
-	var size:=roundi(army.size()/3.0)
-	for i in 2:
-		var goal:=g.land.posts[i]
-		army.sort_custom(func(a,b):return g.things[a].at.distance_squared_to(goal)<g.things[b].at.distance_squared_to(goal))
-		g.secure(army.slice(0,size),goal)
-		army=army.slice(size)
-	g.order(army,g.defense_point())
-	selected=army
-	g.alert("兩路各派 %d 人，%d 人回防"%[size,army.size()])
-
-func visit_front(key:String) -> void:
-	var i:=FrontView.ROWS.find(key.trim_prefix("look_"))
-	if i==2 and not g.front.expected():
-		g.alert("補給尚未抵達")
-		return
-	var cell:=g.land.stops[g.front.lane] if i==2 else g.land.posts[i]
-	if key.begins_with("look_"):
-		var crew:=ids(GUARD).filter(func(id):return g.things[id].task=="secure" and g.things[id].goal==cell)
-		if not crew.is_empty(): selected=crew
-	else:
-		var crew:=filtered(GUARD)
-		if crew.is_empty():
-			g.alert("未選取部隊")
-			return
-		g.secure(crew,cell)
-		g.alert("%d 名盾衛前往"%crew.size()+("補給車" if i==2 else Sim.Front.ROUTES[i]+"烽火臺"))
-	focus_at(loc(cell)-Vector2(0,44))
 
 # Use the same keys as the original keyboard groups, so existing saves work.
 func members(key:int) -> Array:
@@ -1990,8 +1935,6 @@ func activate(key:String) -> void:
 	else: cancel()
 	match key:
 		"restart": confirm="restart"
-		"toggle_front":
-			if not g.rules.mission and not g.rules.practice: front_open=not front_open
 		"follow": following=true
 		"pause":
 			paused=not paused
@@ -2007,8 +1950,6 @@ func activate(key:String) -> void:
 			muted=not muted
 			if show_title: lobby.prefs(self,true)
 			if muted: audio.stop_all()
-		"split": split_force()
-		"main","flank","supply","look_main","look_flank","look_supply": visit_front(key)
 		"guards": selected=ids(GUARD)
 		"fold": workers_open=not workers_open
 		"idle":
@@ -2167,15 +2108,6 @@ func command(append:=false) -> void:
 	if action=="patrol" or (action=="attack" and (not target or not target.red)):
 		field_order(tile(p),"patrol" if action=="patrol" else "advance",append)
 		return
-	if action=="" and not filtered(GUARD).is_empty() and (not target or not target.red):
-		for i in 3:
-			if i==2 and not g.front.expected(): continue
-			var cell:=g.land.stops[g.front.lane] if i==2 else g.land.posts[i]
-			if Rect2(loc(cell)-Vector2(32,95),Vector2(64,111)).has_point(p):
-				g.secure(filtered(GUARD),cell)
-				tag_pos=loc(cell)
-				tag_time=.76
-				return
 	g.order(selected,tile(p),target.id if target else 0)
 	tag_pos=p
 	tag_time=.76
@@ -2330,7 +2262,7 @@ func _input(e:InputEvent) -> void:
 			if started: group_input(e.keycode,e.ctrl_pressed,e.shift_pressed,e.alt_pressed)
 			return
 		var keys:={KEY_F1:"help",KEY_F2:"layout",KEY_F6:"music",KEY_F7:"ambience",KEY_F8:"speech",
-			KEY_O:"setup",KEY_I:"idle",KEY_L:"alert_0",KEY_Q:"main",KEY_W:"flank",KEY_Y:"supply",KEY_Z:"split",
+			KEY_O:"setup",KEY_I:"idle",KEY_L:"alert_0",
 			KEY_J:"detour",KEY_N:"new_map",KEY_ENTER:"play",KEY_V:"overview",KEY_HOME:"home",KEY_END:"enemy_base",
 			KEY_X:"assault",KEY_SPACE:"alert_0",KEY_PAUSE:"pause",KEY_F:"workers",KEY_U:"guards",
 			KEY_C:"defend",KEY_S:"stop",KEY_H:"hold",KEY_A:"attack",KEY_P:"patrol",KEY_G:"work",

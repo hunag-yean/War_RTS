@@ -23,17 +23,6 @@ func verify() -> void:
 	check(v.tiles.get_used_rect()==Rect2i(0,0,128,128),"playable world")
 	check(v.offset+v.WORLD*v.zoom==v.ATLAS.end,"world fits chart")
 	v.activate("play")
-	var reserved:Array[Rect2]=[Rect2(531,495,12,12),Rect2(538,475,12,12)]
-	var lower:Rect2=v.FrontView.label_slot(Rect2(490,473,105,26),reserved,69.,708.,reserved[0].get_center())
-	check(lower.position.y>=reserved[0].end.y,"leader points down clear of supply pin")
-	reserved.append(lower.grow(5))
-	var upper:Rect2=v.FrontView.label_slot(Rect2(490,453,105,26),reserved,69.,708.,reserved[1].get_center())
-	check(upper.end.y<=reserved[1].position.y,"leader points up clear of beacon label")
-	reserved.pop_back()
-	for row in [473,453,458]:
-		var slot:Rect2=v.FrontView.label_slot(Rect2(490,row,105,26),reserved,69.,708.)
-		for r in reserved: check(not r.intersects(slot),"beacon and supply labels clear the pins")
-		reserved.append(slot.grow(5))
 	var home:=g.land.blue.center
 	var far:=g.land.red.gate
 	check(far.x>63 and far.y>63 and not g.sight.visible(far),"unseen far quarter")
@@ -69,6 +58,7 @@ func verify() -> void:
 	v.activate("play")
 	var legacy:=Save.capture(v).duplicate(true)
 	legacy.version=7
+	legacy.rules.append(false)
 	legacy.erase("side")
 	legacy.simulation=Save.restore(legacy)
 	v.pending_save=legacy

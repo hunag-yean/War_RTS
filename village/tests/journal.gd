@@ -12,7 +12,7 @@ func run():
 	assert(g.command_power() and g.journal.back().y==11)
 	for i in 8:
 		g.step()
-		g.log_event(i)
+		g.log_event(i if i<5 else i+6)
 	assert(g.journal.size()==5 and g.journal.front().x==4)
 	v.activate("report")
 	v.activate("trend")

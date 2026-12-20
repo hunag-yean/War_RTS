@@ -2,7 +2,6 @@ extends RefCounted
 ## The command rail is drawn in logical screen pixels, independently of the map.
 const S=preload("res://settlement.gd")
 const Command=preload("res://command_hud.gd")
-const Front=preload("res://front_view.gd")
 const BRASS:=Color("d8ac68")
 const IVORY:=Color("fff5db")
 const STEEL:=Color("99968a")
@@ -152,7 +151,7 @@ func info(v,p:S.Piece) -> void:
 	bar(v,Rect2(19,358,78,6),float(hp)/total,Color("ce5131") if p.red else Color("69ae28"))
 	v.caption(Vector2(10,382),"%d / %d"%[hp,total],12,IVORY,96)
 	v.caption(Vector2(103,301),title,18,IVORY,146)
-	var status:String={"escort":"護衛中","shelter":"避難中","idle":"待命","move":"移動中","gather":"採集中","return":"搬運中","build":"施工中","attack":"攻擊中","hold":"原地防禦","secure":"駐守據點","scout":"偵察中","assault":"進攻主堡","advance":"沿路迎敵","aid":"前往支援","patrol":"來回巡邏"}.get(p.task,"駐防中")
+	var status:String={"escort":"護衛中","shelter":"避難中","idle":"待命","move":"移動中","gather":"採集中","return":"搬運中","build":"施工中","attack":"攻擊中","hold":"原地防禦","scout":"偵察中","assault":"進攻主堡","advance":"沿路迎敵","aid":"前往支援","patrol":"來回巡邏"}.get(p.task,"駐防中")
 	if k<=S.BARRACKS:
 		status=["訓練農民","人口 +6","訓練盾衛"][k]
 		if k==S.FARM and p.variant: status="氏族設施" if p.red!=g.rules.clan else "王國設施"
@@ -239,9 +238,6 @@ func glyph(v,key:String,at:Vector2,p:S.Piece) -> void:
 			v.draw_circle(at+Vector2(10,9),10,DARK)
 			v.draw_line(at+Vector2(4,9),at+Vector2(16,9),GREEN,3)
 			v.draw_line(at+Vector2(10,3),at+Vector2(10,15),GREEN,3)
-		"split","supply":
-			if key=="supply": v.draw_texture_rect_region(v.DETAILS,dest,Front.WAGON)
-			else: v.draw_texture_rect_region(v.GROVE,dest,Front.STONE)
 		"stop":
 			var corners:=PackedVector2Array()
 			for i in 8: corners.append(at+Vector2.from_angle(PI*(i+.5)/4.)*16)
@@ -293,8 +289,8 @@ const ACTIONS:={
 	"move":["移動","M","移動"],
 	"stop":["停止","S","停止目前行動"],"attack":["攻擊","A","沿路迎敵或集火"],
 	"patrol":["巡邏","P","指定終點，來回巡邏"],"hold":["駐守","H","留在原地防禦"],
-	"defend":["回防","C","回到主城前方集結"],"split":["分兵","Z","兩隊搶烽火臺，一隊守家"],
-	"supply":["補給","Y","派盾衛前往補給車"],"assault":["進軍","X","尋找並進攻赤牙主堡"],
+	"defend":["回防","C","回到主城前方集結"],
+	"assault":["進軍","X","尋找並進攻赤牙主堡"],
 	"follow":["跟隨","","跟隨進攻中的盾衛"],"workers":["農民","F","選取所有農民"],"guards":["軍隊","U","選取所有部隊"],
 	"fell":["單棵","","只砍指定樹木，送回後待命"],
 	"work":["採集","G","採集金礦或木材"],"repair":["維修","R","維修或接手工地"],"build":["建造","B","建造房屋與工事"],
@@ -310,7 +306,7 @@ func commands(v,p:S.Piece) -> void:
 		if p.red: keys=["focus","assault","guards"]
 		elif p.kind in [S.MINE,S.TREE]: keys=["workers","idle","home"]
 		elif p.kind==S.GUARD:
-			keys=["move","attack","stop","patrol","hold","defend","split","supply","assault"]
+			keys=["move","attack","stop","patrol","hold","defend","","","assault"]
 			if v.g.conquered: keys=keys.slice(0,6)
 			elif not v.marching().is_empty(): keys[7]="follow"
 		elif p.kind==S.WORKER:
@@ -338,7 +334,6 @@ func commands(v,p:S.Piece) -> void:
 		var spec:Array=ACTIONS[key] if role<0 else [S.Corps.label(v.g,p,role),"T" if i==0 else "",S.Corps.hint(v.g,p,role)]
 		var short:String=v.controls.label(spec[1])
 		var hint:String=spec[2]
-		if key=="supply" and not v.g.front.expected(): hint+="　等待補給車抵達"
 		if key=="corps": hint+="　查看所需建築與資源"
 		if short: hint+="　["+short+"]"
 		var active:bool=v.action==key
@@ -420,8 +415,6 @@ func objectives(v) -> void:
 		keycap(v,Rect2(278,665,392,43),g.chapter.goal(g),"mission_focus",g.chapter.MAIN[g.rules.mission],false,15)
 	elif g.rules.practice:
 		v.caption(Vector2(280,696),"自由練習　·　不存檔",15,IVORY)
-	elif v.front_open:
-		Front.hud(v)
 
 func draw(v) -> void:
 	boards(v)
@@ -462,13 +455,6 @@ func draw(v) -> void:
 		keycap(v,Rect2(x+103,49,33,33),"×","drop_"+str(i),"取消預排",false,17)
 	Command.alarms(v)
 	if v.g.rules.mission: keycap(v,Rect2(1164,674,102,33),"戰役地圖","story_map","自動儲存並返回戰役地圖")
-	elif not v.g.conquered and not v.g.rules.practice: keycap(v,Rect2(1164,674,102,33),"野外爭奪","toggle_front","烽火臺與補給",v.front_open)
-	if v.g.rules.beacons and not v.g.conquered:
-		var held:int=v.g.front.control
-		var label:="控制雙臺 60 秒"
-		if held:
-			label=("我方" if held>0 else "赤牙")+("暫停 " if v.g.front.suspended() else "剩 ")+str(S.Rules.HOLD_SECONDS-floori(absi(held)*S.STEP))+" 秒"
-		v.caption(Vector2(280,52),label,15,v.RED if held<0 else GREEN)
 	for enemy:S.Piece in v.actors:
 		if enemy.kind==S.RAIDER and enemy.task in ["recon","raid","flank"] and v.g.seen(enemy):
 			var y:int=61+47*v.g.incidents.size()

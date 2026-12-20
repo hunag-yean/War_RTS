@@ -19,7 +19,7 @@ func run():
 		if i==1: v.lobby.act(v,"red")
 		v.lobby.act(v,"challenge")
 		var g:S=v.g
-		assert(v.started and v.duel.active and g.ai.level==i+1 and g.rules.beacons==(i==1))
+		assert(v.started and v.duel.active and g.ai.level==i+1 and g.rules.MODE=="主堡戰")
 		var balance:=Vector2i(g.gold,g.wood)
 		for t in 60: g.step()
 		assert(v.selected.is_empty() and g.jobs().idle.size()==3 and g.plans.is_empty())

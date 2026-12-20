@@ -24,7 +24,7 @@ func _initialize():
 		if g.tick%5==0:
 			var label:=g.ai.decision
 			reasons[label]=reasons.get(label,0)+1
-			if g.ai.report_at>=0 and label not in ["reserve","supplies","contest_beacon","deployed","home_defence","rebuild"]:
+			if g.ai.report_at>=0 and label not in ["reserve","supplies","deployed","home_defence","rebuild"]:
 				if last_report<0: last_report=g.tick
 				longest=maxi(longest,g.tick-last_report)
 			else: last_report=-1

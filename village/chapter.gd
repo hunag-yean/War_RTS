@@ -1,9 +1,9 @@
 extends RefCounted
 ## Per-battle scenario. Only IDs, flags and coordinates are serialized.
-const NAMES=["","邊境新生","黑松林的威脅","斷橋之戰","失落的堡壘","決戰赤牙","重燃爐火","荒原石印","寒夜烽煙","斷其援軍","歸途之戰"]
-const LORE=["","霜季將至，流民來到河谷。","巡邏隊在黑松林失聯了。","渡口被截斷，還有村民在岸邊等待。","北方堡壘只剩烽火。","赤牙主力退至岩城。","敗兵退回礦谷。","雪地掩去舊路，祖先的石印在山中。","撤離的族人尚未抵達。","山口外響起軍號。","故鄉只隔一條河。"]
-const MAIN=["","建農舍、兵營，採集 160 資源","找到巡邏隊，清除前方三名伏兵","修橋並護送至少一名村民回城","佔領第一座烽火臺，12 格內建哨塔","與盟軍一同攻下赤牙主堡","建鐵匠鋪，研發磨刃並採集 240 資源","派部隊到兩處古蹟旁探索","側路烽火臺連續守住 30 秒","摧毀敵軍初始兵營或主堡","攻下王國主堡"]
-const BONUS=["","再訓練兩名士兵","全隊無人陣亡","三名村民全數生還","同時控制另一座烽火臺","保住翠羽軍的主城","再研發硬皮","不損失任何部隊","接收至少一批野外補給","保住兩頭巨獸","保住隨軍祭司"]
+const NAMES=["","邊境新生","黑松林的威脅","斷橋之戰","礦谷哨站","決戰赤牙","重燃爐火","荒原石印","林間新礦","斷其援軍","歸途之戰"]
+const LORE=["","霜季將至，流民來到河谷。","巡邏隊在黑松林失聯了。","渡口被截斷，還有村民在岸邊等待。","北方礦區失去了守衛。","赤牙主力退至岩城。","敗兵退回礦谷。","雪地掩去舊路，祖先的石印在山中。","返鄉的族人需要一座新礦場。","山口外響起軍號。","故鄉只隔一條河。"]
+const MAIN=["","建農舍、兵營，採集 160 資源","找到巡邏隊，清除前方三名伏兵","修橋並護送至少一名村民回城","起始金礦入口 8 格內有哨塔","與盟軍一同攻下赤牙主堡","建鐵匠鋪，研發磨刃並採集 240 資源","派部隊到兩處古蹟旁探索","野外金礦入口 8 格內有收集站","摧毀敵軍初始兵營或主堡","攻下王國主堡"]
+const BONUS=["","再訓練兩名士兵","全隊無人陣亡","三名村民全數生還","礦區也有收集站","保住翠羽軍的主城","再研發硬皮","不損失任何部隊","分礦也有哨塔","保住兩頭巨獸","保住隨軍祭司"]
 const LIMIT=[0,5,6,8,10,14,5,6,7,12,15]
 const SEEDS=[0,60811,23664,60811,46805,84336,29461,29632,60811,29544,29627]
 const LAND=[0,0,1,0,3,2,2,3,1,4,0]
@@ -41,6 +41,31 @@ func setup(g):
 			g.equip(unit,role)
 			if role==(10 if id==9 else 5): rescued.append(unit.id)
 
+func nearest_mine(g)->Vector2i:
+	var best:=INF
+	var goal:Vector2i=g.land.blue.gate
+	for at in g.land.mines:
+		if at==g.land.blue.mine or at==g.land.red.mine: continue
+		var gate:Vector2i=at+g.Map.MINE_GATE
+		var distance:=gate.distance_to(g.land.blue.gate)
+		if distance<best:
+			best=distance
+			goal=gate
+	return goal
+
+func mining_site(g,gate:Vector2i,variants:Array)->bool:
+	for p in g.forces.values():
+		if p.kind!=g.FARM or p.red or p.banner or p.progress<1: continue
+		if p.variant in variants and p.near(gate)<=8: return true
+	return false
+
+func expansion(g,guarded:bool)->bool:
+	for at in g.land.mines:
+		if at==g.land.blue.mine or at==g.land.red.mine: continue
+		var gate:Vector2i=at+g.Map.MINE_GATE
+		if mining_site(g,gate,[10]) and (not guarded or mining_site(g,gate,[2,7,8])): return true
+	return false
+
 func point(g)->Vector2i:
 	match id:
 		1: return g.land.blue.farm if not g.count(g.FARM,true) else g.land.blue.camp
@@ -52,7 +77,7 @@ func point(g)->Vector2i:
 			for key in rescued:
 				if g.forces.has(key): return g.forces[key].at
 			return g.land.bridge.get_center()
-		4: return g.land.posts[0]
+		4: return g.land.blue.mine+g.Map.MINE_GATE
 		6: return g.land.blue.hall
 		7:
 			var next:Vector2i=g.land.red.gate
@@ -64,7 +89,7 @@ func point(g)->Vector2i:
 					best=distance
 					next=pos
 			return next
-		8: return g.land.posts[1]
+		8: return nearest_mine(g)
 		9: return g.land.red.camp
 	return g.land.red.gate
 
@@ -77,10 +102,10 @@ func goal(g)->String:
 		3:
 			if g.broken: return "斷橋　維修 60 木"
 			return "護送村民回城　存活 %d/3"%alive(g,rescued)
-		4: return "烽火臺附近建立哨塔" if g.front.posts[0].side==1 else "主路烽火臺未佔領"
+		4: return MAIN[4]
 		6: return ("鐵匠鋪 0/1" if not g.Industry.has_site(g,1) else ("磨刃完成" if g.tech[1] else "磨刃 0/1"))+"　採集 %d/240"%mini(g.delivered,240)
 		7: return "探索古蹟　%d/2"%mini(2,g.claimed.size())
-		8: return "守住側路烽火臺　%d/30 秒"%(stage/5)
+		8: return MAIN[8]
 		9: return "摧毀敵軍兵營或主堡"
 		10: return "保護祭司，攻下敵方主堡"
 	return "集結盟軍，攻下敵方主堡"
@@ -96,10 +121,10 @@ func bonus(g)->bool:
 		1: return stage==2
 		2: return g.losses==0
 		3: return alive(g,rescued)==3
-		4: return g.front.posts[1].side==1
+		4: return mining_site(g,point(g),[10])
 		6: return g.tech[2]
 		7: return not g.losses
-		8: return g.front.supplies[0]>0
+		8: return expansion(g,true)
 		9: return alive(g,rescued)==2
 		10: return alive(g,rescued)==1
 		5:
@@ -147,17 +172,10 @@ func update(g):
 				if not alive(g,rescued): g.result="lost"
 				for key in rescued:
 					if g.forces.has(key) and g.forces[key].near(g.land.blue.gate)<=6: done=true
-		4:
-			done=false
-			if g.front.posts[0].side==1:
-				for p in g.forces.values():
-					if p.kind==g.FARM and p.variant in [2,7,8] and not p.red and p.progress>=1 and p.near(g.land.posts[0])<=12: done=true
+		4: done=mining_site(g,point(g),[2,7,8])
 		6: done=g.tech[1] and g.delivered>=240
 		7: done=g.claimed.size()>=2
-		8:
-			var post=g.front.posts[1]
-			stage=mini(150,stage+1) if post.side==1 and not post.contested and post.claimant!=-1 else 0
-			done=stage>=150
+		8: done=expansion(g,false)
 		9: done=done or not alive(g,marked)
 	if done:
 		stars=1+int(bonus(g))+int(g.tick<=LIMIT[id]*300)
@@ -171,7 +189,7 @@ func restore(g,data)->bool:
 		if not list is Array or list.size()>3: return false
 		for key in list:
 			if not key is int or key<1 or key>g.uid: return false
-	stage=data[0]
+	stage=0 if id==8 else data[0]
 	marked=data[1].duplicate()
 	rescued=data[2].duplicate()
 	stars=data[3]

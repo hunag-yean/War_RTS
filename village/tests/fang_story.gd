@@ -39,16 +39,14 @@ func run():
 					play(150)
 					if g.result!="": break
 			8:
-				preload("res://tests/fixture.gd").gather(v.g)
-				for once in 4: g.recruit(g.forces[v.ids(S.BARRACKS)[0]])
-				g.secure(troops,g.land.posts[1])
-				for j in 320:
-					g.step()
-					if g.chapter.stage>=15: break
-				assert(g.chapter.stage>=15 and Save.restore(Save.capture(v)).chapter.stage==g.chapter.stage)
-				g.command_power()
-				play(45)
-				g.secure(v.ids(S.GUARD),g.land.posts[1])
+				var gate:=g.chapter.point(g)
+				g.order(troops,gate)
+				g.order(workers,gate)
+				play(110)
+				var spot:=g.destination_for_building(S.FARM,gate)
+				assert(spot!=S.INVALID and g.build(S.FARM,spot,workers,10))
+				play(3)
+				assert(not g.chapter.expansion(g,false) and Save.restore(Save.capture(v)))
 			9,10:
 				preload("res://tests/fixture.gd").gather(v.g)
 				for once in 4: g.recruit(g.forces[v.ids(S.BARRACKS)[0]])
