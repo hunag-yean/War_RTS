@@ -8,7 +8,7 @@
 
 ![王國兵營的占地與放置預覽](docs/riverwatch-v31.5/Ready.png)
 
-[建造操作影片](docs/riverwatch-v31.5/Build.mp4)　·　[農民](docs/riverwatch-v31.5/Workers.png)　·　[基礎](docs/riverwatch-v31.5/Basic.png)　·　[王國進階](docs/riverwatch-v31.5/Advanced.png)　·　[氏族進階](docs/riverwatch-v31.5/ClanAdvanced.png)　·　[佔用](docs/riverwatch-v31.5/Blocked.png)　·　[施工](docs/riverwatch-v31.5/Building.png)　·　[完工](docs/riverwatch-v31.5/Built.png)　·　[下方介面](docs/riverwatch-v31.5/Compact.png)
+[移動時保留建築清單](docs/riverwatch-v31.5/Move.mp4)　·　[建造操作影片](docs/riverwatch-v31.5/Build.mp4)　·　[農民](docs/riverwatch-v31.5/Workers.png)　·　[基礎](docs/riverwatch-v31.5/Basic.png)　·　[王國進階](docs/riverwatch-v31.5/Advanced.png)　·　[氏族進階](docs/riverwatch-v31.5/ClanAdvanced.png)　·　[佔用](docs/riverwatch-v31.5/Blocked.png)　·　[施工](docs/riverwatch-v31.5/Building.png)　·　[完工](docs/riverwatch-v31.5/Built.png)　·　[下方介面](docs/riverwatch-v31.5/Compact.png)
 
 以上畫面為 Godot 自由練習，種子 60811，使用開局的資源與三名農民。影片由腳本模擬滑鼠操作並標示游標和點擊位置，無旁白。畫面中的施工時間為人員抵達後的估算。
 

@@ -40,11 +40,6 @@ static func title(v,key:String)->String:
 static func available(v)->bool:
 	return v.started and not v.atlas and v.g.result=="" and not v.filtered(S.WORKER).is_empty()
 
-static func clear_site(v):
-	v.place=-1
-	v.special=0
-	v.down=false
-
 static func act(v,key:String):
 	if not available(v): return
 	if key=="build":
@@ -57,12 +52,12 @@ static func act(v,key:String):
 		return
 	if key=="build_back":
 		if v.builder_page==2:
-			clear_site(v)
+			v.clear_target()
 			v.builder_page=1
 		else: v.cancel()
 		return
 	if key=="build_next" and v.builder_page==1:
-		clear_site(v)
+		v.clear_target()
 		v.builder_page=2
 		return
 	if key=="plan_mode":
@@ -73,8 +68,7 @@ static func act(v,key:String):
 	var id:=variant(key)
 	var reason:=S.Industry.requirement(v.g,id)
 	# A locked item must never leave a different blueprint attached to the cursor.
-	clear_site(v)
-	v.action=""
+	v.clear_target()
 	v.builder_page=2 if key in ADVANCED else 1
 	if reason:
 		v.g.alert(reason)

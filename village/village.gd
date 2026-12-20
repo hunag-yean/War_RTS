@@ -1534,12 +1534,17 @@ func intent()->String:
 			if a.hp<a.total: return "維修"
 	return "移動"
 
-func cancel() -> void:
-	builder_page=0
-	plan_mode=false
+# A cursor order ends independently of the worker's construction page.
+func clear_target() -> void:
 	action=""
 	place=-1
 	special=0
+	down=false
+
+func cancel() -> void:
+	clear_target()
+	builder_page=0
+	plan_mode=false
 	confirm=""
 	help=false
 
@@ -1981,7 +1986,8 @@ func activate(key:String) -> void:
 		else:
 			focus_base(g.land.blue.center if key=="home" else g.land.red.center)
 		return
-	cancel()
+	if key in ["move","stop","hold"]: clear_target()
+	else: cancel()
 	match key:
 		"restart": confirm="restart"
 		"toggle_front":
@@ -2091,7 +2097,7 @@ func map_order(append:bool):
 		field_order(dest,"patrol" if action=="patrol" else "advance",append)
 	else:
 		g.march(selected,dest,append)
-		cancel()
+		clear_target()
 
 func look_map() -> void:
 	focus_at((point-MAP.position)/MAP.size*WORLD)
@@ -2115,7 +2121,7 @@ func command(append:=false) -> void:
 		save_delay=.4
 		tag_pos=p
 		tag_time=.76
-		cancel()
+		clear_target()
 		return
 	if action in ["work","repair"]:
 		if action=="work" and (not target or target.kind not in [TREE,MINE]):
@@ -2127,28 +2133,28 @@ func command(append:=false) -> void:
 		g.order(filtered(WORKER),target.at,target.id)
 		tag_pos=p
 		tag_time=.76
-		cancel()
+		clear_target()
 		return
 	if action=="" and target and target.kind>=WORKER and g.own_unit(target.id) and (filtered(WORKER) or filtered(GUARD)):
 		var count:=g.field_orders.protect(g,selected,target,true)
 		if count:
 			tag_pos=p
 			tag_time=.76
-			cancel()
+			clear_target()
 		return
 	if action=="escort":
 		if g.field_orders.protect(g,filtered(GUARD),target):
-			cancel()
+			clear_target()
 			g.alert("開始護衛","order")
 		else: g.alert("護衛目標無效")
 		return
 	if g.land.bridge.has_point(tile(p)) and (action=="attack" or g.broken and action=="" and filtered(WORKER)):
 		g.bridge_order(selected)
-		cancel()
+		clear_target()
 		return
 	if action=="retreat":
 		g.order(filtered(GUARD),tile(p))
-		cancel()
+		clear_target()
 		g.alert("撤退並重新集結","order")
 		return
 	if action=="move": target=null
@@ -2156,7 +2162,7 @@ func command(append:=false) -> void:
 		g.march(selected,tile(p),true)
 		tag_pos=p
 		tag_time=.76
-		cancel()
+		clear_target()
 		return
 	if action=="patrol" or (action=="attack" and (not target or not target.red)):
 		field_order(tile(p),"patrol" if action=="patrol" else "advance",append)
@@ -2173,7 +2179,7 @@ func command(append:=false) -> void:
 	g.order(selected,tile(p),target.id if target else 0)
 	tag_pos=p
 	tag_time=.76
-	cancel()
+	clear_target()
 
 func edit_group(key:int,remove:bool):
 	var team:=members(key)
@@ -2309,7 +2315,8 @@ func _input(e:InputEvent) -> void:
 		if e.keycode==KEY_ESCAPE:
 			if locked: activate("close")
 			elif atlas: leave_chart()
-			elif place>=0 or action!="": cancel()
+			elif place>=0: cancel()
+			elif action!="": clear_target()
 			elif builder_page: Builder.act(self,"build_back")
 			else: selected=[]
 			return
@@ -2396,7 +2403,8 @@ func _input(e:InputEvent) -> void:
 				if zone[0].has_point(point) and zone[1].begins_with("squad_"):
 					group_input(KEY_0+int(zone[1].right(1)),true,false,false)
 					return
-			if action!="" or place>=0 or builder_page: cancel()
+			if place>=0: cancel()
+			elif action!="": clear_target()
 			elif MAP.has_point(point): map_order(e.shift_pressed)
 			elif FIELD.has_point(point):
 				for zone in zones:

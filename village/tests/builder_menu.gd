@@ -31,6 +31,55 @@ func key(k:int):
 	e.pressed=true
 	v._input(e)
 
+func check_movement(farmer:S.Piece)->bool:
+	var g:S=v.g
+	var b=g.land.blue
+	var start:=farmer.at
+	var a:Vector2i=b.camp+Vector2i(3,2)
+	var dest:Vector2=v.loc(a)*v.zoom+v.offset
+	# The first right click while browsing must move, not just dismiss the palette.
+	key(KEY_B)
+	await frame()
+	press(dest,true)
+	assert(farmer.task=="move" and v.builder_page==1)
+	v._process(.25)
+	await frame()
+	assert(farmer.at!=start and hit("site2").x>=0)
+	press(hit("build_next"))
+	await frame()
+	press(hit("plan_mode"))
+	var other:Vector2i=b.farm+Vector2i(2,1)
+	var map_point:Vector2=v.map_to_overview(v.loc(other))
+	press(dest,true,true)
+	assert(farmer.waypoints.size()==1 and v.builder_page==2)
+	press(map_point,true)
+	assert(farmer.task=="move" and farmer.goal==other and farmer.waypoints.is_empty())
+	assert(v.builder_page==2 and v.plan_mode)
+	key(KEY_M)
+	await frame()
+	assert(v.action=="move" and hit("place_10").x>=0)
+	press(dest)
+	assert(farmer.goal==a and v.action=="" and v.builder_page==2 and v.plan_mode)
+	key(KEY_M)
+	press(map_point)
+	assert(farmer.goal==other and v.action=="" and v.builder_page==2)
+	key(KEY_M)
+	key(KEY_ESCAPE)
+	assert(v.action=="" and v.builder_page==2 and v.plan_mode)
+	key(KEY_S)
+	assert(farmer.task=="idle" and v.builder_page==2)
+	await frame()
+	press(hit("place_10"))
+	assert(v.special==10 and v.plan_mode)
+	key(KEY_M)
+	press(dest)
+	assert(farmer.task=="move" and v.place<0 and v.special==0 and v.builder_page==2)
+	assert(g.gold==280 and g.wood==210 and g.plans.is_empty())
+	key(KEY_B)
+	assert(not v.builder_page)
+	key(KEY_S)
+	return true
+
 func run():
 	v=preload("res://village.tscn").instantiate()
 	v.saves.enabled=false
@@ -59,6 +108,7 @@ func run():
 			await frame()
 			assert(hit("build").x<0 and hit("assign").x<0)
 		v.selected=[farmer.id]
+		assert(await check_movement(farmer))
 		await frame()
 		press(hit("build"))
 		assert(v.builder_page==1 and v.confirm=="" and not v.paused)
