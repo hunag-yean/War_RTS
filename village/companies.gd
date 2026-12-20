@@ -54,6 +54,8 @@ static func adjust(amount:int,role:int,foe:int)->int:
 	return amount
 const RATE=[5,6,5,5,12,7,8,6,8,5,9,7]
 const TIME=[8,8,7,11,15,10,12,15,11,12,18,14]
+# Slots follow Industry.roles for the selected facility. Remap only at the UI boundary.
+const TRAIN_KEYS:="TASDE"
 const HEIGHT=[56,69,71,88,78,71,73,88,73]
 static func sheet(role:int,red:bool)->int:
 	if not red: return role
@@ -140,6 +142,8 @@ static func hint(g,b,role:int)->String:
 	var cost:Array=g.train_cost(b,role)
 	var effect:String="採集與建造" if b.kind==g.HALL else TIP[role]
 	var text:="%s　%s　%d 金 %d 木　%d 秒"%[label(g,b,role),effect,cost[0],cost[1],duration(g,b,role)]
+	if b.kind!=g.HALL:
+		text+="　生命 %d　基礎攻擊 %d　射程 %d"%[LIFE[role],POWER[role],REACH[role]]
 	var missing:String=g.Industry.need(g,role)
 	if missing: return text+"　需要"+missing
 	if b.queue>=5: return text+"　佇列已滿"

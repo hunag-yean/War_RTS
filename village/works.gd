@@ -29,7 +29,7 @@ func state(g,b)->String:
 	if b.progress<1: return "建造 %d%%"%int(b.progress*100)
 	if b.queue:
 		if g.pop()>g.cap(): return "人口超額"
-		var length:int=g.TIMES[g.WORKER] if b.kind==g.HALL else g.Corps.TIME[b.first_role()]
+		var length:int=g.Corps.duration(g,b,b.first_role())
 		var remaining:int=length-floori(b.trained*.2)
 		return "出口受阻" if b.trained>=length*5 else "剩 %d 秒"%maxi(1,remaining)
 	return "待命"
@@ -58,7 +58,7 @@ func dashboard(v):
 			v.draw_rect(r,v.INK)
 			g.Corps.portrait(v,b,b.recruits[j],r)
 		if b.queue:
-			var length:int=g.TIMES[g.WORKER] if b.kind==g.HALL else g.Corps.TIME[b.first_role()]
+			var length:int=g.Corps.duration(g,b,b.first_role())
 			v.draw_rect(Rect2(520,y+50,47*minf(1,b.trained*.2/length),3),v.MINT)
 			v.button(Rect2(811,y+4,114,44),"退回末位","undo_"+str(b.id))
 		if g.research.busy(b):

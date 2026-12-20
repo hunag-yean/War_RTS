@@ -1,6 +1,16 @@
-# 王國邊境 · 河谷守望 V31.6.3
+# 王國邊境 · 河谷守望 V31.6.4
 
-[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.2](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.2)
+[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.3](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.3)
+
+## V31.6.4　訓練快捷鍵與兵種平衡
+
+選取生產建築後，按 **T、A、S、D、E** 各自訓練對應的一名單位。[訓練表](#兵種生產)列出兩族每一格的預設按鍵。選取部隊時，A 仍為攻擊、S 為停止。狼騎獸欄的巨獸戰士與野性衝鋒已分開顯示。
+
+玩家與 AI 共用兵種的價格、訓練時間、生命和攻擊數值。保留兩族精銳與技能差異。5,088 場固定成本交戰中，王國勝 2,644 場，赤牙勝 2,287 場，平手 157 場。測試只涵蓋小隊戰鬥。
+
+[兩族平衡報告](docs/riverwatch-v31.6.4/Balance.md)　·　[兵種數值](docs/riverwatch-v31.6.4/Units.csv)　·　[單擊傷害](docs/riverwatch-v31.6.4/Damage.csv)　·　[交戰明細](docs/riverwatch-v31.6.4/Matchups.csv)
+
+[王國兵營](docs/riverwatch-v31.6.4/Barracks.png)　·　[赤牙狼騎獸欄](docs/riverwatch-v31.6.4/ClanStable.png)　·　[下方介面](docs/riverwatch-v31.6.4/Compact.png)
 
 ## V31.6.3　在建築直接訓練
 
@@ -60,14 +70,17 @@
 
 選擇一棟生產建築，點一次兵種頭像就加入一名。依序點擊盾衛、弓箭手、盾衛，兵營就會依序訓練這三人。馬廄、修道院與飛艇港有各自的佇列，可以同時生產。
 
-![星鐵王國兵營與五格訓練佇列](docs/riverwatch-v31.3/CrownQueue.png)
+![依序按 T、A、S、D、E 的五格訓練佇列](docs/riverwatch-v31.6.4/Queue.png)
 
-| 類別 | 星鐵王國 | 赤牙氏族 |
-| --- | --- | --- |
-| 步兵 | 兵營　盾衛、弓箭手、長槍兵、皇家弩手、投石車 | 兵營　狂戰士、獵手、獠牙矛兵、嗜血狂戰士、破城戰車 |
-| 騎兵 | 馬廄　騎士、聖騎士 | 狼騎獸欄　狼騎兵、巨獸戰士 |
-| 法術 | 修道院　牧師、法師 | 祭靈殿　薩滿、巫術師 |
-| 空軍 | 飛艇港　王冠飛艇 | 戰艇塢　赤焰戰艇 |
+以下每格依序為星鐵王國／赤牙氏族的單位，空白格以「—」表示。
+
+| 生產建築 | T | A | S | D | E |
+| --- | --- | --- | --- | --- | --- |
+| 城鎮中心／氏族主堡 | 農民／苦工 | — | — | — | — |
+| 兵營 | 盾衛／狂戰士 | 弓箭手／獵手 | 長槍兵／獠牙矛兵 | 投石車／破城戰車 | 皇家弩手／嗜血狂戰士 |
+| 馬廄／狼騎獸欄 | 騎士／狼騎兵 | 聖騎士／巨獸戰士 | — | — | — |
+| 修道院／祭靈殿 | 牧師／薩滿 | 法師／巫術師 | — | — | — |
+| 飛艇港／戰艇塢 | 王冠飛艇／赤焰戰艇 | — | — | — | — |
 
 V31.3 生產系統畫面　[赤牙氏族兵營](docs/riverwatch-v31.3/ClanQueue.png)　·　[生產清單](docs/riverwatch-v31.3/Roster.png)　·　[下方介面](docs/riverwatch-v31.3/Compact.png)　·　[生產總覽](docs/riverwatch-v31.3/Production.png)　·　[王冠飛艇](docs/riverwatch-v31.3/CrownFlight.png)　·　[赤焰戰艇](docs/riverwatch-v31.3/ClanFlight.png)
 
@@ -75,7 +88,7 @@ V31.3 生產系統畫面　[赤牙氏族兵營](docs/riverwatch-v31.3/ClanQueue.
 
 網頁版的一般開局由三名農民[蓋好兵營](docs/riverwatch-v31.3/WebBarracks.png)，再[訓練第一名盾衛](docs/riverwatch-v31.3/WebFirst.png)。
 
-原始碼在 `codex/riverwatch-v31.6.3` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
+原始碼在 `codex/riverwatch-v31.6.4` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
 
 ## 歷史版本
 

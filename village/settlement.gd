@@ -24,15 +24,13 @@ var avoid_bridge:=false
 var dry_graph:Flow
 var dry_fields:Dictionary={}
 const RED_NAMES := ["赤牙主堡","赤牙獸欄","赤牙兵營","金礦","樹木","赤牙苦工","盾衛","赤牙戰士"]
-const RED_COST := [55,10]
-const RED_TIME := 8
 const INVALID := Vector2i(-99,-99)
 enum { HALL, FARM, BARRACKS, MINE, TREE, WORKER, GUARD, RAIDER }
 const NAMES := ["城鎮中心","農舍","兵營","金礦","樹木","農民","王國盾衛","赤牙戰士"]
 const SIZE := [Vector2i(8,5),Vector2i(5,3),Vector2i(6,4),Map.MINE_SIZE,Vector2i(2,2)]
-const COST := [[200,160],[80,65],[140,90],[0,0],[0,0],[55,0],[80,10]]
-const TIMES := [18,9,13,0,0,6,8]
-const HEALTH := [1150,360,670,2200,100,74,160,116]
+const COST := [[200,160],[80,65],[140,90],[0,0],[0,0],[55,0],Corps.PRICE[0]]
+const TIMES := [18,9,13,0,0,6,Corps.TIME[0]]
+const HEALTH := [1150,360,670,2200,100,74,Corps.LIFE[0],Corps.LIFE[0]]
 const RED_ARMY_LIMIT := 9
 const GAME_LIMIT := 100
 var stumps:Dictionary={}
@@ -955,21 +953,21 @@ func red_strategy() -> void:
 	ai.protect_mine(self,outpost)
 	var army:=count(RAIDER,false,true)
 	if pop(true)>=cap(true): return
-	if laborers<(5 if rules.style==1 else (4 if outpost else 3)) and keep.queue==0 and red_gold>=COST[WORKER][0]:
-		red_gold-=COST[WORKER][0]
-		keep.recruits=[0]
-		keep.queue=1
-		return
+	if laborers<(5 if rules.style==1 else (4 if outpost else 3)) and red_recruit(keep,0): return
 	if army>=limit: return
 	var role:int=arena.red_pick(self,ai.recruit_role(self))
-	var producer:Piece=arena.red_ready(self,role)
-	if not producer: return
-	var price:Array=Corps.PRICE[role] if role else RED_COST
-	if red_gold>=price[0] and red_wood>=price[1]:
-		red_gold-=price[0]
-		red_wood-=price[1]
-		producer.recruits=[role]
-		producer.queue=1
+	red_recruit(arena.red_ready(self,role),role)
+
+func red_recruit(producer:Piece,role:int)->bool:
+	if not producer or not producer.red or producer.banner or producer.queue or producer.progress<1: return false
+	if role not in Industry.roles(self,producer) or pop(true)>=cap(true): return false
+	var price:=train_cost(producer,role)
+	if red_gold<price[0] or red_wood<price[1]: return false
+	red_gold-=price[0]
+	red_wood-=price[1]
+	producer.recruits=[role]
+	producer.queue=1
+	return true
 
 func training_exits(b:Piece,role:int)->Array[Vector2i]:
 	if role!=Corps.AIR: return spaces(b.area,true)
@@ -981,7 +979,7 @@ func red_train(b:Piece) -> void:
 	var soldier:=b.kind!=HALL
 	var role:=b.first_role()
 	b.trained+=1
-	if b.trained<(RED_TIME if soldier else TIMES[WORKER])*5: return
+	if b.trained<Corps.duration(self,b,role)*5: return
 	var exits:=training_exits(b,role)
 	if exits.is_empty(): return
 	var a:=add(RAIDER if soldier else WORKER, exits.back(),true)
@@ -1365,7 +1363,7 @@ func train(b: Piece) -> void:
 	var kind:=WORKER if b.kind==HALL else GUARD
 	b.trained+=1
 	var role:=b.first_role()
-	if b.trained < (TIMES[kind] if kind==WORKER else Corps.TIME[role])*5: return
+	if b.trained<Corps.duration(self,b,role)*5: return
 	var exits:=training_exits(b,role)
 	if exits.is_empty(): return
 	var pos: Vector2i=exits.back()
@@ -1513,9 +1511,8 @@ func equip(p:Piece,role:int) -> void:
 		airspace.erase(p.at)
 		occupied[p.at]=p.id
 	p.variant=role
-	if role:
-		p.total=Corps.LIFE[role]
-		p.hp=p.total
+	p.total=Corps.LIFE[role]
+	p.hp=p.total
 
 func heal(p:Piece) -> bool:
 	if p.wait>tick: return false
@@ -1701,6 +1698,10 @@ func fight(p: Piece) -> void:
 		if not target: return_to_post(p)
 	elif p.kind==WORKER:
 		target=closest(p,GUARD if p.red else RAIDER,1)
+	engage(p,target)
+
+# Both controllers use the same movement, weapon timing and damage resolution.
+func engage(p:Piece,target:Piece) -> void:
 	if not target or not can_hit(p,target): return
 	if p.flying() and target.near(p.at)>Corps.REACH[Corps.AIR]:
 		fly(p,target.area.get_center())
@@ -1734,19 +1735,13 @@ func fight(p: Piece) -> void:
 		history.first=true
 		history.mark(self,16,target.at if seen(target) else p.at)
 	var charge:=tick-p.last_strike>12
-	p.wait=tick+(5 if p.kind==GUARD else 6)
 	p.last_strike=tick
 	p.animation=tick+2
-	var damage:=24 if p.kind==GUARD else (14 if p.kind==RAIDER else 6)
-	if target.kind<=BARRACKS: damage+=10
-	# Barracks support defenders near their home base. Field patrols and raiders lose that bonus.
-	if p.kind==RAIDER and p.task not in ["raid","flank","recon","withdraw"] and count(BARRACKS,true,true)>0: damage=22
-	if target.kind==RAIDER and target.task not in ["raid","flank","recon","withdraw"] and count(BARRACKS,true,true)>0:
-		damage=maxi(1,damage-6)
-	# Emit the point of contact, including the nearest edge of a large building.
-	if p.variant:
-		p.wait=tick+Corps.RATE[p.variant]
-		damage=Corps.POWER[p.variant]
+	var soldier:=p.kind>=GUARD
+	p.wait=tick+(Corps.RATE[p.variant] if soldier else 6)
+	var damage:int=Corps.POWER[p.variant] if soldier else 6
+	if p.variant==0 and target.kind<=BARRACKS: damage+=10
+	if soldier:
 		if p.variant==2 and target.kind>=GUARD and target.variant in [3,7]: damage*=2
 		if p.variant==3 and target.kind>=GUARD and target.variant in [1,5,6]: damage+=18
 		if p.variant==4 and target.kind<=BARRACKS:

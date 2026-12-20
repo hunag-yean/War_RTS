@@ -186,13 +186,13 @@ static func production(v,b:S.Piece) -> void:
 		var x:=695+width*i
 		var r:=Rect2(x,622,width-4,81)
 		if r.has_point(v.point): preview_role=role
-		var shortcut:String=v.controls.label("T") if i==0 else ""
+		var shortcut:String=v.controls.label(S.Corps.TRAIN_KEYS[i])
 		var hint:=S.Corps.hint(v.g,b,role)
-		v.button(r,"","role_"+str(role),hint+("　["+shortcut+"]" if shortcut else ""))
+		v.button(r,"","role_"+str(role),hint+"　["+shortcut+"]")
 		S.Corps.portrait(v,b,role,Rect2(r.get_center().x-22,629,44,42))
 		var locked:=S.Industry.need(v.g,role)!=""
 		if locked: v.deck.lock_badge(v,r)
-		if shortcut: v.caption(r.position+Vector2(5,17),shortcut,12,GOLD)
+		v.caption(r.position+Vector2(5,17),shortcut,12,GOLD)
 		v.text(Vector2(x,693),S.Corps.label(v.g,b,role),13,v.MUTED if locked else v.CREAM,width-4)
 	if not b.queue: v.deck.building_details(v,b,true,preview_role)
 	for i in choices.size():

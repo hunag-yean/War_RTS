@@ -637,7 +637,7 @@ func draw_entity(p:Sim.Piece,hot:bool) -> void:
 		var f:=float(p.hp)/p.total
 		if researching: f=g.research.fraction(g,p)
 		elif p.queue:
-			var delay:int=Sim.RED_TIME if p.red and p.kind!=HALL else (Sim.TIMES[WORKER] if p.kind==HALL else Sim.Corps.TIME[p.first_role()])
+			var delay:int=Sim.Corps.duration(g,p,p.first_role())
 			f=float(p.trained)/(5*delay)
 		elif p.progress<1: f=p.progress
 		if refined_art() and p.kind>=WORKER:
@@ -1133,7 +1133,7 @@ func hud_selection() -> void:
 			if p.queue: desc="訓練中"
 			if p.progress<1: desc="施工 %d%%"%floori(p.progress*100)
 		if k==RAIDER:
-			desc="進攻中" if p.task=="raid" else ("駐防中 · 兵營加成" if g.count(BARRACKS,true,true)>0 else "駐防中")
+			desc="進攻中" if p.task=="raid" else "駐防中"
 			if p.task in Sim.Opponent.FIELD: desc="赤牙"+Sim.Opponent.LABEL[p.task]+"中"
 		text(Vector2(306,696),desc,13,RED)
 		text(Vector2(477,654),"赤牙氏族",17,RED)
@@ -1345,7 +1345,7 @@ func modal() -> void:
 			var y:=201+41*(i%6)
 			text(Vector2(left,y),controls.label(controls.BASE[i]),18,GOLD,40)
 			text(Vector2(left+63,y),controls.LABEL[i],17,CREAM)
-		text(Vector2(342,466),"B  建造　 Q／W  建築研發　 Tab  兵種　 F3  總覽　 F4  戰術　 F5  戰報",16,MUTED,596)
+		text(Vector2(342,466),"B  建造　 Q／W  研發　 TASDE  訓練　 Tab  兵種　 F3  總覽　 F4  戰術　 F5  戰報",16,MUTED,596)
 		text(Vector2(342,495),"Ctrl + 1～0  編隊　　Shift + 數字  加選　　空白鍵  受襲地點",15,CREAM,596)
 		button(Rect2(535,516,210,45),"回到村莊","close","",true)
 	else:
@@ -2268,7 +2268,7 @@ func _input(e:InputEvent) -> void:
 			KEY_J:"detour",KEY_N:"new_map",KEY_ENTER:"play",KEY_V:"overview",KEY_HOME:"home",KEY_END:"enemy_base",
 			KEY_X:"assault",KEY_SPACE:"alert_0",KEY_PAUSE:"pause",KEY_F:"workers",KEY_U:"guards",
 			KEY_C:"defend",KEY_S:"stop",KEY_H:"hold",KEY_A:"attack",KEY_P:"patrol",KEY_G:"work",
-			KEY_R:"repair",KEY_M:"move",KEY_T:"train",KEY_B:"build",KEY_DELETE:"demolish"}
+			KEY_R:"repair",KEY_M:"move",KEY_B:"build",KEY_DELETE:"demolish"}
 		var mapped:=controls.remap(e.keycode) if started else int(e.keycode)
 		if builder_page and Builder.available(self):
 			var build_key:=Builder.shortcut(builder_page,mapped)
@@ -2281,9 +2281,19 @@ func _input(e:InputEvent) -> void:
 			var slot:=g.research.KEYS.find(String.chr(mapped))
 			if slot>=0 and slot<options.size(): activate("research_"+str(options[slot]))
 			return
-		if mapped==KEY_K and started and not atlas and selected and g.owns_producer(g.forces.get(selected[0])):
-			activate("portrait")
-			return
+		if started and not atlas and not builder_page and selected and mapped in range(KEY_A,KEY_Z+1):
+			var producer:Sim.Piece=g.forces.get(selected[0])
+			if g.owns_producer(producer):
+				if mapped==KEY_K:
+					activate("portrait")
+					return
+				# Never buy a unit while issuing attack/stop to a mixed control group.
+				var slot:=Sim.Corps.TRAIN_KEYS.find(String.chr(mapped))
+				if slot>=0 and not filtered(GUARD) and not filtered(WORKER):
+					var roles:=Sim.Industry.roles(g,producer)
+					if slot<roles.size() and not (e.ctrl_pressed or e.alt_pressed or e.meta_pressed):
+						activate("role_"+str(roles[slot]))
+					return
 		if keys.has(mapped): activate(keys[mapped])
 	if e is InputEventMouseMotion:
 		cursor_in_window=true

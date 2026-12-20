@@ -2,7 +2,7 @@ extends RefCounted
 ## Two alternating local records. Verify the payload before decoding any values.
 ## The map is deterministic. Only data is stored, never scripts, resources or nodes.
 const S=preload("res://settlement.gd")
-const FORMAT:=15
+const FORMAT:=16
 const CURRENT:="riverwatch_286_"
 const GAME:=["uid","gold","wood","tick","slain","losses","result","formations","recruited",
 	"built","delivered","red_gold","red_wood","red_delivered","red_trained","conquered",
@@ -76,6 +76,9 @@ static func unpack_piece(row:Variant,version:int,side:int) -> S.Piece:
 	if kind==S.FARM and (unit.variant<0 or unit.variant>=S.Industry.NAMES.size()): return null
 	if kind==S.FARM and unit.variant==15: unit.total=820
 	if kind>=S.GUARD and unit.variant: unit.total=S.Corps.LIFE[unit.variant]
+	# Legacy AI infantry had 116 maximum HP. Preserve the fraction still alive.
+	if version<16 and kind==S.RAIDER and unit.variant==0 and unit.hp in range(1,117):
+		unit.hp=roundi(unit.total*unit.hp/116.0)
 	if unit.hp<=0 or unit.hp>unit.total: return null
 	return unit
 
@@ -258,6 +261,11 @@ static func restore(data:Dictionary) -> S:
 		g.record_strength()
 	if not g.field_orders.restore(g,data.get("field_orders",{})): return null
 	if not g.works.restore(g,data.get("works",{}),data.version<13): return null
+	if data.version<16:
+		# AI soldiers used a fixed 8s timer. Migrate work already paid for.
+		for b:S.Piece in g.forces.values():
+			if b.red and b.queue and b.kind!=S.HALL and g.Industry.producer(g,b):
+				b.trained=floori(mini(b.trained,40)*S.Corps.duration(g,b,b.first_role())/8.0)
 	if data.version>=15 and not g.research.restore(g,data.get("research")): return null
 	# Pre-31.1 saves enabled both helpers by default. Do not cancel issued orders.
 	if not data.get("manual",false):

@@ -312,7 +312,7 @@ func building_details(v,b:S.Piece,compact:bool,role:=-1) -> void:
 	if role>=0:
 		var price:=g.train_cost(b,role)
 		var fee:="%d金  %d木  %d秒"%[price[0],price[1],S.Corps.duration(g,b,role)]
-		var prefix:String=v.controls.label("T")+"  " if role==S.Industry.roles(g,b)[0] else ""
+		var prefix:String=v.controls.label(S.Corps.TRAIN_KEYS[S.Industry.roles(g,b).find(role)])+"  "
 		v.caption(Vector2(x,y),prefix+S.Corps.label(g,b,role),13,IVORY)
 		v.caption(Vector2(price_x,y),fee,font_size,BRASS)
 		y+=34
@@ -393,8 +393,9 @@ func commands(v,p:S.Piece) -> void:
 				var available:=S.Industry.roles(v.g,p)
 				for i in available.size(): keys[i]="role_"+str(available[i])
 				if p.queue: keys[5]="refund"
-			if projects and not v.g.research.busy(p):
-				first_project=6 if p.kind==S.BARRACKS else (1 if v.g.owns_producer(p) else 0)
+				# The wolf stable has two recruits plus a research project.
+				if projects: first_project=6 if p.kind==S.BARRACKS else available.size()
+			elif projects: first_project=0
 			if p.kind==S.FARM and p.variant in [12,13] and p.progress>=1: keys[0]="gate"
 	for i in 9:
 		var r:=Rect2(14+80*(i%3),481+75*floori(i/3.),75,69)
@@ -407,7 +408,7 @@ func commands(v,p:S.Piece) -> void:
 			continue
 		var key:String=keys[i]
 		var role:=int(key.get_slice("_",1)) if key.begins_with("role_") else -1
-		var spec:Array=ACTIONS[key] if role<0 else [S.Corps.label(v.g,p,role),"T" if i==0 else "",S.Corps.hint(v.g,p,role)]
+		var spec:Array=ACTIONS[key] if role<0 else [S.Corps.label(v.g,p,role),S.Corps.TRAIN_KEYS[i],S.Corps.hint(v.g,p,role)]
 		var short:String=v.controls.label(spec[1])
 		var hint:String=spec[2]
 		if short: hint+="　["+short+"]"

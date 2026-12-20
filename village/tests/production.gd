@@ -57,6 +57,7 @@ func run():
 	v.saves.enabled=false
 	root.add_child(v)
 	v.set_process(false)
+	v.muted=true
 	v.activate("play")
 	var g:S=v.g
 	g.gold=6000

@@ -112,6 +112,6 @@ func red_pick(g,preferred:int)->int:
 	for id in options:
 		if id<0 or not red_ready(g,id): continue
 		if id>=3 and id!=preferred and g.ai.has_role(g,id): continue
-		var cost:Array=g.Corps.PRICE[id] if id else g.RED_COST
+		var cost:Array=g.Corps.PRICE[id]
 		if g.red_gold>=cost[0] and g.red_wood>=cost[1]: return id
 	return g.red_trained%3
