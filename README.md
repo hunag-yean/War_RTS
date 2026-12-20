@@ -1,6 +1,6 @@
 # 王國邊境 · 河谷守望 V31.5
 
-[Windows 打包操作說明](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.4](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.4)
+[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.4](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.4)
 
 ## 農民建造
 
