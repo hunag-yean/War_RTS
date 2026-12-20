@@ -4,6 +4,10 @@ const S=preload("res://settlement.gd")
 const BASIC=["site0","site1","site2","place_9","place_1","place_2","place_11","build_next","build_back"]
 const ADVANCED=["place_3","place_5","place_4","place_6","place_16","place_15","place_12","place_10","build_back"]
 const ROAD="place_14"
+# Both pages share the same positions. Leave M and S available while browsing.
+const SLOTS="QWEADFZXC"
+const ROAD_KEY="R"
+const PLAN_KEY="P"
 const PURPOSE={
 	"site0":"訓練農民、繳交資源","site1":"人口上限 +6","site2":"訓練步兵與遠程部隊",
 	"place_9":"就近繳交木材","place_1":"解鎖鍛造與高階科技","place_2":"守衛周圍，可升級防禦塔",
@@ -39,6 +43,18 @@ static func title(v,key:String)->String:
 
 static func available(v)->bool:
 	return v.started and not v.atlas and v.g.result=="" and not v.filtered(S.WORKER).is_empty()
+
+static func page_keys(page:int)->Array:
+	return ADVANCED if page==2 else BASIC
+
+# The caller has already applied the player's letter swaps.
+static func shortcut(page:int,mapped:int)->String:
+	if page not in [1,2] or mapped<KEY_A or mapped>KEY_Z: return ""
+	var letter:=String.chr(mapped)
+	if letter==ROAD_KEY: return ROAD
+	if letter==PLAN_KEY: return "plan_mode"
+	var slot:=SLOTS.find(letter)
+	return page_keys(page)[slot] if slot>=0 else ""
 
 static func act(v,key:String):
 	if not available(v): return
@@ -92,7 +108,7 @@ static func icon(v,key:String,r:Rect2):
 	elif variant(key): S.Industry.render(v,variant(key),r)
 	else: v.show_house(kind(key),r,false)
 
-static func cell(v,r:Rect2,key:String):
+static func cell(v,r:Rect2,key:String,letter:String):
 	var hot:=r.has_point(v.point)
 	var active:=key==current(v)
 	var locked:=S.Industry.requirement(v.g,variant(key))!=""
@@ -108,6 +124,9 @@ static func cell(v,r:Rect2,key:String):
 		v.draw_rect(Rect2(c-Vector2(6,0),Vector2(12,9)),GOLD)
 		v.draw_circle(c+Vector2(0,4),1.7,DARK)
 	v.deck.rim(v,r,border)
+	var badge:=Rect2(r.position+Vector2(4,4),Vector2(17,18))
+	v.draw_rect(badge,Color("101618ed"))
+	v.caption(badge.position+Vector2(0,14),letter,14,GREEN if active else GOLD,badge.size.x)
 	v.caption(r.position+Vector2(0,62),title(v,key),14,DIM if locked else (GOLD if hot else LIGHT),75)
 	v.deck.zone(v,r,key)
 
@@ -158,12 +177,14 @@ static func marker(v,area:Rect2,reason:String,queued:bool):
 	v.caption(box.position+Vector2(0,22),label,16,color,width)
 
 static func draw(v,compact:=false):
-	var keys:Array=BASIC if v.builder_page==1 else ADVANCED
+	var keys:=page_keys(v.builder_page)
+	var road_label:String="道路  "+v.controls.label(ROAD_KEY)
+	var plan_label:String="預排  "+v.controls.label(PLAN_KEY)
 	var focus:=current(v)
 	for i in keys.size():
 		var pos:=Vector2(559+i*79,628) if compact else Vector2(14+80*(i%3),481+75*floori(i/3.))
 		var r:=Rect2(pos,Vector2(75,69))
-		cell(v,r,keys[i])
+		cell(v,r,keys[i],v.controls.label(SLOTS[i]))
 		if r.has_point(v.point) and PURPOSE.has(keys[i]): focus=keys[i]
 	var info:=detail(v,focus)
 	var desc:String=PURPOSE.get(focus,"")
@@ -173,8 +194,10 @@ static func draw(v,compact:=false):
 		v.caption(Vector2(326,641),info[1],14,LIGHT)
 		v.caption(Vector2(218,667),info[2],14,info[3])
 		v.caption(Vector2(218,694),desc,14,LIGHT)
-		v.deck.keycap(v,Rect2(461,625,78,32),"道路",ROAD,PURPOSE[ROAD],v.special==14)
-		v.deck.keycap(v,Rect2(461,665,78,32),"取消","build","取消建造")
+		v.deck.keycap(v,Rect2(461,619,78,27),road_label,ROAD,PURPOSE[ROAD],v.special==14)
+		if v.special not in [11,14]:
+			v.deck.keycap(v,Rect2(461,648,78,27),plan_label,"plan_mode","預排工地，動工時扣款",v.plan_mode)
+		v.deck.keycap(v,Rect2(461,677,78,27),"取消  B","build","取消建造")
 		return
 	v.caption(Vector2(18,294),"基礎建築" if v.builder_page==1 else "進階建築",17,GOLD)
 	v.caption(Vector2(125,293),"農民  × %d"%v.filtered(S.WORKER).size(),15,LIGHT,120)
@@ -192,8 +215,8 @@ static func draw(v,compact:=false):
 	if desc: v.caption(Vector2(10,416),desc,14 if desc.length()>14 else 15,LIGHT,244)
 	else:
 		v.caption(Vector2(10,416),"黃金 %d　 木材 %d"%[v.g.gold,v.g.wood],15,GOLD,244)
-	v.deck.keycap(v,Rect2(17,430,109,32),"道路",ROAD,PURPOSE[ROAD],v.special==14)
+	v.deck.keycap(v,Rect2(17,430,109,32),road_label,ROAD,PURPOSE[ROAD],v.special==14)
 	if v.special in [11,14]:
-		v.deck.keycap(v,Rect2(135,430,111,32),"取消放置","build_back")
+		v.deck.keycap(v,Rect2(135,430,111,32),"取消放置  C","build_back")
 	else:
-		v.deck.keycap(v,Rect2(135,430,111,32),"預排  %d / 3"%v.g.plans.size(),"plan_mode","預排工地，動工時扣款",v.plan_mode)
+		v.deck.keycap(v,Rect2(135,430,111,32),plan_label+"  %d / 3"%v.g.plans.size(),"plan_mode","預排工地，動工時扣款",v.plan_mode)

@@ -25,11 +25,64 @@ func press(at:Vector2,right:=false,shift:=false):
 		e.pressed=state
 		v._input(e)
 
-func key(k:int):
+func key(k:int,ctrl:=false,echo:=false):
 	var e:=InputEventKey.new()
 	e.keycode=k
 	e.pressed=true
+	e.ctrl_pressed=ctrl
+	e.echo=echo
 	v._input(e)
+
+func check_shortcuts(farmer:S.Piece)->bool:
+	var g:S=v.g
+	var balance:=Vector2i(g.gold,g.wood)
+	key(KEY_E)
+	assert(v.place<0 and not v.builder_page)
+	key(KEY_B)
+	key(KEY_E,true)
+	key(KEY_E,false,true)
+	assert(v.place<0 and v.builder_page==1)
+	key(KEY_W)
+	assert(B.current(v)=="site1")
+	key(KEY_Z)
+	assert(v.place<0 and v.builder_page==1)
+	key(KEY_X)
+	key(KEY_Q)
+	assert(v.place<0 and v.builder_page==2)
+	key(KEY_C)
+	assert(v.builder_page==1)
+	g.tech[0]=true
+	g.tech[3]=true
+	for page in [1,2]:
+		if page==2: key(KEY_X)
+		var entries:Array=B.BASIC if page==1 else B.ADVANCED
+		for i in entries.size():
+			if not B.PURPOSE.has(entries[i]): continue
+			key("QWEADFZXC".unicode_at(i))
+			assert(v.builder_page==page and B.current(v)==entries[i])
+			assert(v.selected==[farmer.id] and farmer.task=="idle")
+	key(KEY_P)
+	assert(v.plan_mode and v.special==10)
+	key(KEY_R)
+	assert(v.special==14 and not v.plan_mode)
+	key(KEY_C)
+	assert(v.place<0 and not v.builder_page)
+	g.tech[0]=false
+	g.tech[3]=false
+	# A swapped command letter must match the badge without stealing Stop.
+	var original:String=v.controls.keys
+	v.controls.keys=v.controls.BASE.replace("F","_").replace("S","F").replace("_","S")
+	key(KEY_B)
+	key(KEY_S)
+	assert(v.special==2)
+	key(KEY_F)
+	assert(v.place<0 and v.builder_page==1)
+	v.controls.keys=original
+	key(KEY_4,true)
+	assert(v.members(KEY_4)==[farmer.id] and not v.builder_page)
+	v.groups.erase(KEY_4)
+	assert(balance==Vector2i(g.gold,g.wood) and g.plans.is_empty() and farmer.task=="idle")
+	return true
 
 func check_movement(farmer:S.Piece)->bool:
 	var g:S=v.g
@@ -108,6 +161,7 @@ func run():
 			await frame()
 			assert(hit("build").x<0 and hit("assign").x<0)
 		v.selected=[farmer.id]
+		assert(check_shortcuts(farmer))
 		assert(await check_movement(farmer))
 		await frame()
 		press(hit("build"))
@@ -149,7 +203,7 @@ func run():
 		assert(not v.builder_page and v.place<0 and farmer.task=="idle")
 		key(KEY_B)
 		await frame()
-		press(hit("site2"))
+		key(KEY_E)
 		g.gold=0
 		assert(B.problem(v,b.camp,false)=="資源不足" and B.problem(v,b.camp,true)=="")
 		press(good)
@@ -182,5 +236,5 @@ func run():
 		v.selected=[]
 		v._process(.25)
 		assert(not v.builder_page)
-	print("Live palettes, locked sites, no dispatch, cost, cancellation, construction, delivery and planning PASS")
+	print("Both palettes, slot keys, remapping, locks, movement, construction, delivery and planning PASS")
 	quit()

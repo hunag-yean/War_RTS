@@ -2268,6 +2268,12 @@ func _input(e:InputEvent) -> void:
 			KEY_C:"defend",KEY_S:"stop",KEY_H:"hold",KEY_A:"attack",KEY_P:"patrol",KEY_G:"work",
 			KEY_R:"repair",KEY_M:"move",KEY_K:"corps",KEY_T:"train",KEY_B:"build",KEY_DELETE:"demolish"}
 		var mapped:=controls.remap(e.keycode) if started else int(e.keycode)
+		if builder_page and Builder.available(self):
+			var build_key:=Builder.shortcut(builder_page,mapped)
+			if build_key!="":
+				if not (e.ctrl_pressed or e.alt_pressed or e.meta_pressed):
+					activate(build_key)
+				return
 		if keys.has(mapped): activate(keys[mapped])
 	if e is InputEventMouseMotion:
 		cursor_in_window=true

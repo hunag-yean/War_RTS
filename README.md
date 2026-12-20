@@ -1,6 +1,14 @@
-# 王國邊境 · 河谷守望 V31.6
+# 王國邊境 · 河谷守望 V31.6.1
 
-[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.5](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.5)
+[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6)
+
+## V31.6.1　建築快捷鍵
+
+選取農民或苦工，按 **B** 打開選單，再按圖示左上角的字母選建築。按 **B → W** 選農舍，**B → E** 選兵營，**B → X → Q** 選馬廄或狼騎獸欄。最後在地圖上點選位置。
+
+[基礎建築](docs/riverwatch-v31.6.1/Basic.png)　·　[王國進階](docs/riverwatch-v31.6.1/Advanced.png)　·　[氏族進階](docs/riverwatch-v31.6.1/ClanAdvanced.png)　·　[F2 下方介面](docs/riverwatch-v31.6.1/Compact.png)　·　[快捷鍵表](village/README.md#農民建造)
+
+![用 B 和 E 選取兵營後的放置預覽](docs/riverwatch-v31.6.1/Ready.png)
 
 ## V31.6　主堡戰與林地攻防
 
@@ -49,7 +57,7 @@ V31.3 生產系統畫面　[赤牙氏族兵營](docs/riverwatch-v31.3/ClanQueue.
 
 網頁版的一般開局由三名農民[蓋好兵營](docs/riverwatch-v31.3/WebBarracks.png)，再[訓練第一名盾衛](docs/riverwatch-v31.3/WebFirst.png)。
 
-原始碼在 `codex/riverwatch-v31.6` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
+原始碼在 `codex/riverwatch-v31.6.1` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
 
 ## 歷史版本
 
