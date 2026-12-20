@@ -583,6 +583,10 @@ func train_payment(b:Piece,m:int,role:int)->void:
 	gold-=m*price[0]
 	wood-=m*price[1]
 
+func own_unit(id:int)->bool:
+	var p:Piece=forces.get(id)
+	return p and not p.red and not p.banner
+
 func owns_producer(b:Piece)->bool:
 	return b and forces.get(b.id)==b and not b.red and not b.banner and b.progress>=1 and Industry.producer(self,b)
 

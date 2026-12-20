@@ -13,9 +13,9 @@ func check(ok:bool,label:String) -> void:
 func _initialize() -> void:
 	call_deferred("run")
 
-func tab(v) -> void:
+func report_key(v) -> void:
 	var key:=InputEventKey.new()
-	key.keycode=KEY_TAB
+	key.keycode=KEY_F5
 	key.pressed=true
 	v._input(key)
 
@@ -32,7 +32,7 @@ func run() -> void:
 	for i in 90: v._process(.2)
 	check(g.delivered_gold>0 and g.delivered>g.delivered_gold,"separate gold and lumber")
 	var now:=g.tick
-	tab(v)
+	report_key(v)
 	for i in 10: v._process(.2)
 	check(g.tick==now and v.confirm=="report","freeze the simulation")
 	await process_frame
@@ -42,7 +42,7 @@ func run() -> void:
 	await process_frame
 	check(v.show_income and g.income_history.size()>0,"income chart")
 	v.activate("trend")
-	tab(v)
+	report_key(v)
 	v._process(.2)
 	check(g.tick==now+1,"resume")
 	v.activate("pause")

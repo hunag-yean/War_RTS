@@ -1,7 +1,7 @@
 extends RefCounted
-const BASE="FGIMSAUDECTK"
-const LABEL=["農民","軍隊","閒置農民","移動","停止","攻擊","巡邏","駐守","工作","回防","訓練","兵種"]
-const FREE="FGIMSAUDECTK"
+const BASE="FUIMSAPHGRTK"
+const LABEL=["農民","軍隊","閒置農民","移動","停止","攻擊","巡邏","駐守","採集","維修","訓練","兵種"]
+const FREE=BASE
 var keys:=BASE
 var target:=-1
 var path:="user://battle_keys.cfg"

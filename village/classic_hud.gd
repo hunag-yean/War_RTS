@@ -90,9 +90,9 @@ func menu(v) -> void:
 	v.text(Vector2(412,145),"遊戲選單",24,BRASS,456)
 	keycap(v,Rect2(438,159,404,35),"自訂快捷鍵","bindings")
 	var actions:=[
-		["玩法　H","help"],["戰報　Tab","report"],["開啟音效" if v.muted else "關閉音效","sound"],
-		["速度　×2" if v.speed==1 else "速度　×1","speed"],["關閉特效　P" if v.enhanced else "開啟特效　P","effects"],["切回舊介面　F2","layout"],
-		["練習不存檔" if v.g.rules.practice else "立即存檔","save"],["返回主城　Home","home"],["重新開局　R","restart"],["戰役地圖" if v.g.rules.mission else "更換地圖　N","new_map"]]
+		["玩法　F1","help"],["戰報　F5","report"],["開啟音效" if v.muted else "關閉音效","sound"],
+		["速度　×2" if v.speed==1 else "速度　×1","speed"],["關閉特效" if v.enhanced else "開啟特效","effects"],["切回舊介面　F2","layout"],
+		["練習不存檔" if v.g.rules.practice else "立即存檔","save"],["返回主城　Home","home"],["重新開局","restart"],["戰役地圖" if v.g.rules.mission else "更換地圖　N","new_map"]]
 	for i in actions.size():
 		keycap(v,Rect2(438+i%2*208,208+floori(i/2.)*56,196,44),actions[i][0],actions[i][1],"",false,16)
 	for i in 3:
@@ -100,7 +100,7 @@ func menu(v) -> void:
 		var title:String=["配樂 F6","環境 F7","回應 F8"][i]
 		keycap(v,Rect2(438+137*i,501,130,44),title,option,"",v.audio.get(option),15)
 	keycap(v,Rect2(438,554,196,42),"戰役存檔與地圖" if v.g.rules.mission else "存檔與讀檔","records")
-	keycap(v,Rect2(646,554,196,42),"主選單　F10","main_menu")
+	keycap(v,Rect2(646,554,196,42),"主選單","main_menu")
 	keycap(v,Rect2(438,610,404,48),"回到戰場　Esc","close","",true,17)
 
 func portrait(v,p:S.Piece,r:Rect2) -> void:
@@ -167,8 +167,8 @@ func info(v,p:S.Piece) -> void:
 	if p.red:
 		v.caption(Vector2(0,415),"視野內戰士　%d 名"%v.visible_count(S.RAIDER),15,IVORY,264)
 	elif k==S.GUARD:
-		keycap(v,Rect2(680,674,100,33),"姿態 "+S.Corps.MIND[p.stance],"mind","對選取的部隊切換防禦、主動追擊或固守")
-		keycap(v,Rect2(789,674,100,33),"優先 "+S.Corps.AIM[p.priority],"aim","自動迎敵時優先攻擊最近、殘血、遠程或建築")
+		keycap(v,Rect2(564,674,100,33),"姿態 "+S.Corps.MIND[p.stance],"mind","對選取的部隊切換防禦、主動追擊或固守")
+		keycap(v,Rect2(672,674,100,33),"優先 "+S.Corps.AIM[p.priority],"aim","自動迎敵時優先攻擊最近、殘血、遠程或建築")
 		zone(v,Rect2(105,335,144,29),"info","%s　%s　有效射程 %d～%d"%[S.Corps.PROTECTION[p.variant],S.Corps.ATTACK[p.variant],maxi(1,S.Corps.MINIMUM[p.variant]),S.Corps.REACH[p.variant]])
 		v.caption(Vector2(103,362),"攻擊 %d　射程 %d"%[S.Corps.POWER[p.variant],S.Corps.REACH[p.variant]],14,IVORY,146)
 		var roles:={}
@@ -276,7 +276,7 @@ func glyph(v,key:String,at:Vector2,p:S.Piece) -> void:
 		"fell":
 			v.show_tree(1,dest)
 			v.icon("work",at+Vector2(8,5))
-		"plan_mode": v.icon("build",at)
+		"plan_mode","repair": v.icon("build",at)
 		"overview","help": v.icon("star",at)
 		_: v.icon(key,at)
 
@@ -284,13 +284,13 @@ const ACTIONS:={
 	"gate":["開關門","","切換城門，開啟後雙方都可通行"],
 	"move":["移動","M","移動"],
 	"stop":["停止","S","停止目前行動"],"attack":["攻擊","A","沿路迎敵或集火"],
-	"patrol":["巡邏","U","指定終點，來回巡邏"],"hold":["駐守","D","留在原地防禦"],
+	"patrol":["巡邏","P","指定終點，來回巡邏"],"hold":["駐守","H","留在原地防禦"],
 	"defend":["回防","C","回到主城前方集結"],"split":["分兵","Z","兩隊搶烽火臺，一隊守家"],
 	"supply":["補給","Y","派盾衛前往補給車"],"assault":["進軍","X","尋找並進攻赤牙主堡"],
-	"follow":["跟隨","","跟隨進攻中的盾衛"],"workers":["農民","F","選取所有農民"],"guards":["盾衛","G","選取所有盾衛"],
+	"follow":["跟隨","","跟隨進攻中的盾衛"],"workers":["農民","F","選取所有農民"],"guards":["軍隊","U","選取所有部隊"],
 	"fell":["單棵","","只砍指定樹木，送回後待命"],
-	"work":["工作","E","採集、施工或維修"],
-	"site1":["農舍","1","增加人口上限"],"site2":["兵營","2","訓練盾衛"],"site0":["主城","3","城鎮中心"],
+	"work":["採集","G","採集金礦或木材"],"repair":["維修","R","維修或接手工地"],"build":["建造","B","建造房屋與工事"],
+	"site1":["農舍","","增加人口上限"],"site2":["兵營","","訓練盾衛"],"site0":["主城","","城鎮中心"],
 	"plan_mode":["預排","","切換預排模式，最多預排三座建築"],
 	"idle":["閒置","I","找下一名閒置農民"],"home":["主城","","定位我方主城"],
 	"industry":["工坊","O","建築與科技"],"tower_7":["箭塔","","95 金 55 木"],"tower_8":["砲塔","","140 金 95 木"],"corps":["生產","K","查看兵種與佇列"],
@@ -308,7 +308,7 @@ func commands(v,p:S.Piece) -> void:
 			if v.g.conquered: keys=keys.slice(0,6)
 			elif not v.marching().is_empty(): keys[7]="follow"
 		elif p.kind==S.WORKER:
-			keys=["move","stop","work","site1","site2","site0","plan_mode","industry","fell"]
+			keys=["move","attack","stop","work","repair","hold","build","plan_mode","fell"]
 		else:
 			keys=["","","","","","","","","demolish"]
 			if v.g.owns_producer(p):
@@ -407,7 +407,7 @@ func resources(v) -> void:
 	if remaining: title+=" %d"%ceili((effect if effect else remaining)*.2)
 	keycap(v,Rect2(895,6,72,29),title,"power",g.field_orders.BENEFITS[int(g.rules.clan)][int(g.field_orders.alternate)]+"　8 秒／冷卻 45 秒　F4 切換",effect>0)
 	v.caption(Vector2(976,26),v.clock_text(g.tick),16,IVORY)
-	keycap(v,Rect2(1051,6,66,29),"戰報","report","Tab　查看這一局的戰報")
+	keycap(v,Rect2(1051,6,66,29),"戰報","report","F5　查看這一局的戰報")
 	keycap(v,Rect2(1126,6,66,29),"× 2" if v.speed>1 else "× 1","speed","切換速度",v.speed>1)
 	keycap(v,Rect2(1201,6,67,29),"靜音" if v.muted else "音效","sound","切換遊戲音效",v.muted)
 	if v.saves.problem: v.caption(Vector2(280,26),"無法自動存檔",15,v.RED)
@@ -425,25 +425,26 @@ func objectives(v) -> void:
 func draw(v) -> void:
 	boards(v)
 	keycap(v,Rect2(12,5,74,27),"選單","menu","存檔、音效、玩法與介面")
-	keycap(v,Rect2(94,5,74,27),"繼續" if v.paused else "暫停","pause","空白鍵暫停或繼續",v.paused)
+	keycap(v,Rect2(94,5,74,27),"繼續" if v.paused else "暫停","pause","Pause 暫停或繼續",v.paused)
 	keycap(v,Rect2(176,5,76,27),"全圖 V","overview","查看整張地圖")
 	v.hud_map()
 	rim(v,v.MAP.grow(2),BRASS)
 	keycap(v,Rect2(15,237,73,27),"農民 "+v.controls.label("F"),"workers","全選農民")
-	keycap(v,Rect2(95,237,73,27),"軍隊 "+v.controls.label("G"),"guards","全選部隊")
+	keycap(v,Rect2(95,237,73,27),"軍隊 "+v.controls.label("U"),"guards","全選部隊")
 	keycap(v,Rect2(175,237,74,27),"閒置 %d"%v.g.jobs().idle.size(),"idle","I　定位閒置農民")
 	objectives(v)
 	var p:S.Piece=v.g.things.get(v.selected[0]) if not v.selected.is_empty() else null
 	info(v,p)
 	commands(v,p)
 	resources(v)
-	for i in 6:
-		var team:Array=v.members(KEY_4+i)
-		var slot:=Rect2(900+i*42,674,36,33)
-		var hint:="編隊 %d"%(i+4) if team.is_empty() else "編隊 %d　·　定位"%(i+4)
-		keycap(v,slot,str(i+4) if team.is_empty() else "","squad_"+str(i+4),hint,not team.is_empty() and team==v.selected)
+	for i in v.GROUP_DIGITS.size():
+		var digit:int=v.GROUP_DIGITS[i]
+		var team:Array=v.members(KEY_0+digit)
+		var slot:=Rect2(783+i*37,674,36,33)
+		var hint:="編隊 %d　Ctrl + %d"%[digit,digit] if team.is_empty() else "編隊 %d　連按兩次定位"%digit
+		keycap(v,slot,str(digit) if team.is_empty() else "","squad_"+str(digit),hint,not team.is_empty() and team==v.selected)
 		if not team.is_empty():
-			v.caption(slot.position+Vector2(2,11),str(i+4),10,BRASS)
+			v.caption(slot.position+Vector2(2,11),str(digit),10,BRASS)
 			v.caption(slot.position+Vector2(0,23),str(team.size()),14,IVORY,36)
 			var current:=0
 			var total:=0

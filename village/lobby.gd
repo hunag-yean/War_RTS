@@ -98,7 +98,7 @@ func draw(v):
 		for i in items.size():
 			var row:Array=items[i]
 			v.button(Rect2(457,top+(45 if v.pending_save else 51)*i,366,41),row[0],"title_"+row[1],"",i==0,19)
-		v.caption(Vector2(0,681),"V31.3.1　·　單人即時戰略",15,v.CREAM,1280)
+		v.caption(Vector2(0,681),"V31.4　·　單人即時戰略",15,v.CREAM,1280)
 		return
 	v.draw_rect(Rect2(0,0,1280,720),Color("0611278a"))
 	v.panel(Rect2(282,91,716,538),Color("0c192af8"),v.GOLD,12)
@@ -112,7 +112,7 @@ func draw(v):
 			v.text(Vector2(704,y+27),str(v.get(key))+"%",18,v.MINT,107)
 			v.button(Rect2(819,y,49,40),"＋","fast_"+key)
 		v.button(Rect2(359,323,509,37),"隊形落點預覽　"+("開啟" if v.show_guide else "關閉"),"toggle_slots","",v.show_guide)
-		v.text(Vector2(282,423),"編隊  4 – 9　　　追加路線  Shift",17,v.MUTED,716)
+		v.text(Vector2(282,423),"編隊  Ctrl + 1 – 0　　　追加路線  Shift",17,v.MUTED,716)
 		v.text(Vector2(282,466),"框選農民與軍隊  Alt　　　同類單位  Ctrl",17,v.MUTED,716)
 	elif page=="volume":
 		v.text(Vector2(282,150),"音量設定",27,v.GOLD,716)

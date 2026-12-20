@@ -33,14 +33,14 @@ func run() -> void:
 	var lead:S.Piece=g.things[team[0]]
 	v.selected=team.duplicate()
 	v.activate("squad_4")
-	key(v,KEY_G)
+	key(v,KEY_U)
 	key(v,KEY_4)
 	check(v.selected==team,"click group, recall by number")
 	v.following=true
 	key(v,KEY_4)
 	check(not v.following,"second press focuses")
-	key(v,KEY_5,true)
-	check(v.members(KEY_5)==team,"browser safe group key")
+	v.group_input(KEY_5,true,false,false)
+	check(v.members(KEY_5)==team,"control group key")
 	var old:Array=v.members(KEY_4)
 	v.selected=[g.find_red(S.HALL).id]
 	key(v,KEY_4,true)
@@ -104,7 +104,7 @@ func run() -> void:
 		reload.step()
 	check(not g.things.has(foe.id) and lead.at==endpoint and lead.task=="idle","resume after skirmish")
 	check(Save.fields(lead,Save.PIECE)==Save.fields(reload.things[lead.id],Save.PIECE),"restore order after combat")
-	key(v,KEY_U)
+	key(v,KEY_P)
 	v.point=v.map_to_overview(v.loc(origin))
 	v.activate("map")
 	check(lead.task=="patrol" and lead.goal==origin,"minimap patrol")

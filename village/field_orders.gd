@@ -158,12 +158,13 @@ func pace(troops:Array)->int:
 	if troops.all(func(p):return p.variant in [3,7]): return 0
 	return 1
 
-func protect(g,ids:Array,mark)->int:
+func protect(g,ids:Array,mark,include_workers:=false)->int:
 	if not mark or mark.red or mark.banner or not g.forces.has(mark.id): return 0
 	var count:=0
 	for id in ids:
 		var p=g.forces.get(id)
-		if not p or p.red or p.banner or p.kind!=g.GUARD or p==mark: continue
+		if not p or p.red or p.banner or p==mark: continue
+		if p.kind!=g.GUARD and not (include_workers and p.kind==g.WORKER): continue
 		p.stop()
 		p.task="escort"
 		p.escort=mark.id
@@ -178,13 +179,16 @@ func cover(g,p):
 		return null
 	var distance:int=mark.near(p.at)
 	p.home=mark.area.get_center()
+	if p.kind==g.WORKER:
+		if distance>2: g.approach(p,mark)
+		return null
 	var leash:int=4 if p.leash<0 else p.leash
 	var reach:int=g.Corps.REACH[p.variant]
 	if distance<=maxi(4,leash+2):
 		var best=null
 		var nearest:=999
 		for enemy in g.forces.values():
-			if not enemy.red or enemy.kind!=g.RAIDER: continue
+			if not enemy.red or enemy.kind!=g.RAIDER or not g.can_hit(p,enemy): continue
 			var gap:int=enemy.near(p.at)
 			if gap>=nearest or (gap>reach and mark.near(enemy.at)>leash) or not g.seen(enemy): continue
 			nearest=gap

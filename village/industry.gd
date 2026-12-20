@@ -142,8 +142,7 @@ static func act(v,key:String):
 		if id in [3,4,5] and not g.tech[0]:
 			g.alert("需要先升級要塞")
 			return
-		if v.filtered(g.WORKER).is_empty(): v.selected=v.ids(g.WORKER).slice(0,1)
-		if v.selected.is_empty():
+		if v.filtered(g.WORKER).is_empty():
 			g.alert("沒有農民")
 			return
 		v.place=g.FARM
@@ -187,8 +186,10 @@ static func panel(v):
 		v.button(Rect2(779,y,340,55),"","research_"+str(i),"",g.tech[i])
 		v.text(Vector2(779,y+22),(CLAN_TECH if g.rules.clan else RESEARCH)[i],17,v.CREAM,340)
 		v.text(Vector2(779,y+44),"已完成" if g.tech[i] else ("%d 金　%d 木"%FEES[i])+"　"+req,14,v.MINT if g.tech[i] else v.GOLD,340)
-	v.button(Rect2(155,592,462,48),"鋪設道路　拖曳 · 每格 2 木","place_14")
-	v.button(Rect2(628,592,491,48),"返回戰場　Esc","close")
+	for kind in [g.HALL,g.FARM,g.BARRACKS]:
+		v.button(Rect2(155+kind*164,592,156,48),g.NAMES[kind],"site"+str(kind),v.costs(kind))
+	v.button(Rect2(647,592,210,48),"道路　每格 2 木","place_14")
+	v.button(Rect2(865,592,254,48),"返回戰場　Esc","close")
 
 static func tower(g,p):
 	if p.variant==15 and p.progress>=1 and p.wait<=g.tick:

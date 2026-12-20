@@ -97,6 +97,13 @@ var dispatch=preload("res://dispatch.gd").new()
 var production_page:=0
 var down_line:=false
 var groups:={}
+const GROUP_DIGITS:=[1,2,3,4,5,6,7,8,9,0]
+var previous_group:=-1
+var group_time:=0
+var cycle_source:Array=[]
+var cycle_view:Array=[]
+var cycle_index:=-1
+var cursor_in_window:=false
 var elapsed:=0.0
 var speed:=1.0
 var paused:=false
@@ -133,6 +140,8 @@ var display_origin:=Vector2.ZERO
 var duel=preload("res://duel.gd").new()
 
 func _ready() -> void:
+	get_window().mouse_exited.connect(func(): cursor_in_window=false)
+	get_window().focus_exited.connect(func(): cursor_in_window=false)
 	light_mask=0
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	field.z_index=-2
@@ -234,6 +243,10 @@ func restart(number:=Sim.Map.DEMO,restored:Sim=null,options:Sim.Rules=null,level
 	fx.clear()
 	selected=[]
 	groups.clear()
+	previous_group=-1
+	cycle_source=[]
+	cycle_view=[]
+	cycle_index=-1
 	elapsed=0
 	paused=false
 	help=false
@@ -253,6 +266,16 @@ func layout(use_deck:bool) -> void:
 	FIELD=Rect2(264,0,1016,720) if classic else Rect2(0,50,1280,508)
 	MAP=Rect2(20,48,224,168) if classic else Rect2(34,609,128,96)
 
+func edge_scroll(at:Vector2)->Vector2:
+	if not Rect2(Vector2.ZERO,VIEW).has_point(at) or down or pan or minimap_drag: return Vector2.ZERO
+	var edge:=9.0
+	var direction:=Vector2(int(at.x>=VIEW.x-edge)-int(at.x<edge),int(at.y>=VIEW.y-edge)-int(at.y<edge))
+	if direction==Vector2.ZERO: return direction
+	# Keep buttons at the rim usable without moving the camera under them.
+	for zone in zones:
+		if zone[0].has_point(at): return Vector2.ZERO
+	return direction.normalized()
+
 func _process(dt: float) -> void:
 	if lobby.page!="":
 		queue_redraw()
@@ -261,6 +284,8 @@ func _process(dt: float) -> void:
 	var delta:=0.0
 	if not atlas and not help and confirm=="" and g.result=="" and not pan and not minimap_drag:
 		var direction:=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
+		if direction==Vector2.ZERO and cursor_in_window and get_window().has_focus() and not paused:
+			direction=edge_scroll(point)
 		if direction!=Vector2.ZERO:
 			following=false
 			offset-=direction*dt*6.8*drag_speed
@@ -1080,7 +1105,7 @@ func hud_selection() -> void:
 		text(Vector2(224,652),"河谷守望",22,GOLD)
 		text(Vector2(224,685),"農民 %d　　軍隊 %d　　探索 %d%%"%[g.count(WORKER),g.count(GUARD),g.sight.percent()],16,MUTED)
 		button(Rect2(700,635,146,54),"選擇農民  F","workers")
-		button(Rect2(854,635,146,54),"全體盾衛  G","guards")
+		button(Rect2(854,635,146,54),"全體軍隊  U","guards")
 		return
 	var p:Sim.Piece=g.things[selected[0]]
 	var k:=p.kind
@@ -1155,10 +1180,10 @@ func hud_selection() -> void:
 			text(Vector2(479,649),"生產　%d / 5　%s"%[p.queue,g.works.state(g,p)],14,CREAM)
 			Sim.Corps.queue_strip(self,p,Vector2(477,660),36)
 	if work:
-		building_btn(696,FARM,"1")
-		building_btn(851,BARRACKS,"2")
-		building_btn(1006,HALL,"3")
-		button(Rect2(1160,624,108,36),"採集  E","work","採集或維修",action=="work")
+		building_btn(696,FARM,"")
+		building_btn(851,BARRACKS,"")
+		building_btn(1006,HALL,"")
+		button(Rect2(1160,624,108,36),"採集  G","work","採集或維修",action=="work")
 		button(Rect2(1160,666,108,36),"單棵伐木","fell","只砍指定樹木，送回後待命",action=="fell")
 	elif guard:
 		panel(Rect2(699,618,202,90),Color("0c1b2be0"))
@@ -1173,11 +1198,11 @@ func hud_selection() -> void:
 				if i==2: delta=Vector2((j-2.5)*7.5,absf(j-2.5)*8-9)
 				draw_circle(r.get_center()+delta,2.9,CREAM)
 		button(Rect2(914,620,153,40),"沿路迎敵  A","attack","沿路迎敵或集火",action=="attack",16)
-		button(Rect2(1078,620,179,40),"來回巡邏  U","patrol","來回巡邏",action=="patrol",16)
+		button(Rect2(1078,620,179,40),"來回巡邏  P","patrol","來回巡邏",action=="patrol",16)
 		button(Rect2(914,666,153,40),"回防主城  C","defend","讓選取的盾衛回主城前線",false,16)
 		if not g.conquered:
 			button(Rect2(1078,666,179,40),"進攻主堡  X" if g.keep_found else "尋找敵營  X","assault","盾衛前往敵營，沿路迎敵")
-		else: button(Rect2(1078,666,179,40),"建造兵營  B","barracks")
+		else: button(Rect2(1078,666,179,40),"駐守  H","hold")
 	elif k<=BARRACKS:
 		if g.owns_producer(p):
 			CommandHud.production(self,p)
@@ -1212,7 +1237,7 @@ func battle_status() -> String:
 			if reason!="": return reason
 		return build_hint()
 	if action.begins_with("wing_"): return Sim.Coalition.CALLS[int(action.right(1))]
-	if action!="": return {"escort":"護衛","retreat":"撤退","move":"移動","attack":"攻擊","work":"工作","fell":"單棵伐木","patrol":"巡邏"}.get(action,"")
+	if action!="": return {"escort":"護衛","retreat":"撤退","move":"移動","attack":"攻擊","work":"採集","repair":"維修","fell":"單棵伐木","patrol":"巡邏"}.get(action,"")
 	return g.note if g.tick<g.note_time else ""
 
 func hud() -> void:
@@ -1231,7 +1256,7 @@ func hud() -> void:
 		text(Vector2(170,588),"%d%%"%g.sight.percent(),15,MUTED,70)
 	if g.land.bridge.has_area():
 		button(Rect2(248,565,117,35),"只走陸路 J" if g.avoid_bridge else "允許過橋 J","detour","切換過橋或繞行，適用全體我軍",g.avoid_bridge,14)
-	button(Rect2(910,565,91,35),"特效 P","effects","切換動態水面、燈光、骨骼與命中特效",enhanced,15)
+	button(Rect2(910,565,91,35),"特效","effects","切換動態水面、燈光、骨骼與命中特效",enhanced,15)
 	button(Rect2(1009,565,90,35),"左欄 F2","layout","切換左側指令欄",false,15)
 	button(Rect2(1107,565,154,35),"隨機換圖  N","new_map","目前地圖 %05d　·　換圖會結束本局"%g.land.number)
 	icon("star",Vector2(29,24))
@@ -1254,17 +1279,17 @@ func hud() -> void:
 		if not g.rules.practice and not g.rules.mission:
 			button(Rect2(655,7,119,36),"野外爭奪","toggle_front","烽火臺與補給",front_open)
 	button(Rect2(798,7,75,36),"×%d"%int(speed),"speed","遊戲速度")
-	button(Rect2(881,7,84,36),"繼續" if paused else "暫停","pause","空白鍵")
+	button(Rect2(881,7,84,36),"繼續" if paused else "暫停","pause","Pause")
 	button(Rect2(973,7,79,36),"靜音" if muted else "音效","sound","切換音效")
 	button(Rect2(1060,7,90,36),"玩法  ?","help")
 	button(Rect2(1158,7,107,36),"重新開始","restart")
 	for i in 6:
 		var key:String=["move","attack","hold","stop","build","work"][i]
 		var r:=Rect2(12,79+i*61,54,54)
-		button(r,"",key,["移動 M","沿路迎敵或集火 A","原地防禦 D","停止 S","建造 · 選取農民 F","採集或維修 E"][i],action==key)
+		button(r,"",key,["移動 M","沿路迎敵或集火 A","原地防禦 H","停止 S","建造 B","採集 G"][i],action==key)
 		icon(key,r.get_center())
 	button(Rect2(12,455,55,41),"農民","workers","F · 全選農民",false,14)
-	button(Rect2(12,504,55,41),"盾衛","guards","G · 全選盾衛",false,14)
+	button(Rect2(12,504,55,41),"盾衛","guards","U · 全選部隊",false,14)
 	hud_map()
 	hud_selection()
 	if front_open and not g.conquered and not g.rules.practice and not g.rules.mission: FrontView.hud(self)
@@ -1348,7 +1373,8 @@ func modal() -> void:
 			var y:=201+41*(i%6)
 			text(Vector2(left,y),controls.label(controls.BASE[i]),18,GOLD,40)
 			text(Vector2(left+63,y),controls.LABEL[i],17,CREAM)
-		text(Vector2(342,466),"Tab  戰報　　　F2  介面　　　F3  生產　　　F4  戰術",16,MUTED,596)
+		text(Vector2(342,466),"B  建造　 Tab  兵種　 F3  生產　 F4  戰術　 F5  戰報",16,MUTED,596)
+		text(Vector2(342,495),"Ctrl + 1～0  編隊　　Shift + 數字  加選　　空白鍵  受襲地點",15,CREAM,596)
 		button(Rect2(535,516,210,45),"回到村莊","close","",true)
 	else:
 		var title:="重新開始？" if confirm=="restart" else "確定拆除這棟建築？"
@@ -1495,6 +1521,7 @@ func _draw() -> void:
 func intent()->String:
 	if place>=0: return "建造"
 	if action.begins_with("wing_"): return Sim.Coalition.CALLS[int(action.right(1))]
+	if action=="repair": return "維修"
 	if action=="escort": return "護衛"
 	if action=="retreat": return "撤退"
 	if action=="patrol": return "巡邏"
@@ -1508,6 +1535,7 @@ func intent()->String:
 	var a:Sim.Piece=pick(world(point),precise)
 	if action=="fell" or (precise and a and a.kind==TREE): return "單棵"
 	if action=="attack" or (a and a.red): return "攻擊"
+	if a and a.kind>=WORKER and not a.banner and not selected.has(a.id): return "跟隨"
 	if a and filtered(WORKER):
 		if a.kind==TREE: return "伐木"
 		if a.kind==MINE: return "採金"
@@ -1562,12 +1590,13 @@ func visit_front(key:String) -> void:
 # Use the same keys as the original keyboard groups, so existing saves work.
 func members(key:int) -> Array:
 	var team:Array=groups.get(key,[])
-	return team.filter(func(id):return g.things.has(id) and not g.things[id].red and not g.things[id].banner)
+	return team.filter(func(id):return g.own_unit(id))
 
 func squad(key:int,assign:bool,mouse:=false) -> void:
 	var team:=members(key)
 	if assign or (mouse and team.is_empty()):
-		var crew:=selected.filter(func(id):return g.things.has(id) and not g.things[id].red and not g.things[id].banner)
+		previous_group=-1
+		var crew:=selected.filter(func(id):return g.own_unit(id))
 		if crew.is_empty():
 			if assign and selected.is_empty():
 				groups.erase(key)
@@ -1582,12 +1611,58 @@ func squad(key:int,assign:bool,mouse:=false) -> void:
 		g.alert("編隊空白")
 		return
 	cancel()
-	var focus:=selected==team
+	var now:=Time.get_ticks_msec()
+	var focus:=previous_group==key and now-group_time<=500 and selected==team
+	previous_group=-1 if focus else key
+	group_time=now
 	selected=team
 	if focus:
 		var center:=Vector2.ZERO
 		for id in team: center+=loc(g.things[id].area.get_center())
 		focus_at(center/team.size())
+	save_delay=.4
+
+func group_input(key:int,ctrl:bool,shift:bool,alt:bool,mouse:=false):
+	if atlas: leave_chart()
+	cancel()
+	down=false
+	by_role=true
+	roster=0
+	cycle_source=[]
+	cycle_view=[]
+	if alt or (ctrl and shift):
+		previous_group=-1
+		edit_group(key,alt)
+	elif shift:
+		previous_group=-1
+		var team:=members(key)
+		if team.is_empty(): return
+		selected=selected.filter(func(id):return g.own_unit(id))
+		for id in team:
+			if id not in selected: selected.append(id)
+		save_delay=.4
+	else: squad(key,ctrl,mouse)
+
+# Tab temporarily narrows a mixed selection. The last step restores the entire group.
+func cycle_roles():
+	if selected!=cycle_view:
+		cycle_source=selected.duplicate()
+		cycle_index=-1
+	cycle_source=cycle_source.filter(func(id):return g.own_unit(id))
+	var roles:={}
+	for id in cycle_source:
+		var p:Sim.Piece=g.forces[id]
+		if p.kind<WORKER: continue
+		var role:=p.variant if p.kind==GUARD else -1
+		if not roles.has(role): roles[role]=[]
+		roles[role].append(id)
+	if roles.size()<2: return
+	cycle_index=(cycle_index+1)%(roles.size()+1)
+	cancel()
+	selected=cycle_source.duplicate() if cycle_index==roles.size() else roles.values()[cycle_index].duplicate()
+	cycle_view=selected.duplicate()
+	roster=0
+	by_role=true
 	save_delay=.4
 
 func field_order(cell:Vector2i,mode:String,append:=false) -> void:
@@ -1772,6 +1847,7 @@ func activate(key:String) -> void:
 		return
 	if started and key!="info": save_delay=.4
 	var primary:Sim.Piece=g.things.get(selected[0]) if not selected.is_empty() else null
+	if confirm=="industry" and key in ["site0","site1","site2"]: cancel()
 	if confirm=="industry" or key in ["tower_7","tower_8"]:
 		Sim.Industry.act(self,key)
 		return
@@ -1886,7 +1962,7 @@ func activate(key:String) -> void:
 			focus_at(tag_pos)
 		return
 	if key.begins_with("squad_"):
-		squad(KEY_0+int(key.right(1)),false,true)
+		group_input(KEY_0+int(key.right(1)),false,false,false,true)
 		return
 	if key.begins_with("aid_"):
 		var index:=int(key.right(1))
@@ -1895,6 +1971,7 @@ func activate(key:String) -> void:
 	if key.begins_with("alert_"):
 		var i:=int(key.right(1))
 		if i<g.incidents.size():
+			if atlas and started: leave_chart()
 			tag_pos=loc(g.incidents[i].pos)
 			tag_time=.9
 			focus_at(tag_pos)
@@ -1951,16 +2028,18 @@ func activate(key:String) -> void:
 			else:
 				selected=crew
 				focus_at(loc(g.things[crew[0]].at))
-		"workers","build": selected=ids(WORKER)
+		"workers": selected=ids(WORKER)
+		"build":
+			if filtered(WORKER): confirm="industry"
 		"patrol":
 			if filtered(GUARD).is_empty(): g.alert("未選取盾衛")
 			else: action=key
 		"fell":
 			if filtered(WORKER): action=key
-		"move","attack","work":
-			if key=="work" and filtered(WORKER).is_empty(): selected=ids(WORKER)
-			if selected.is_empty(): g.alert("未選取部隊")
-			else: action=key
+		"work","repair":
+			if filtered(WORKER): action=key
+		"move","attack":
+			if filtered(GUARD) or filtered(WORKER): action=key
 		"hold","stop":
 			for id in selected:
 				var p:Sim.Piece=g.things[id]
@@ -1991,10 +2070,7 @@ func activate(key:String) -> void:
 				g.formations=int(key.right(1))
 			if key.begins_with("site") or key=="barracks":
 				var k:=BARRACKS if key=="barracks" else int(key.right(1))
-				if filtered(WORKER).is_empty():
-					var a:=worker_for(g.land.blue.gate)
-					if a: selected=[a.id]
-				if filtered(WORKER).is_empty(): g.alert("沒有農民")
+				if filtered(WORKER).is_empty(): return
 				elif not plan_mode and not g.afford(k): g.alert("資源不足，需要 "+costs(k))
 				else:
 					special=0
@@ -2067,6 +2143,25 @@ func command(append:=false) -> void:
 		tag_time=.76
 		cancel()
 		return
+	if action in ["work","repair"]:
+		if action=="work" and (not target or target.kind not in [TREE,MINE]):
+			g.alert("無法採集")
+			return
+		if action=="repair" and (not target or not g.own_unit(target.id) or target.kind>BARRACKS or (target.progress>=1 and target.hp>=target.total)):
+			g.alert("無法維修")
+			return
+		g.order(filtered(WORKER),target.at,target.id)
+		tag_pos=p
+		tag_time=.76
+		cancel()
+		return
+	if action=="" and target and target.kind>=WORKER and g.own_unit(target.id) and (filtered(WORKER) or filtered(GUARD)):
+		var count:=g.field_orders.protect(g,selected,target,true)
+		if count:
+			tag_pos=p
+			tag_time=.76
+			cancel()
+		return
 	if action=="escort":
 		if g.field_orders.protect(g,filtered(GUARD),target):
 			cancel()
@@ -2119,6 +2214,8 @@ func edit_group(key:int,remove:bool):
 	save_delay=.4
 
 func box_select(area:Rect2,append:bool,include_workers:bool):
+	cycle_view=[]
+	previous_group=-1
 	var army:=[]
 	var workers:=[]
 	for p:Sim.Piece in g.forces.values():
@@ -2151,6 +2248,8 @@ func click(additive:bool,twice:bool) -> void:
 	if action!="":
 		command(additive)
 		return
+	cycle_view=[]
+	previous_group=-1
 	var a:=pick(p)
 	if a and a.banner and not a.red:
 		g.alert("翠羽盟軍由電腦指揮")
@@ -2178,12 +2277,14 @@ func _input(e:InputEvent) -> void:
 		lobby.input(self,e)
 		return
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F10:
-		lobby.enter(self)
+		if confirm=="options": cancel()
+		elif not started or atlas or g.result!="": lobby.enter(self)
+		elif not help and confirm=="": activate("menu")
 		return
 	var locked:=help or confirm!="" or g.result!=""
 	if e is InputEventKey and e.pressed and not e.echo:
 		if confirm in ["history","history_focus"]:
-			if e.keycode in [KEY_TAB,KEY_ESCAPE]: confirm="report"
+			if e.keycode in [KEY_F5,KEY_ESCAPE]: confirm="report"
 			return
 		if confirm=="bindings" and e.keycode!=KEY_ESCAPE:
 			if e.keycode in range(KEY_A,KEY_Z+1): controls.bind(String.chr(e.keycode))
@@ -2222,9 +2323,12 @@ func _input(e:InputEvent) -> void:
 		if not locked and not atlas and e.keycode==KEY_F3:
 			activate("production")
 			return
-		if e.keycode==KEY_TAB:
+		if e.keycode==KEY_F5:
 			if confirm=="report": activate("close")
 			elif not locked: activate("report")
+			return
+		if e.keycode==KEY_TAB:
+			if not locked and started and not atlas: cycle_roles()
 			return
 		if e.keycode==KEY_ESCAPE:
 			if locked: activate("close")
@@ -2238,17 +2342,19 @@ func _input(e:InputEvent) -> void:
 		if e.keycode==KEY_BACKSPACE:
 			undo_leg()
 			return
-		if e.keycode>=KEY_4 and e.keycode<=KEY_9:
-			if atlas: leave_chart()
-			if e.alt_pressed or (e.ctrl_pressed and e.shift_pressed): edit_group(e.keycode,e.alt_pressed)
-			else: squad(e.keycode,e.ctrl_pressed or e.shift_pressed)
+		if e.keycode>=KEY_0 and e.keycode<=KEY_9:
+			if started: group_input(e.keycode,e.ctrl_pressed,e.shift_pressed,e.alt_pressed)
 			return
-		var keys:={KEY_F6:"music",KEY_F7:"ambience",KEY_F8:"speech",KEY_O:"setup",KEY_I:"idle",KEY_L:"alert_0",KEY_Q:"main",KEY_W:"flank",KEY_Y:"supply",KEY_Z:"split",KEY_P:"effects",KEY_F2:"layout",KEY_J:"detour",KEY_N:"new_map",KEY_ENTER:"play",KEY_V:"overview",KEY_HOME:"home",KEY_END:"enemy_base",KEY_X:"assault",KEY_SPACE:"pause",KEY_F:"workers",KEY_G:"guards",KEY_C:"defend",KEY_S:"stop",KEY_D:"hold",
-			KEY_A:"attack",KEY_U:"patrol",KEY_E:"work",KEY_M:"move",KEY_1:"site1",KEY_2:"site2",KEY_3:"site0",
-			KEY_K:"corps",KEY_T:"train",KEY_B:"barracks",KEY_H:"help",KEY_R:"restart",KEY_DELETE:"demolish"}
+		var keys:={KEY_F1:"help",KEY_F2:"layout",KEY_F6:"music",KEY_F7:"ambience",KEY_F8:"speech",
+			KEY_O:"setup",KEY_I:"idle",KEY_L:"alert_0",KEY_Q:"main",KEY_W:"flank",KEY_Y:"supply",KEY_Z:"split",
+			KEY_J:"detour",KEY_N:"new_map",KEY_ENTER:"play",KEY_V:"overview",KEY_HOME:"home",KEY_END:"enemy_base",
+			KEY_X:"assault",KEY_SPACE:"alert_0",KEY_PAUSE:"pause",KEY_F:"workers",KEY_U:"guards",
+			KEY_C:"defend",KEY_S:"stop",KEY_H:"hold",KEY_A:"attack",KEY_P:"patrol",KEY_G:"work",
+			KEY_R:"repair",KEY_M:"move",KEY_K:"corps",KEY_T:"train",KEY_B:"build",KEY_DELETE:"demolish"}
 		var mapped:=controls.remap(e.keycode) if started else int(e.keycode)
 		if keys.has(mapped): activate(keys[mapped])
 	if e is InputEventMouseMotion:
+		cursor_in_window=true
 		point=e.position
 		if pan:
 			offset+=e.relative*drag_speed*.01
@@ -2294,8 +2400,8 @@ func _input(e:InputEvent) -> void:
 				var code:String=zone[1]
 				if not locked and code=="map" and action.begins_with("wing_"): signal_ally(tile((point-MAP.position)/MAP.size*WORLD))
 				elif not locked and code=="map" and action in ["move","attack","patrol"]: map_order(e.shift_pressed)
-				elif not locked and code.begins_with("squad_") and (e.shift_pressed or e.alt_pressed):
-					edit_group(KEY_0+int(code.right(1)),e.alt_pressed)
+				elif not locked and code.begins_with("squad_"):
+					group_input(KEY_0+int(code.right(1)),e.ctrl_pressed,e.shift_pressed,e.alt_pressed,true)
 				elif not locked and code.begins_with("unit") and (e.shift_pressed or e.ctrl_pressed):
 					var member:Sim.Piece=g.forces.get(int(code.substr(4)))
 					if member:
@@ -2311,7 +2417,7 @@ func _input(e:InputEvent) -> void:
 		if e.button_index==MOUSE_BUTTON_RIGHT:
 			for zone in zones:
 				if zone[0].has_point(point) and zone[1].begins_with("squad_"):
-					squad(KEY_0+int(zone[1].right(1)),true)
+					group_input(KEY_0+int(zone[1].right(1)),true,false,false)
 					return
 			if action!="" or place>=0: cancel()
 			elif MAP.has_point(point): map_order(e.shift_pressed)

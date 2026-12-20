@@ -123,7 +123,7 @@ static func draw(v) -> void:
 			return
 	v.text(Vector2(300,505),review,17,v.CREAM,680)
 	if not ended:
-		v.button(Rect2(516,545,248,53),"返回戰場    Tab","close","",true,18)
+		v.button(Rect2(516,545,248,53),"返回戰場    F5","close","",true,18)
 		return
 	if won: v.button(Rect2(305,545,210,53),"繼續建造","close")
 	var start:=535 if won else 419

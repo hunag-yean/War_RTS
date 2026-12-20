@@ -73,7 +73,7 @@ static func workers(v) -> void:
 	v.zones.append([card,"info"])
 	var save_rect:=Rect2(995,card.end.y+10,270,40)
 	v.panel(save_rect,Color("091b2cdd"),Color("475d6b"))
-	v.button(Rect2(save_rect.position+Vector2(6,5),Vector2(96,30)),"戰報 "+v.clock_text(g.tick),"report","Tab  查看戰報，暫停戰局",false,14)
+	v.button(Rect2(save_rect.position+Vector2(6,5),Vector2(96,30)),"戰報 "+v.clock_text(g.tick),"report","F5  查看戰報，暫停戰局",false,14)
 	var label:String="已存 "+v.clock_text(v.saved_tick) if v.saved_tick>=0 else "自動存檔"
 	if v.saves.problem: label="未能儲存"
 	v.text(save_rect.position+Vector2(103,26),label,13,HOT if v.saves.problem else MINT,86)
@@ -90,16 +90,17 @@ static func location(v,cell:Vector2i) -> String:
 	return v.compass(cell).left(2)
 
 static func groups(v) -> void:
-	var rail:=Rect2(995,503,270,49)
+	var rail:=Rect2(847,503,418,49)
 	v.panel(rail,CARD,Color("475d6b"))
-	v.text(Vector2(999,533),"編隊",14,GOLD,39)
-	for i in 6:
-		var r:=Rect2(1039+37*i,507,34,41)
-		var team:Array=v.members(KEY_4+i)
+	v.text(Vector2(851,533),"編隊",14,GOLD,39)
+	for i in v.GROUP_DIGITS.size():
+		var digit:int=v.GROUP_DIGITS[i]
+		var r:=Rect2(891+37*i,507,34,41)
+		var team:Array=v.members(KEY_0+digit)
 		var active:bool=not team.is_empty() and team==v.selected
 		var hot:=r.has_point(v.point)
 		v.panel(r,Color("734820") if active else Color("172f42"),GOLD if hot or active else Color("496174"),4)
-		v.text(r.position+Vector2(0,15),str(i+4),12,GOLD,34)
+		v.text(r.position+Vector2(0,15),str(digit),12,GOLD,34)
 		v.text(r.position+Vector2(0,33),"+" if team.is_empty() else str(team.size()),15,SOFT if team.is_empty() else MINT,34)
 		if not team.is_empty():
 			var hp:=0
@@ -108,9 +109,9 @@ static func groups(v) -> void:
 				hp+=v.g.things[id].hp
 				max_hp+=v.g.things[id].total
 			v.draw_rect(Rect2(r.position+Vector2(3,36),Vector2(28.*hp/max_hp,2)),MINT if hp*2>max_hp else HOT)
-		v.zones.append([r,"squad_"+str(i+4)])
+		v.zones.append([r,"squad_"+str(digit)])
 		if hot:
-			v.hover="建立編隊 %d  ·  Shift + %d"%[i+4,i+4] if team.is_empty() else "編隊 %d  ·  點選、再點定位，右鍵改編"%[i+4]
+			v.hover="建立編隊 %d  ·  Ctrl + %d"%[digit,digit] if team.is_empty() else "編隊 %d  ·  點選、再點定位，右鍵改編"%[digit]
 	v.zones.append([rail,"info"])
 
 const SIGNAL=[Color("ff7866"),Color("ffcf58"),Color("9edcff")]
