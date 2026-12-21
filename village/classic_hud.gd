@@ -7,6 +7,7 @@ const STEEL:=Color("99968a")
 const DARK:=Color("100e0d")
 const GREEN:=Color("a5ec72")
 var grain:ImageTexture
+var skills:=preload("res://unit_skills.gd").new()
 
 # Generate a small seamless strip once. The rails reuse it across the panel.
 func timber() -> ImageTexture:
@@ -129,13 +130,14 @@ func bar(v,r:Rect2,f:float,color:Color) -> void:
 	v.draw_rect(r,color)
 	v.draw_line(r.position,Vector2(r.end.x,r.position.y),color.lightened(.33))
 
-func info(v,p:S.Piece) -> void:
+func info(v,p:S.Piece) -> Dictionary:
 	var g:S=v.g
 	if not p:
 		v.caption(Vector2(0,309),"赤牙氏族" if g.rules.clan else "星鐵王國",22,BRASS,264)
 		v.caption(Vector2(0,353),"農民  %d　　 軍隊  %d"%[g.count(S.WORKER),g.count(S.GUARD)],16,IVORY,264)
 		v.caption(Vector2(0,391),"探索  %d%%"%g.sight.percent(),15,IVORY,264)
-		return
+		return {}
+	var roles:={}
 	var k:=p.kind
 	var title:String=S.RED_NAMES[k] if p.red else S.NAMES[k]
 	if k>=S.GUARD: title=S.Corps.RED[p.variant] if p.red!=g.rules.clan else S.Corps.BLUE[p.variant]
@@ -175,7 +177,6 @@ func info(v,p:S.Piece) -> void:
 		keycap(v,Rect2(672,674,100,33),"優先 "+S.Corps.AIM[p.priority],"aim","自動迎敵時優先攻擊最近、殘血、遠程或建築")
 		zone(v,Rect2(105,335,144,29),"info","%s　%s　有效射程 %d～%d"%[S.Corps.PROTECTION[p.variant],S.Corps.ATTACK[p.variant],maxi(1,S.Corps.MINIMUM[p.variant]),S.Corps.REACH[p.variant]])
 		v.caption(Vector2(103,362),"攻擊 %d　射程 %d"%[S.Corps.POWER[p.variant],S.Corps.REACH[p.variant]],14,IVORY,146)
-		var roles:={}
 		for id in v.selected:
 			var unit:S.Piece=g.things[id]
 			var type:=unit.variant if unit.kind==S.GUARD else -1
@@ -183,7 +184,15 @@ func info(v,p:S.Piece) -> void:
 			roles[type].append(id)
 		if roles.size()>1:
 			keycap(v,Rect2(105,365,65,21),"兵種" if not v.by_role else "成員","by_role","切換兵種與個別名冊")
-		if roles.size()>1 and v.by_role:
+		if v.selected.size()==1:
+			# Use the empty roster row for the selected unit's armor and damage type.
+			v.draw_rect(Rect2(18,390,226,36),Color("150f0ab0"))
+			for i in 2:
+				var x:=18+113*i
+				v.icon("hold" if i==0 else "attack",Vector2(x+25,408))
+				var label:String=(S.Corps.PROTECTION if i==0 else S.Corps.ATTACK)[p.variant]
+				v.caption(Vector2(x+45,414),label,15,IVORY)
+		elif roles.size()>1 and v.by_role:
 			var width:=mini(39,230/roles.size())
 			var x:=132.-width*roles.size()*.5
 			for role in roles:
@@ -226,6 +235,8 @@ func info(v,p:S.Piece) -> void:
 			v.caption(Vector2(15,456),g.works.state(g,p),14,BRASS,232)
 	elif k in [S.MINE,S.TREE]:
 		v.caption(Vector2(0,418),"剩餘　%d"%p.hp,15,IVORY,264)
+
+	return roles
 
 # Draw compact, distinct silhouettes. A keycap and a verb stay readable at 720p.
 func glyph(v,key:String,at:Vector2,p:S.Piece) -> void:
@@ -374,6 +385,7 @@ func research_cell(v,b:S.Piece,r:Rect2,id:int,slot:int) -> void:
 	zone(v,r,"research_"+str(id),g.research.hint(g,b,id))
 
 func commands(v,p:S.Piece) -> void:
+	skills.reset()
 	var projects:Array=v.g.research.available_for_selection(v)
 	var first_project:=-1
 	var preview_role:=-1
@@ -382,9 +394,7 @@ func commands(v,p:S.Piece) -> void:
 		if p.red: keys=["focus","assault","guards"]
 		elif p.kind in [S.MINE,S.TREE]: keys=["workers","idle","home"]
 		elif p.kind==S.GUARD:
-			keys=["move","attack","stop","patrol","hold","defend","","","assault"]
-			if v.g.conquered: keys=keys.slice(0,6)
-			elif not v.marching().is_empty(): keys[7]="follow"
+			keys=["guards","home"]
 		elif p.kind==S.WORKER:
 			keys=["move","attack","stop","work","repair","deliver","build","fell","hold"]
 		else:
@@ -474,11 +484,12 @@ func resources(v) -> void:
 		v.caption(pos+Vector2(21,7),value,16 if i==2 else 19,IVORY)
 		var tip:String=["黃金　+%d / 分"%paid.x,"木材　+%d / 分"%paid.y,"人口含訓練中的單位"][i]
 		zone(v,Rect2(pos-Vector2(15,17),Vector2(116,34)),"info",tip)
-	var remaining:=maxi(0,225-(g.tick-g.command_tick))
-	var effect:=maxi(0,40-(g.tick-g.command_tick))
-	var title:String=g.field_orders.name_for(g)
-	if remaining: title+=" %d"%ceili((effect if effect else remaining)*.2)
-	keycap(v,Rect2(895,6,72,29),title,"power",g.field_orders.BENEFITS[int(g.rules.clan)][int(g.field_orders.alternate)]+"　8 秒／冷卻 45 秒　F4 切換",effect>0)
+	if not skills.available(v):
+		var remaining:=maxi(0,g.field_orders.POWER_COOLDOWN-(g.tick-g.command_tick))
+		var effect:=maxi(0,g.field_orders.POWER_DURATION-(g.tick-g.command_tick))
+		var title:String=g.field_orders.name_for(g)
+		if remaining: title+=" %d"%ceili((effect if effect else remaining)*.2)
+		keycap(v,Rect2(895,6,72,29),title,"power",g.field_orders.BENEFITS[int(g.rules.clan)][int(g.field_orders.alternate)]+"　8 秒／冷卻 45 秒　F4 切換",effect>0)
 	v.caption(Vector2(976,26),v.clock_text(g.tick),16,IVORY)
 	keycap(v,Rect2(1051,6,66,29),"戰報","report","F5　查看這一局的戰報")
 	keycap(v,Rect2(1126,6,66,29),"× 2" if v.speed>1 else "× 1","speed","切換速度",v.speed>1)
@@ -507,8 +518,9 @@ func draw(v) -> void:
 	var p:S.Piece=v.g.things.get(v.selected[0]) if not v.selected.is_empty() else null
 	if v.builder_page: v.Builder.draw(v)
 	else:
-		info(v,p)
-		commands(v,p)
+		var roster:=info(v,p)
+		if skills.available(v): skills.draw(v,self,p,roster)
+		else: commands(v,p)
 	resources(v)
 	for i in v.GROUP_DIGITS.size():
 		var digit:int=v.GROUP_DIGITS[i]

@@ -79,6 +79,8 @@ func support(g,p)->bool:
 	return true
 
 var alternate:=false
+const POWER_DURATION:=40
+const POWER_COOLDOWN:=225
 const POWERS=[["盾陣","齊射"],["戰吼","破城"]]
 const BENEFITS=[["全軍減傷 8","弓兵、弩兵和法師攻擊 +12"],["全軍攻擊 +8","對建築 +25，巨獸及投石車 +45"]]
 
@@ -88,13 +90,13 @@ func name_for(g)->String:
 # The passive and the command never add to the same damage calculation.
 func cover_value(g,p)->int:
 	if p.banner or p.kind<g.GUARD or p.red!=g.rules.clan or p.variant not in [1,5,6,8]: return 0
-	if not p.red and g.tick-g.command_tick<40: return 0
+	if not p.red and g.tick-g.command_tick<POWER_DURATION: return 0
 	for ally in g.nearby(p,2,p.red):
 		if ally.kind>=g.GUARD and ally.red==p.red and not ally.banner and ally.hp>0 and ally.variant==0 and ally.near(p.at)<=2: return 3
 	return 0
 
 func formation_bonus(g,p,foe)->int:
-	if p.kind<g.GUARD or p.banner or (not p.red and g.tick-g.command_tick<40): return 0
+	if p.kind<g.GUARD or p.banner or (not p.red and g.tick-g.command_tick<POWER_DURATION): return 0
 	if p.red==g.rules.clan:
 		return 6 if p.variant==8 and cover_value(g,p)>0 else 0
 	if p.variant!=3 or foe.kind<g.GUARD or foe.variant==2: return 0
@@ -106,7 +108,7 @@ func formation_bonus(g,p,foe)->int:
 	return 0
 
 func power_bonus(g,p,target)->int:
-	if g.tick-g.command_tick>=40: return 0
+	if g.tick-g.command_tick>=POWER_DURATION: return 0
 	if not alternate: return 8 if g.rules.clan else 0
 	if not g.rules.clan: return 12 if p.variant in [1,6,8] else 0
 	if target.kind>g.BARRACKS: return 0
@@ -245,7 +247,7 @@ func menu(v):
 	for i in 3:
 		v.button(Rect2(236+i*272,493,263,49),["護衛目標","撤退至指定點","原地整隊"][i],["escort","retreat","regroup"][i])
 	var clan:=int(g.rules.clan)
-	var locked:bool=g.tick-g.command_tick<40
+	var locked:bool=g.tick-g.command_tick<POWER_DURATION
 	v.text(Vector2(238,585),"發動中" if locked else "全軍號令",17,v.GOLD)
 	for i in 2:
 		v.button(Rect2(330+i*360,554,353,48),POWERS[clan][i]+"　"+BENEFITS[clan][i],"doctrine_"+str(i),"",i==int(alternate))
@@ -258,7 +260,7 @@ func control(v,key:String):
 	var ids:Array=v.filtered(v.GUARD)
 	var g=v.g
 	if key in ["doctrine_0","doctrine_1"]:
-		if g.tick-g.command_tick>=40: alternate=key=="doctrine_1"
+		if g.tick-g.command_tick>=POWER_DURATION: alternate=key=="doctrine_1"
 	elif key=="cooperate": cooperate=not cooperate
 	elif key=="sync": together=not together
 	elif key.begins_with("shape"):

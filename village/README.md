@@ -1,4 +1,4 @@
-# 王國邊境 · 河谷守望 V31.6.20
+# 王國邊境 · 河谷守望 V31.6.21
 
 單人即時戰略　·　繁體中文　·　Godot 4.7.2 Standard
 
@@ -19,6 +19,19 @@
 按 O 可直接進入自訂遭遇戰。按「套用並預覽」先查看地形，再按「開始遊戲」。開戰前在地圖預覽按 Esc 會回到自訂遊戲。
 
 有一般自動存檔時，首頁會顯示「繼續遊戲」和已遊玩時間。三個手動欄位從「讀取存檔」開啟。
+
+## 士兵技能與號令
+
+[左欄實機畫面](../docs/riverwatch-v31.6.21/Skills.png)
+
+單選士兵可查看護甲、攻擊類型和兵種效果。自動治療與被動技能沿用原本的戰鬥規則。混編時，同兵種會合併成一個技能圖示，滑鼠停留可看效果與人數，點擊可單選該兵種。超過四種可用 ▶ 翻頁。
+
+| 左欄全軍號令 | Q | W |
+| --- | --- | --- |
+| 星鐵王國 | 盾陣 | 齊射 |
+| 赤牙氏族 | 戰吼 | 破城 |
+
+點按任一號令即可發動，兩者共用 45 秒冷卻。綠色顯示生效剩餘時間，灰色顯示冷卻秒數。F4 戰術介面仍可選擇預設號令。
 
 ## 遠程攻擊特效
 
@@ -227,7 +240,7 @@
 | F10 | 戰局中開關選單 |
 | F6、F7、F8 | 配樂、環境音、英文角色回應 |
 | O | 主選單或地圖預覽開啟自訂遭遇戰 |
-| Q、W | 單選己方建築時研發對應項目。農民的建造頁有獨立快捷鍵 |
+| Q、W | 左欄選取士兵時發動全軍號令。單選己方建築時研發對應項目。農民的建造頁有獨立快捷鍵 |
 | K | 定位目前選取的生產建築 |
 | 選農民後按「單棵」再左鍵點樹，或 Shift 加右鍵點樹 | 只採指定的一棵，保留相鄰林木 |
 | Shift 加右鍵點地面 | 連續指定最多 12 個移動點，S 取消 |
@@ -264,6 +277,7 @@ godot --headless -s tests/expansion.gd
 godot --headless -s tests/story.gd
 godot --headless -s tests/fang_story.gd
 godot --headless -s tests/classic_controls.gd
+godot --headless -s tests/skill_panel.gd
 godot --headless -s tests/builder_menu.gd
 godot --headless -s tests/gates.gd
 godot --headless -s tests/roads.gd

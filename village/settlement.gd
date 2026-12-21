@@ -1126,8 +1126,11 @@ func destroy(p: Piece, demolish:=false, previous_hp:=-1) -> void:
 		known.erase(p.id)
 		renew_rallies(p)
 
-func command_power()->bool:
-	if conquered or tick-command_tick<225 or not count(GUARD): return false
+func command_power(slot:=-1)->bool:
+	if conquered or tick-command_tick<field_orders.POWER_COOLDOWN or not count(GUARD): return false
+	# Commit the choice only on success. A second click must never change an active bonus.
+	if slot not in [-1,0,1]: return false
+	if slot>=0: field_orders.alternate=slot==1
 	command_tick=tick
 	log_event(11+int(rules.clan)*2+int(field_orders.alternate))
 	alert(field_orders.name_for(self)+"　"+field_orders.BENEFITS[int(rules.clan)][int(field_orders.alternate)]+"，持續八秒","flag")
@@ -1135,7 +1138,7 @@ func command_power()->bool:
 
 func hit(p: Piece, amount: int, incoming:=Vector2i.ZERO, weapon:=-1) -> void:
 	if p.kind>=GUARD: amount=maxi(1,amount-field_orders.cover_value(self,p))
-	if not p.red and not p.banner and p.kind==GUARD and not rules.clan and not field_orders.alternate and tick-command_tick<40:
+	if not p.red and not p.banner and p.kind==GUARD and not rules.clan and not field_orders.alternate and tick-command_tick<field_orders.POWER_DURATION:
 		amount=maxi(1,amount-8)
 	if not p.red and not p.banner and p.kind>=WORKER and tech[2]: amount=maxi(1,amount-3)
 	if p.shield_until>tick: amount=maxi(1,amount-4)

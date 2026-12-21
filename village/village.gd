@@ -1831,8 +1831,14 @@ func activate(key:String) -> void:
 	if confirm=="production":
 		g.works.control(self,key)
 		return
-	if key=="power":
-		g.command_power()
+	if key in ["power","power_0","power_1"]:
+		if not started or atlas or help or confirm!="" or g.result!="": return
+		if key!="power" and not deck.skills.available(self): return
+		if g.command_power(-1 if key=="power" else int(key.right(1))): save_delay=.4
+		return
+	if key=="skill_page":
+		if not help and confirm=="" and g.result=="" and deck.skills.available(self):
+			deck.skills.next_page()
 		return
 	if key=="allies" and Sim.Coalition.wing(g):
 		cancel()
@@ -2437,6 +2443,9 @@ func _input(e:InputEvent) -> void:
 					activate(build_key)
 				return
 		if started and not atlas and not builder_page and mapped in [KEY_Q,KEY_W] and not (e.ctrl_pressed or e.alt_pressed or e.meta_pressed):
+			if deck.skills.available(self):
+				if not e.shift_pressed: activate("power_0" if mapped==KEY_Q else "power_1")
+				return
 			var options:=g.research.available_for_selection(self)
 			var slot:=g.research.KEYS.find(String.chr(mapped))
 			if slot>=0 and slot<options.size(): activate("research_"+str(options[slot]))
