@@ -1,6 +1,14 @@
-# 王國邊境 · 河谷守望 V31.6.21
+# 王國邊境 · 河谷守望 V31.6.22
 
-[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.20](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.20)
+[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.21](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.21)
+
+## V31.6.22　還原兩族攻擊動作
+
+[還原後的實機錄影](docs/riverwatch-v31.6.22/Combat.mp4)　·　[同一組場景的 V31.6.15 錄影](docs/riverwatch-v31.6.15/Combat.mp4)
+
+兩族回到 V31.6.14 的攻擊圖格與交戰間距，恢復揮擊、拉弓、施法、攻城器和飛艇原本的動作。保留後續的受擊、倒地、採集、建築、環境、遠程特效與左欄技能。戰鬥數值和存檔格式維持原設定。
+
+錄影使用相同的六組預設交戰，為了呈現連續動作，僅錄影時把出場單位的血量設為四倍。影片無聲，遊戲內有音效與語音。
 
 ## V31.6.21　左側兵種技能與全軍號令
 
@@ -218,7 +226,7 @@ V31.3 生產系統畫面　[赤牙氏族兵營](docs/riverwatch-v31.3/ClanQueue.
 
 網頁版的一般開局由三名農民[蓋好兵營](docs/riverwatch-v31.3/WebBarracks.png)，再[訓練第一名盾衛](docs/riverwatch-v31.3/WebFirst.png)。
 
-原始碼在 `codex/riverwatch-v31.6.21` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
+原始碼在 `codex/riverwatch-v31.6.22` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
 
 ## 歷史版本
 

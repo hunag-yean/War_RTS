@@ -39,8 +39,8 @@ func sample(g):
 	var contact:={}
 	for p in g.forces.values():
 		if p.kind<g.WORKER: continue
-		if p.last_strike==g.tick: combat.strike(p,g.tick,p.kind>=g.GUARD)
-		if p.kind>=g.GUARD and p.variant in [0,2,3,7,9,10] and g.tick-p.last_strike<=10:
+		if p.kind>=g.GUARD and p.last_strike==g.tick: combat.strike(p,g.tick)
+		if p.kind>=g.GUARD and not p.variant and g.tick-p.last_strike<=7:
 			contact[p.id]=in_melee.get(p.id,p.last_strike) if p.prev==p.at else g.tick+1
 		var step:Vector2i=p.at-p.prev
 		if step!=Vector2i.ZERO:

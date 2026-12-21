@@ -513,7 +513,6 @@ func shadow(pt:Vector2,scale:Vector2) -> void:
 
 func draw_man(p:Sim.Piece,b:Rect2,tint:Color,pt:Vector2) -> void:
 	if gait.active(self):
-		if gait.combat.draw(self,p,pt,tint): return
 		if p.kind==WORKER and gait.labor.draw(self,p,pt,tint): return
 		if p.kind>=GUARD and p.variant in [3,4,7,10]:
 			if preload("res://mounts.gd").draw(self,p,pt,tint): return
@@ -624,10 +623,10 @@ func draw_entity(p:Sim.Piece,hot:bool,pt:Vector2,b:Rect2) -> void:
 	if p.kind>=WORKER:
 		draw_man(p,b,tone,pt)
 		if not atlas and p.kind>=GUARD:
-			if refined_art(): fronts.fighters+=1
-			if not gait.active(self):
-				preload("res://weapons.gd").action(self,p,pt)
-				if refined_art(): Frontier.action(self,p,pt)
+			preload("res://weapons.gd").action(self,p,pt)
+			if refined_art():
+				fronts.fighters+=1
+				Frontier.action(self,p,pt)
 	elif p.kind==TREE:
 		var patch:=posmod(17*p.at.x+7*p.at.y+g.land.number,5)
 		var hue:Color=[Color("e2efe9"),Color("fff3cc"),Color("d3ede8"),Color.WHITE,Color("ebe8ca")][patch]

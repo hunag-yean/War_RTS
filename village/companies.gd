@@ -83,15 +83,12 @@ static func draw(v,p,pt:Vector2,tint:Color,fallen:=false):
 		var airborne:bool=not fallen and v.gait.active(v)
 		if airborne:
 			var age:float=v.g.tick+v.elapsed/v.Sim.STEP-p.last_strike
-			var push:=preload("res://joint_motion.gd").pulse(age-.13,.32,1.75)
-			var brace:=preload("res://joint_motion.gd").pulse(age-4.9,1.7,2.1)
+			var push:=preload("res://joint_motion.gd").pulse(age,.36,1.94)
 			var d:=Vector2(p.facing).normalized()
-			var bank:=.031*sin(t*1.91+p.id)+d.x*(push*.083-brace*.038)
+			var bank:=.031*sin(t*1.91+p.id)+d.x*push*.062
 			var hit:Vector4=v.gait.reactions.response(v,p)
 			bank+=hit.x*1.35+hit.z
-			center+=Vector2(hit.w*1.9,hit.y*1.3)-d*(push*5.-brace*1.6)
-			if age>=.15 and age<.86:
-				v.gait.soft_glow(v.surface,pt-Vector2(0,70)+d*31.,1.-smoothstep(.15,.86,age),Color("ffc562"))
+			center+=Vector2(hit.w*1.9,hit.y*1.3)-d*push*3.4
 			v.gait.reactions.remember(p.id,v.g.tick,pt,[center-pt,bank])
 			v.surface.draw_set_transform(v.display_origin+center*v.zoom,bank,Vector2.ONE*v.zoom)
 			center=Vector2.ZERO

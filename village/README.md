@@ -1,4 +1,4 @@
-# 王國邊境 · 河谷守望 V31.6.21
+# 王國邊境 · 河谷守望 V31.6.22
 
 單人即時戰略　·　繁體中文　·　Godot 4.7.2 Standard
 
@@ -79,11 +79,11 @@
 
 ## 攻擊動作
 
-[原速實機對戰](../docs/riverwatch-v31.6.15/Combat.mp4)　·　[半速動作特寫](../docs/riverwatch-v31.6.15/Details.mp4)
+[還原後的實機錄影](../docs/riverwatch-v31.6.22/Combat.mp4)　·　[原 V31.6.15 錄影](../docs/riverwatch-v31.6.15/Combat.mp4)
 
-預設畫面會依照武器調整蓄勢、出手和收勢。側面分開控制肩、肘、手腕與握持的武器，正面、背面與斜向則以各方向的原畫和關節權重表現動作。弓箭離弦與法術離開杖端後，會在原定時間命中。舊版畫面仍可切換。
+V31.6.22 恢復 V31.6.14 的攻擊圖格、近戰間距與飛艇後座動作。遠程攻擊從弓、杖或機械的發射位置飛出，保留 V31.6.20 的彈道、命中與爆炸特效。受擊與倒地繼續從角色當前的動作銜接。
 
-在本目錄執行 `godot --headless -s tests/combat_motion.gd` 可檢查武器、朝向、腳底接觸、連擊與發射點。執行 `godot --headless -s tests/crowd_render.gd` 可比對 150 人交戰的模擬結果。`tests/review31615.gd` 使用種子 60811 與六組預設對戰場景，為展示連續動作將出場單位血量乘四。錄影取樣為每秒 40 幀，沒有音軌。
+在本目錄執行 `godot --headless -s tests/combat_motion.gd` 可檢查交戰間距、側面攻擊圖格、發射方向與存檔。執行 `godot --headless -s tests/projectile_motion.gd` 可檢查彈道與實際命中時間。兩次錄影都使用 `tests/review31615.gd` 與種子 60811，預排六組交戰並將錄影單位血量設為四倍，取樣每秒 40 幀，沒有音軌。
 
 ## 行走動作
 
