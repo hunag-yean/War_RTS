@@ -82,8 +82,34 @@ const POWER_DURATION:=40
 const POWER_COOLDOWN:=225
 const POWERS=[["盾陣","齊射"],["戰吼","破城"]]
 
-# A cast belongs to a living player soldier. Selection is checked separately
-# at the input boundary, so changing selection cannot transfer an effect.
+# Rebuild on input as well as draw. A selection may have changed since the last frame.
+class SkillGroup:
+	var ready:Array=[]
+	var total:=0
+	var active:=[0,0]
+	var soonest:=POWER_COOLDOWN
+
+func skill_group(g,ids:Array)->SkillGroup:
+	if ids.is_empty(): return null
+	var group:=SkillGroup.new()
+	var role:=-1
+	var seen:={}
+	for id in ids:
+		if seen.has(id): continue
+		var p=g.forces.get(id)
+		if not can_use(g,p,0) or (role!=-1 and p.variant!=role): return null
+		role=p.variant
+		seen[id]=true
+		group.total+=1
+		var cooldown:=remaining(g,p)
+		group.soonest=mini(group.soonest,cooldown)
+		if cooldown==0:
+			group.ready.append(p)
+		else:
+			var slot:=active_slot(g,p)
+			if slot>=0: group.active[slot]+=1
+	return group
+
 func can_use(g,p,slot:int)->bool:
 	if not p or p.kind!=g.GUARD or p.red or p.banner or p.hp<=0 or g.forces.get(p.id)!=p: return false
 	return slot==0 or (slot==1 and (g.rules.clan or p.variant in [1,6,8]))

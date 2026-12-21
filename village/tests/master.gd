@@ -18,5 +18,20 @@ func _initialize():
 	assert(g.ai.defend(g) and patrol.task=="withdraw")
 	g.destroy(threat)
 	assert(not g.ai.defend(g))
-	print("Scout intel, siege readiness and threatened home recall PASS")
+	var post:=g.add(S.FARM,g.land.red.farm,true)
+	post.variant=7
+	post.progress=.5
+	var c:=post.area.get_center()
+	var toward_center:=Vector2i.RIGHT if c.x<g.land.side/2 else Vector2i.LEFT
+	var enemy:=g.add(S.GUARD,c+toward_center*26)
+	g.land.opaque[c+toward_center*5]=true
+	g.arena.scene=1
+	assert(not g.ai.defend(g) and not g.arena.observed(g,enemy))
+	post.progress=1
+	g.tick+=1
+	assert(g.ai.defend(g) and g.arena.observed(g,enemy))
+	g.destroy(post)
+	g.tick+=1
+	assert(not g.ai.defend(g) and not g.arena.observed(g,enemy))
+	print("Scout intel, siege readiness, tower vision and threatened home recall PASS")
 	quit()

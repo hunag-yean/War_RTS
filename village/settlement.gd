@@ -246,17 +246,25 @@ func _init(number:=Map.DEMO,level:=1,options:Rules=null,dimension:=Map.SIDE,grov
 func seen(p:Piece) -> bool:
 	return (not p.red and not p.kind in [TREE,MINE]) or sight.sees(p.area)
 
+func watchtower(p:Piece)->bool:
+	return p.kind==FARM and p.variant in [2,7,8] and p.progress>=1
+
+func add_observer(observers:Dictionary,p:Piece):
+	var c:=p.area.get_center()
+	if watchtower(p):
+		observers[Vector3i(c.x,c.y,Vision.TOWER_RADIUS)]=false
+		return
+	var radius:=Vision.SOLDIER_RADIUS if p.kind==GUARD else 8
+	if p.kind==HALL: radius=15
+	if land.heights.has(c): radius+=4
+	if p.progress<1: radius=3
+	observers[Vector3i(c.x,c.y,radius)]=true
+
 func update_sight() -> void:
 	var observers:={}
 	for p:Piece in forces.values():
 		if p.red or p.kind in [TREE,MINE]: continue
-		var c:=p.area.get_center()
-		var radius:=10 if p.kind==GUARD else 8
-		if p.kind==HALL: radius=15
-		elif p.kind==FARM and p.variant in [2,7,8]: radius=12
-		if land.heights.has(c): radius+=4
-		if p.progress<1: radius=3
-		observers[Vector3i(c.x,c.y,radius)]=true
+		add_observer(observers,p)
 	sight.update(observers)
 	# Only record a change to the forest when our own observers can see it.
 	if clearings.size()<stumps.size():
@@ -1127,14 +1135,21 @@ func destroy(p: Piece, demolish:=false, previous_hp:=-1) -> void:
 		known.erase(p.id)
 		renew_rallies(p)
 
-func command_power(caster:Piece,slot:int)->bool:
-	if conquered or result!="" or not field_orders.can_use(self,caster,slot): return false
-	if field_orders.remaining(self,caster)>0: return false
-	caster.skill_tick=tick
-	caster.skill_slot=slot
-	log_event(11+int(rules.clan)*2+slot,caster.at)
-	effect(caster,field_orders.POWERS[int(rules.clan)][slot],Color("ffe598"))
-	cue("flag",caster.at)
+func command_power(ids:Array,slot:int)->bool:
+	if conquered or result!="": return false
+	var group=field_orders.skill_group(self,ids)
+	if not group or group.ready.is_empty(): return false
+	var first:Piece=group.ready[0]
+	# Slot eligibility is identical for one troop type. Timers remain personal.
+	if not field_orders.can_use(self,first,slot): return false
+	for caster:Piece in group.ready:
+		caster.skill_tick=tick
+		caster.skill_slot=slot
+	log_event(11+int(rules.clan)*2+slot,first.at)
+	var label:String=field_orders.POWERS[int(rules.clan)][slot]
+	if group.ready.size()>1: label+=" ×%d"%group.ready.size()
+	effect(first,label,Color("ffe598"))
+	cue("flag",first.at)
 	return true
 
 func hit(p: Piece, amount: int, incoming:=Vector2i.ZERO, weapon:=-1) -> void:

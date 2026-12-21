@@ -59,6 +59,62 @@ func fog() -> void:
 		check(not view.visible(Vector2i(origin.x,rect.end.y)),"blocked line of sight")
 		check(not g.graph.open(rect.get_center()),"blocked movement")
 
+func watchtowers() -> void:
+	var g:=S.new()
+	var c:=Vector2i(g.land.side/2,g.land.side/2)
+	var view:=Fog.new(g.land)
+	var observers:={}
+	var soldier:=g.add(S.GUARD,c)
+	g.add_observer(observers,soldier)
+	check(observers.has(Vector3i(c.x,c.y,10)),"ordinary soldier sight")
+	g.destroy(soldier)
+	var radius:=Fog.TOWER_RADIUS
+	check(radius==30 and radius==3*Fog.SOLDIER_RADIUS,"tower radius")
+	var source:=Vector3i(c.x,c.y,radius)
+	view.update({source:false})
+	for y in range(-31,32):
+		for x in range(-31,32):
+			var d:=Vector2i(x,y)
+			check(view.visible(c+d)==(d.length_squared()<=900),"circular tower boundary")
+	view.update({Vector3i(0,0,radius):false})
+	check(view.visible(Vector2i(30,0)) and not view.visible(Vector2i(31,0)) and not view.visible(Vector2i(g.land.side-1,0)),"corner clipping")
+	for rect:Rect2i in [g.land.ridges[0],g.land.cliffs[0]]:
+		var origin:=Vector2i(rect.get_center().x,rect.position.y-1)
+		var behind:=Vector2i(origin.x,rect.end.y)
+		var key:=Vector3i(origin.x,origin.y,radius)
+		view.update({key:true})
+		check(not view.visible(behind),"ordinary sight blocked by ridge")
+		view.update({key:false})
+		check(view.visible(behind),"tower sees past rock with same observer coordinates")
+		view.update({key:true})
+		check(not view.visible(behind),"tower stamp never reused for regular sight")
+	# Woodland adds tree cover to the terrain mask. Only rock may be ignored.
+	var rock:=c+Vector2i(4,0)
+	var tree:=c+Vector2i(8,0)
+	g.land.opaque[rock]=true
+	g.land.opaque.erase(tree)
+	view.opaque=g.land.opaque.duplicate()
+	view.opaque[tree]=true
+	view.update({source:false})
+	check(view.visible(tree) and not view.visible(tree+Vector2i.RIGHT),"watchtower cannot see through dense forest")
+	var tower:=g.add(S.FARM,c-S.SIZE[S.FARM]/2)
+	tower.variant=2
+	tower.progress=.8
+	var target:=g.add(S.RAIDER,c+Vector2i(24,0),true)
+	g.update_sight()
+	check(not g.seen(target),"foundation does not reveal enemy")
+	for kind in [2,7,8]:
+		tower.progress=1
+		tower.variant=kind
+		g.update_sight()
+		check(g.seen(target),"tower and upgrades reveal enemy across ridge")
+		S.Industry.tower(g,tower)
+		check(g.shots.is_empty(),"extended sight does not extend weapon reach")
+	g.destroy(tower)
+	g.update_sight()
+	check(not g.seen(target) and g.sight.explored[target.at.x+target.at.y*g.land.side],"destroyed tower leaves only exploration memory")
+	print("Tower radius, rock, forest, upgrades, weapon reach and loss of vision checked")
+
 func scouting_route(dry:bool) -> void:
 	# The 60811 land route is now shorter than its bridge detour. Exercise
 	# both preferences on a sheltered map with a genuine bridge shortcut.
@@ -83,6 +139,7 @@ func scouting_route(dry:bool) -> void:
 
 func _initialize() -> void:
 	fog()
+	watchtowers()
 	crossing(false)
 	crossing(true)
 	scouting_route(false)

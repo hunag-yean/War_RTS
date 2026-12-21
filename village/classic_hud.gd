@@ -164,6 +164,7 @@ func info(v,p:S.Piece) -> Dictionary:
 			if p.queue: status="訓練"+S.Corps.label(g,p,p.first_role())
 			var job:String=v.rally_job(p)
 			if job: status=("訓練中" if p.queue else "集結")+"　·　"+job
+		if g.watchtower(p): status="可看過山脈與懸崖"
 		if g.research.busy(p): status=g.research.title(g,g.research.jobs[p.id].x)+"中"
 		if p.progress<1: status="施工 %d%%"%int(p.progress*100.)
 	if k in [S.MINE,S.TREE]: status="剩餘資源"
@@ -229,6 +230,10 @@ func info(v,p:S.Piece) -> Dictionary:
 	elif k<=S.BARRACKS:
 		if p.progress<1: bar(v,Rect2(21,409,219,10),p.progress,BRASS)
 		elif v.selected.size()==1 and g.research.busy(p): research_progress(v,p,false)
+		elif g.watchtower(p):
+			var stats:="視野 %d 格"%S.Vision.TOWER_RADIUS
+			if p.variant!=2: stats+="　射程 9"
+			v.caption(Vector2(103,365),stats,14,IVORY,146)
 		elif p.queue and g.Industry.producer(g,p):
 			v.caption(Vector2(103,365),"佇列　%d / 5"%p.queue,15,IVORY,146)
 			S.Corps.queue_strip(v,p,Vector2(19,393),42)

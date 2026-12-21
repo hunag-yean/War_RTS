@@ -1,19 +1,23 @@
 extends RefCounted
 ## Shared player sight. Cache rays relative to each observer, not the current map.
 const Map=preload("res://wilderness.gd")
+const SOLDIER_RADIUS:=10
+const TOWER_RADIUS:=3*SOLDIER_RADIUS
 var side:int
 var current:=PackedByteArray()
 var explored:=PackedByteArray()
 var rays:Dictionary={}
 var stamps:Dictionary={}
 var sources:Dictionary={}
+var terrain:Dictionary
 var opaque:Dictionary
 var revision:=0
 var discovered:=0
 
 func _init(land:Map) -> void:
 	side=land.side
-	opaque=land.opaque
+	terrain=land.opaque
+	opaque=terrain
 	current.resize(side*side)
 	explored.resize(side*side)
 
@@ -45,30 +49,44 @@ func circle(radius:int) -> Array:
 	rays[radius]=pattern
 	return pattern
 
-func stamp(source:Vector3i) -> PackedInt32Array:
+func stamp(source:Vector3i,terrain_blocks:=true) -> PackedInt32Array:
 	var center:=Vector2i(source.x,source.y)
-	var indices:=PackedInt32Array([center.y*side+center.x])
+	# A tower in open country needs no ray tracing. Visit each cell just once.
+	var indices:=PackedInt32Array()
+	if not terrain_blocks and is_same(opaque,terrain):
+		var radius:=source.z
+		for y in range(maxi(0,center.y-radius),mini(side,center.y+radius+1)):
+			var dy:=y-center.y
+			var span:=floori(sqrt(radius*radius-dy*dy))
+			for x in range(maxi(0,center.x-span),mini(side,center.x+span+1)):
+				indices.append(y*side+x)
+		return indices
+	indices.append(center.y*side+center.x)
 	for ray in circle(source.z):
 		for d:Vector2i in ray:
 			var pos:=center+d
 			if pos.x<0 or pos.x>=side or pos.y<0 or pos.y>=side: break
 			indices.append(pos.x+pos.y*side)
-			if opaque.has(pos): break
+			if opaque.has(pos) and (terrain_blocks or not terrain.has(pos)): break
 	return indices
 
+# Keys encode center and radius. The value says whether rock blocks the view.
 func update(observers:Dictionary) -> void:
 	if observers==sources: return
-	sources=observers
 	revision+=1
 	current.fill(0)
 	# Retain only active stamps so scouting never grows the cache indefinitely.
 	var active:Dictionary={}
-	for source:Vector3i in sources:
-		if not stamps.has(source): stamps[source]=stamp(source)
-		active[source]=stamps[source]
+	for source:Vector3i in observers:
+		var terrain_blocks:bool=observers[source]
+		if stamps.has(source) and sources.get(source)==terrain_blocks:
+			active[source]=stamps[source]
+		else:
+			active[source]=stamp(source,terrain_blocks)
 		for index:int in active[source]:
 			current[index]=1
 			if not explored[index]:
 				explored[index]=1
 				discovered+=1
+	sources=observers
 	stamps=active

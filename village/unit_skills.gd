@@ -1,5 +1,5 @@
 extends RefCounted
-## Group cards filter the roster. Only a single soldier has active skill buttons.
+## Mixed cards filter the roster. A single troop type can cast together.
 const S=preload("res://settlement.gd")
 const PAGE_SIZE:=4
 const TRAITS:=[
@@ -47,19 +47,19 @@ func draw(v,hud,p:S.Piece,types:Dictionary):
 		page=0
 		roles=order
 		leader=p.id
-	if roles.size()==1: single(v,hud,p)
+	if types.size()==1: single(v,hud,p)
 	else: mixed(v,hud,types)
-	var solo:bool=v.selected.size()==1
-	if solo and v.g.field_orders.can_use(v.g,p,0):
+	var group=v.g.field_orders.skill_group(v.g,v.selected)
+	if group:
 		var has_second:bool=v.g.field_orders.can_use(v.g,p,1)
-		power(v,hud,p,0,not has_second)
-		if has_second: power(v,hud,p,1,false)
+		power(v,hud,p,group,0,not has_second)
+		if has_second: power(v,hud,p,group,1,false)
 	var second:=["hold","defend"]
 	if not v.g.conquered:
 		second.append("assault")
 		if v.marching(): second.append("follow")
-	row(v,hud,p,595 if solo else 538,["move","attack","stop","patrol"])
-	row(v,hud,p,651 if solo else 623,second)
+	row(v,hud,p,0,group!=null,["move","attack","stop","patrol"])
+	row(v,hud,p,1,group!=null,second)
 
 func single(v,hud,p:S.Piece):
 	var r:=Rect2(14,481,235,51)
@@ -155,15 +155,15 @@ func mixed(v,hud,types:Dictionary):
 	if more:
 		hud.keycap(v,Rect2(222,481,27,51),"▶","skill_page","兵種技能　%d / %d"%[page+1,ceili(roles.size()/float(PAGE_SIZE))])
 
-func power(v,hud,p:S.Piece,slot:int,wide:bool):
+func power(v,hud,p:S.Piece,group,slot:int,wide:bool):
 	var g:S=v.g
 	var orders=g.field_orders
 	var clan:=int(g.rules.clan)
 	var r:=Rect2(14+120*slot,538,235 if wide else 115,51)
 	var hot:=r.has_point(v.point)
-	var age:=g.tick-p.skill_tick
-	var active:bool=orders.active_slot(g,p)==slot
-	var ready:bool=orders.remaining(g,p)==0 and not g.conquered and g.result==""
+	var count:int=group.ready.size()
+	var ready:bool=count>0 and not g.conquered and g.result==""
+	var active:bool=group.active[slot]>0 and not ready
 	var accent:Color=Color("f68b63") if clan else Color("8bcfff")
 	var tint:Color=hud.GREEN if active else (accent if ready else Color("9ca4a5"))
 	var fill:=Color("452720") if clan else Color("1c3042")
@@ -177,13 +177,18 @@ func power(v,hud,p:S.Piece,slot:int,wide:bool):
 	v.caption(r.position+Vector2(r.size.x-22,19),key,13,hud.BRASS if ready else tint)
 	var state:String=orders.benefit(g,p,slot)
 	if g.conquered or g.result!="": state="已結束"
+	elif ready and group.total>1:
+		state="就緒 %d/%d"%[count,group.total]
+	elif active and group.total>1:
+		state="生效 %d/%d"%[group.active[slot],group.total]
 	elif not ready:
-		var end:int=orders.POWER_DURATION if active else orders.POWER_COOLDOWN
-		state=("生效 " if active else "冷卻 ")+"%d 秒"%ceili((end-age)*S.STEP)
-		var fraction:=1.-float(age)/end if active else float(age)/end
+		var ticks:int=orders.POWER_DURATION-(g.tick-p.skill_tick) if active else group.soonest
+		state=("生效 " if active else "冷卻 ")+"%d 秒"%ceili(ticks*S.STEP)
+		var fraction:float=float(ticks)/orders.POWER_DURATION if active else 1.-float(ticks)/orders.POWER_COOLDOWN
 		v.draw_rect(Rect2(r.position+Vector2(4,45),Vector2((r.size.x-8)*fraction,3)),tint)
-	v.caption(r.position+Vector2(41,39),state,12,tint)
+	v.caption(r.position+Vector2(41,39),state,11 if group.total>=100 else 12,tint)
 	var tip:="%s [%s]　%s　持續 8 秒　個人冷卻 45 秒"%[title,key,orders.benefit(g,p,slot)]
+	if group.total>1: tip+="　就緒 %d 人　生效 %d 人"%[count,group.active[slot]]
 	hud.zone(v,r,"power_"+str(slot) if ready else "info",tip)
 
 # A shield, volley, horn and hammer distinguish the four orders at small sizes.
@@ -214,19 +219,19 @@ func emblem(v,at:Vector2,id:int,tint:Color):
 			v.draw_line(at+Vector2(-4,-11),at+Vector2(11,1),tint,9,true)
 			v.draw_line(at+Vector2(1,9),at+Vector2(12,9),tint,3,true)
 
-func row(v,hud,p:S.Piece,y:int,keys:Array):
+func row(v,hud,p:S.Piece,index:int,compact:bool,keys:Array):
 	var pitch:=240/keys.size()
-	var solo:bool=v.selected.size()==1
+	var y:=595+56*index if compact else 538+85*index
 	for i in keys.size():
 		var key:String=keys[i]
 		var spec:Array=hud.ACTIONS[key]
 		var shortcut:String=v.controls.label(spec[1])
-		var r:=Rect2(14+pitch*i,y,pitch-5,50 if solo else 78)
+		var r:=Rect2(14+pitch*i,y,pitch-5,50 if compact else 78)
 		var hot:=r.has_point(v.point)
 		var active:bool=v.action==key or (key=="follow" and v.following) or (key=="hold" and p.task=="hold")
 		v.draw_rect(r,Color("365330") if active else (Color("59422a") if hot else Color("1d292f")))
 		hud.rim(v,r,hud.GREEN if active else (hud.BRASS if hot else hud.STEEL))
-		v.draw_set_transform(Vector2(r.get_center().x+3,y+(17 if solo else 29)),0,Vector2.ONE*(.62 if solo else .85))
+		v.draw_set_transform(Vector2(r.get_center().x+3,y+(17 if compact else 29)),0,Vector2.ONE*(.62 if compact else .85))
 		hud.glyph(v,key,Vector2.ZERO,p)
 		v.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 		if shortcut: v.caption(r.position+Vector2(5,15),shortcut,11,hud.BRASS)

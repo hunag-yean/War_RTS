@@ -9,7 +9,7 @@ const SLOTS="QWEADFRXC"
 const PLAN_KEY="P"
 const PURPOSE={
 	"site0":"訓練農民、繳交資源","site1":"人口上限 +6","site2":"訓練步兵與遠程部隊",
-	"place_9":"就近繳交木材","place_1":"解鎖鍛造與高階科技","place_2":"守衛周圍，可升級防禦塔",
+	"place_9":"就近繳交木材","place_1":"解鎖鍛造與高階科技","place_2":"視野 %d 格，可看過山崖"%S.Vision.TOWER_RADIUS,
 	"place_3":"訓練騎兵","place_5":"訓練治療與法術部隊",
 	"place_4":"解鎖兵營的攻城器","place_6":"解鎖高階法術兵","place_16":"訓練空軍",
 	"place_15":"解鎖精銳步兵與騎兵","place_10":"就近繳交黃金與木材",

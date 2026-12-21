@@ -22,7 +22,7 @@ func _initialize():
 			assert(g.field_orders.formation_bonus(g,striker,foe)==0)
 			g.equip(friend,0)
 		g.equip(foe,0)
-		assert(g.command_power(striker,0))
+		assert(g.command_power([striker.id],0))
 		assert(g.field_orders.formation_bonus(g,striker,foe)==0)
 		assert(g.field_orders.cover_value(g,striker)==0)
 		g.tick+=40

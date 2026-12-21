@@ -8,7 +8,7 @@ func vision(g:S):
 	var t:=g.add(S.FARM,g.land.blue.farm)
 	t.variant=2
 	var c:=t.area.get_center()
-	var source:=Vector3i(c.x,c.y,12)
+	var source:=Vector3i(c.x,c.y,S.Vision.TOWER_RADIUS)
 	t.progress=.5
 	g.update_sight()
 	assert(not g.sight.sources.has(source))
@@ -16,7 +16,7 @@ func vision(g:S):
 		t.progress=1
 		t.variant=kind
 		g.update_sight()
-		assert(g.sight.sources.has(source))
+		assert(g.sight.sources.has(source) and not g.sight.sources[source])
 	g.destroy(t,true)
 	g.update_sight()
 	assert(not g.sight.sources.has(source))

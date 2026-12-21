@@ -17,7 +17,7 @@ func run():
 	var p:S.Piece=g.things[v.ids(S.GUARD)[0]]
 	v.selected=[p.id]
 	assert(v.clan_text("赤牙主堡")=="王國主堡")
-	assert(g.command_power(p,0) and not g.command_power(p,0))
+	assert(g.command_power([p.id],0) and not g.command_power([p.id],0))
 	var e:=g.add(S.RAIDER,g.destination(p.at,{}),true)
 	g.update_sight()
 	g.order(v.selected,e.at,e.id)

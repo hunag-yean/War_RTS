@@ -80,14 +80,25 @@ func check(clan:bool):
 	click("filter_5")
 	assert(v.selected==[lead.id,troops[5]])
 	await draw_panel()
-	assert(not bounds("power_0").has_area())
-	key(KEY_Q)
-	assert(lead.skill_tick==-1 and g.forces[troops[5]].skill_tick==-1)
+	assert(bounds("power_0").has_area() and bounds("power_1").has_area()==clan)
+	assert(bounds("power_0").end.y<bounds("move").position.y)
+	if not clan:
+		key(KEY_W)
+		assert(lead.skill_tick==-1 and g.forces[troops[5]].skill_tick==-1)
 	click("unit%d"%troops[5])
 	assert(v.selected==[troops[5]])
 	var caster:S.Piece=g.forces[troops[2]]
 	var other:S.Piece=g.forces[troops[5]]
-	g.equip(other,6)
+	var third:S.Piece=g.forces[troops[3]]
+	var reserve:S.Piece=g.forces[troops[4]]
+	for unit in [other,third,reserve]: g.equip(unit,6)
+	v.selected=[caster.id,other.id,v.ids(S.WORKER)[0]]
+	await draw_panel()
+	assert(not bounds("power_0").has_area() and bounds("filter_6").has_area())
+	key(KEY_Q)
+	assert(caster.skill_tick==-1 and other.skill_tick==-1)
+	click("filter_6")
+	assert(v.selected==[caster.id,other.id])
 	v.selected=[caster.id]
 	await draw_panel("Warlock" if clan else "Mage")
 	assert(v.deck.skills.page==0)
@@ -106,15 +117,33 @@ func check(clan:bool):
 	v.selected=[other.id]
 	await draw_panel("FangReady" if clan else "CrownReady")
 	assert(bounds("power_0").has_area() and bounds("power_1").has_area())
-	key(KEY_Q)
-	assert(g.field_orders.active_slot(g,other)==0 and g.field_orders.active_slot(g,caster)==1)
-	v.selected=[caster.id]
-	g.tick+=40
+	var squad:=[caster.id,other.id,third.id]
+	v.selected=squad
+	g.tick+=5
+	await draw_panel("FangPartial" if clan else "CrownPartial")
+	assert(g.field_orders.skill_group(g,squad).ready==[other,third])
+	var entries:=g.journal.size()
+	var sounds:int=g.cues.flag.size()
+	click("power_0")
+	v.point=Vector2(345,314)
+	assert(g.journal.size()==entries+1 and g.cues.flag.size()==sounds+1)
+	assert(g.field_orders.active_slot(g,caster)==1 and caster.skill_tick==0)
+	assert(other.skill_tick==5 and third.skill_tick==5 and reserve.skill_tick==-1)
+	await draw_panel("FangBoth" if clan else "CrownBoth")
+	assert(not bounds("power_0").has_area() and not bounds("power_1").has_area())
+	g.tick+=35
 	key(KEY_Q)
 	assert(g.field_orders.active_slot(g,caster)==-1 and g.field_orders.remaining(g,caster)==185)
 	g.tick+=185
 	key(KEY_Q)
-	assert(caster.skill_slot==0 and caster.skill_tick==g.tick and g.field_orders.remaining(g,other)==0)
+	assert(caster.skill_slot==0 and caster.skill_tick==g.tick and g.field_orders.remaining(g,other)==5)
+	assert(other.skill_tick==5 and third.skill_tick==5)
+	g.tick+=225
+	await draw_panel("FangSquad" if clan else "CrownSquad")
+	key(KEY_W)
+	for id in squad: assert(g.forces[id].skill_tick==g.tick and g.forces[id].skill_slot==1)
+	assert(reserve.skill_tick==-1)
+	await draw_panel("FangCast" if clan else "CrownCast")
 	g.tick+=225
 	v.selected=v.ids(S.WORKER)
 	assert(not v.deck.skills.available(v))
@@ -135,7 +164,7 @@ func check(clan:bool):
 	v.layout(true)
 	key(KEY_W)
 	assert(g.tick==caster.skill_tick and caster.skill_slot==1)
-	print("Skill cards, mixed roster, cooldown, shortcuts and research PASS clan=",clan)
+	print("Single, mixed and same-role casts, personal timers and command keys PASS clan=",clan)
 
 func run():
 	var args:=OS.get_cmdline_user_args()
@@ -146,6 +175,21 @@ func run():
 	root.add_child(v)
 	v.set_process(false)
 	for clan in [false,true]: await check(clan)
+	if folder:
+		reset(false)
+		var site:=g.destination_for_building(S.FARM,g.land.blue.farm)
+		var tower:=g.add(S.FARM,site)
+		tower.variant=2
+		tower.progress=.5
+		v.selected=[tower.id]
+		camera(tower.area.get_center(),.84,0.)
+		g.update_sight()
+		await draw_panel("TowerBuilding")
+		tower.progress=1
+		g.update_sight()
+		await draw_panel("Tower")
+		tower.variant=7
+		await draw_panel("ArrowTower")
 	v.queue_free()
 	await process_frame
 	quit()

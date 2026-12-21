@@ -445,7 +445,7 @@ func build_hint()->String:
 	var title:String=Sim.Industry.title(special,g.rules.clan) if special else Sim.NAMES[place]
 	var count:=maxi(1,filtered(WORKER).size())
 	if plan_mode and not Input.is_key_pressed(KEY_SHIFT): count=1
-	var effect:="　升級後射程 9" if special==2 else ""
+	var effect:="　視野 %d 格　升級後射程 9"%Sim.Vision.TOWER_RADIUS if special==2 else ""
 	if special==15: effect="　護盾半徑 5" if g.rules.clan else "　射程 10"
 	return "%s　%d 金 %d 木　%d 人施工約 %d 秒%s"%[title,cost[0],cost[1],count,ceili(float(Sim.TIMES[place])/count),effect]
 
@@ -1832,9 +1832,8 @@ func activate(key:String) -> void:
 		return
 	if key in ["power_0","power_1"]:
 		if not started or atlas or help or confirm!="" or g.result!="": return
-		if selected.size()!=1 or not deck.skills.available(self): return
-		var caster:Sim.Piece=g.forces.get(selected[0])
-		if g.command_power(caster,int(key.right(1))): save_delay=.4
+		if not deck.skills.available(self): return
+		if g.command_power(selected,int(key.right(1))): save_delay=.4
 		return
 	if key=="skill_page":
 		if not help and confirm=="" and g.result=="" and deck.skills.available(self):

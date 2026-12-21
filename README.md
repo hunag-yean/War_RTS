@@ -1,6 +1,14 @@
-# 王國邊境 · 河谷守望 V31.6.23
+# 王國邊境 · 河谷守望 V31.6.24
 
-[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.22](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.22)
+[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.23](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.23)
+
+## V31.6.24　同兵種一起施放技能與哨塔視野
+
+[技能欄實機對照](docs/riverwatch-v31.6.24/Skills.png)　·　[同兵種齊射](docs/riverwatch-v31.6.24/CrownCast.png)　·　[哨塔視野實機對照](docs/riverwatch-v31.6.24/towers.png)　·　[哨塔完工](docs/riverwatch-v31.6.24/Tower.png)
+
+- 選取同一兵種，點技能或按 **Q、W**，讓選取範圍內已就緒的士兵同時施放。左欄「就緒 2/3」表示選了三人，其中兩人可以施放。其餘士兵的效果和冷卻不受影響。
+- 混編時，點左欄的兵種圖示可篩選同兵種。點成員頭像可單選一人。每次施放只播放一次音效、記錄一筆戰報。
+- 一般士兵的基礎視野為 10 格。哨塔完工後可看見半徑 30 格內山脈與懸崖後方的敵軍。密林地圖的樹木仍能阻擋視線。箭塔和砲塔保留 30 格視野，射程維持 9 格。
 
 ## V31.6.23　單人施放技能
 
@@ -188,7 +196,7 @@
 
 ## V31.6　主堡戰與林地攻防
 
-遭遇戰與 AI 對戰以摧毀敵方主堡為勝利條件。已移除烽火臺、限時補給車、佔領倒數及相關派兵指令。野外空地依一般建造規則使用。完工的哨塔、箭塔和砲塔有 12 格基本視野，仍受地形遮蔽。
+遭遇戰與 AI 對戰以摧毀敵方主堡為勝利條件。已移除烽火臺、限時補給車、佔領倒數及相關派兵指令。野外空地依一般建造規則使用。哨塔、箭塔和砲塔的視野規則見 V31.6.24。
 
 敵軍會先偵察，依看見的農民、資源建築和防線選擇突襲目標。有多餘兵力時，敵軍會派最多兩人保護自己的分礦。農舍或兵營可以堵住地面入口，砍倒相連的樹後，雙方都能走新路。
 
@@ -236,7 +244,7 @@ V31.3 生產系統畫面　[赤牙氏族兵營](docs/riverwatch-v31.3/ClanQueue.
 
 網頁版的一般開局由三名農民[蓋好兵營](docs/riverwatch-v31.3/WebBarracks.png)，再[訓練第一名盾衛](docs/riverwatch-v31.3/WebFirst.png)。
 
-原始碼在 `codex/riverwatch-v31.6.23` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
+原始碼在 `codex/riverwatch-v31.6.24` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
 
 ## 歷史版本
 

@@ -164,7 +164,11 @@ func defend(g)->bool:
 	var keep=g.find_red(g.HALL)
 	if not keep: return false
 	var home:Vector2i=keep.area.get_center()
-	eyes.update({Vector3i(home.x,home.y,15):true})
+	var observers:={Vector3i(home.x,home.y,15):true}
+	for unit in g.forces.values():
+		if unit.red and not unit.banner and g.watchtower(unit):
+			g.add_observer(observers,unit)
+	eyes.update(observers)
 	var threats:=0
 	var reserve:=[]
 	for unit in g.forces.values():

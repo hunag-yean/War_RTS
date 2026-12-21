@@ -51,7 +51,9 @@ func observed(g,m)->bool:
 		scan_at=g.tick
 		var viewers:={}
 		for p in g.forces.values():
-			if p.red: viewers[Vector3i(p.at.x,p.at.y,10)]=true
+			if not p.red: continue
+			if g.watchtower(p): g.add_observer(viewers,p)
+			else: viewers[Vector3i(p.at.x,p.at.y,10)]=true
 		g.ai.eyes.update(viewers)
 	return g.ai.eyes.sees(m.area)
 
