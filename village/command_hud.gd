@@ -127,25 +127,6 @@ static func badge(v,at:Vector2,group:int,k:float) -> void:
 	else:
 		for d in [-1,1]: v.draw_line(at+Vector2(-4*d,-4)*k,at+Vector2(4*d,4)*k,color,2*k,true)
 
-static func alarms(v) -> void:
-	var g:S=v.g
-	for i in g.incidents.size():
-		var report:Dictionary=g.incidents[i]
-		var r:=Rect2(278 if v.classic else 81,61+47*i,236,41)
-		var hot:=r.has_point(v.point)
-		var group:int=report.get("sector",S.sector(report.kind))
-		var col:Color=SIGNAL[group]
-		v.panel(r,Color("713628f8") if hot else Color("251c20f4"),col)
-		badge(v,r.position+Vector2(20,20),group,1.6)
-		var state:String="受襲" if not report.lost else ("被毀" if report.kind<S.WORKER else "陣亡")
-		v.text(r.position+Vector2(35,26),S.SECTORS[group],15,col,52)
-		v.text(r.position+Vector2(91,26),state if report.lost else state+" ×"+str(report.get("hits",1)),14,Color("fff3e1"),77)
-		v.text(r.position+Vector2(173,26),"定位 L" if not i else "定位",14,col,56)
-		v.draw_rect(Rect2(r.position+Vector2(2,37),Vector2(232.*(1.-float(g.tick-report.tick)/S.REPORT_TIME),2)),col)
-		v.zones.append([r,"alert_"+str(i)])
-		if hot: v.hover="最近遇襲地點 (%d, %d)"%[report.pos.x,report.pos.y]
-		v.button(Rect2(r.end.x+4,r.position.y,61,41),"支援","aid_"+str(i),"只派目前選取的盾衛趕赴現場",false,15)
-
 # Separate nearby symbols without moving the actual incident.
 static func pin(area:Rect2,at:Vector2,used:Array) -> Vector2:
 	var q:=at

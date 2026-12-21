@@ -1,6 +1,12 @@
-# 王國邊境 · 河谷守望 V31.6.12
+# 王國邊境 · 河谷守望 V31.6.13
 
-[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.11](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.11)
+[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.12](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.12)
+
+## V31.6.13　精簡戰場警示
+
+[左側指令欄實機畫面](docs/riverwatch-v31.6.13/Battle.png)　·　[下方指令欄實機畫面](docs/riverwatch-v31.6.13/Wide.png)
+
+兩種介面都已移除受襲、定位、支援和發現敵軍的浮動提示，原位置可直接點選戰場。小地圖仍會標示受襲位置，點擊標記可定位，按 L 或空白鍵可跳到最近的受襲地點。
 
 ## V31.6.12　移動語音與戰場顯示
 
@@ -146,7 +152,7 @@ V31.3 生產系統畫面　[赤牙氏族兵營](docs/riverwatch-v31.3/ClanQueue.
 
 網頁版的一般開局由三名農民[蓋好兵營](docs/riverwatch-v31.3/WebBarracks.png)，再[訓練第一名盾衛](docs/riverwatch-v31.3/WebFirst.png)。
 
-原始碼在 `codex/riverwatch-v31.6.12` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
+原始碼在 `codex/riverwatch-v31.6.13` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
 
 ## 歷史版本
 

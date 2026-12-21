@@ -1388,15 +1388,6 @@ func hud() -> void:
 	CommandHud.projects(self)
 	CommandHud.workers(self)
 	CommandHud.groups(self)
-	CommandHud.alarms(self)
-	var contact:Sim.Piece
-	for enemy:Sim.Piece in actors:
-		if enemy.kind!=RAIDER or not enemy.task in ["recon","raid","flank"] or not g.seen(enemy): continue
-		if not contact or enemy.task=="flank": contact=enemy
-	if contact:
-		var y:=66+47*g.incidents.size()
-		var label:String="發現赤牙"+Sim.Opponent.LABEL[contact.task]+"隊   ·   查看"
-		button(Rect2(81,y,219,37),label,"contact_"+str(contact.id),"定位視野內的赤牙戰士",true,15)
 	var tip:=battle_status()
 	if tip!="":
 		var tw:=FACE.get_string_size(tip,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+39
@@ -2029,13 +2020,6 @@ func activate(key:String) -> void:
 			var job:Dictionary=g.plans[i]
 			following=false
 			focus_at((Vector2(job.at)+Vector2(Sim.SIZE[job.kind])*.5)*CELL)
-		return
-	if key.begins_with("contact_"):
-		var foe:Sim.Piece=g.things.get(int(key.trim_prefix("contact_")))
-		if foe and g.seen(foe):
-			tag_pos=foot(foe)
-			tag_time=.9
-			focus_at(tag_pos)
 		return
 	if key.begins_with("squad_"):
 		group_input(KEY_0+int(key.right(1)),false,false,false,true)

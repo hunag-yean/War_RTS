@@ -1,7 +1,6 @@
 extends RefCounted
 ## The command rail is drawn in logical screen pixels, independently of the map.
 const S=preload("res://settlement.gd")
-const Command=preload("res://command_hud.gd")
 const BRASS:=Color("d8ac68")
 const IVORY:=Color("fff5db")
 const STEEL:=Color("99968a")
@@ -531,13 +530,7 @@ func draw(v) -> void:
 		var x:int=588+143*i
 		keycap(v,Rect2(x,49,99,33),str(i+1)+"  "+v.g.plan_name(job),"locate_"+str(i),v.g.plan_status())
 		keycap(v,Rect2(x+103,49,33,33),"×","drop_"+str(i),"取消預排",false,17)
-	Command.alarms(v)
 	if v.g.rules.mission: keycap(v,Rect2(1164,674,102,33),"戰役地圖","story_map","自動儲存並返回戰役地圖")
-	for enemy:S.Piece in v.actors:
-		if enemy.kind==S.RAIDER and enemy.task in ["recon","raid","flank"] and v.g.seen(enemy):
-			var y:int=61+47*v.g.incidents.size()
-			keycap(v,Rect2(278,y,194,35),"發現赤牙"+S.Opponent.LABEL[enemy.task]+"隊　查看","contact_"+str(enemy.id),"定位視野內的赤牙戰士",true)
-			break
 	var tip:String=v.battle_status()
 	if tip!="": v.caption(Vector2(280,649),tip,16,Color("ffe293"))
 	if v.help or v.confirm!="" or v.g.result!="": v.modal()
