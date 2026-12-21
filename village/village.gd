@@ -505,6 +505,7 @@ func shadow(pt:Vector2,scale:Vector2) -> void:
 func draw_man(p:Sim.Piece,b:Rect2,tint:Color,pt:Vector2) -> void:
 	if gait.active(self):
 		if gait.combat.draw(self,p,pt,tint): return
+		if p.kind==WORKER and gait.labor.draw(self,p,pt,tint): return
 		if p.kind>=GUARD and p.variant in [3,4,7,10]:
 			if preload("res://mounts.gd").draw(self,p,pt,tint): return
 		elif gait.stride(self,p)!=Vector2i.ZERO and preload("res://march.gd").walk(self,p,pt,tint): return
@@ -782,7 +783,7 @@ func scenery() -> void:
 		surface.draw_texture_rect_region(GROVE,Rect2(at-Vector2(18,85),Vector2(43,86)),emblem)
 
 func refresh_actors() -> void:
-	var stamp:=Vector4i(g.tick,g.uid,g.things.size(),g.sight.revision*4+int(preview)*2+int(action_preview and royal_style))
+	var stamp:=Vector4i(g.tick,g.uid,g.things.size(),g.sight.revision*8+int(preview)*4+int(action_preview and royal_style)*2+int(gait.active(self)))
 	if stamp==sorted_at: return
 	sorted_at=stamp
 	actors=[]
@@ -801,17 +802,31 @@ func refresh_actors() -> void:
 		if a.at.x!=b.at.x: return a.at.x<b.at.x
 		return a.id<b.id)
 
-	# A logger working at the side of a tree should not disappear behind its crown.
+	# Only change the overlap with the object being worked on. Side workers
+	# and the heads of their tools belong in front of fences and branches.
 	if action_preview and royal_style:
+		var articulated:=gait.active(self)
 		for worker:Sim.Piece in g.forces.values():
-			if worker.kind!=WORKER or worker.task!="gather" or worker.work==0 or worker.red!=g.rules.clan: continue
-			var tree:Sim.Piece=g.things.get(worker.resource)
-			if not tree or tree.kind!=TREE or worker.facing.x==0: continue
+			if worker.kind!=WORKER: continue
+			var target:Sim.Piece
+			if articulated and worker.task=="return" and worker.cargo:
+				# Keep a fresh load clear of branches during the first stride.
+				target=g.things.get(worker.resource)
+				if not target or target.near(worker.prev)>2: continue
+			elif worker.task=="gather" and worker.work:
+				target=g.things.get(worker.resource)
+			elif articulated and gait.labor.finishing.has(worker.id):
+				target=g.things.get(gait.labor.finishing[worker.id])
+			elif articulated and worker.task=="build" and worker.work:
+				target=g.things.get(worker.target)
+			if not target: continue
+			if not articulated and (target.kind!=TREE or worker.red!=g.rules.clan): continue
+			if worker.at.x>=target.at.x and worker.at.x<target.area.end.x: continue
 			var order:=actors.find(worker)
-			var canopy:=actors.find(tree)
-			if order>=0 and canopy>order:
+			var cover:=actors.find(target)
+			if order>=0 and cover>order:
 				actors.remove_at(order)
-				actors.insert(canopy,worker)
+				actors.insert(cover,worker)
 
 func missiles() -> void:
 	for shot:Array in g.shots:

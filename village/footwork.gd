@@ -6,6 +6,7 @@ const Pose=preload("res://joint_motion.gd")
 
 # One frame of travel history, in grid cells. No animation state is saved
 # on simulation pieces. The slow formation step spans two simulation ticks.
+var labor=preload("res://work_motion.gd").new()
 var reactions=preload("res://reactions.gd").new()
 var combat=preload("res://combat_motion.gd").new()
 var walk_rigs:={}
@@ -18,6 +19,7 @@ var sampled_at:=-1
 
 func reset():
 	combat.reset()
+	labor.reset()
 	reactions.reset()
 	travel={}
 	previous={}
@@ -27,6 +29,7 @@ func reset():
 
 func sample(g):
 	combat.sample(g)
+	labor.sample(g)
 	reactions.sample(g)
 	previous=travel if sampled_at==g.tick-1 else {}
 	travel={}

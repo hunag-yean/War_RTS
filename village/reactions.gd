@@ -37,6 +37,9 @@ func sample(g):
 		var id:int=e.unit_id
 		if e.style=="fall":
 			var previous:Array=recent.get(id,[])
+			if previous and e.kind==g.WORKER:
+				var layers:Array=previous[2]
+				if layers.size()==3: previous[2]=layers[0].mesh(layers[1],layers[2])
 			var blow:Vector2=hits[id].impulse if hits.has(id) and hits[id].tick==g.tick else Vector2.ZERO
 			deaths[id]={"expires":g.tick+e.life,"previous":previous,"blow":blow}
 			recent.erase(id)

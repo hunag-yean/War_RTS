@@ -1361,7 +1361,7 @@ func labor(p: Piece) -> void:
 		p.work+=1
 		if p.work%5==1:
 			p.animation=tick+2
-			if not p.red: cue("axe" if node.kind==TREE else "pick",p.at)
+		if not p.red and p.work%4==3: cue("axe" if node.kind==TREE else "pick",p.at)
 		if p.work>=12:
 			p.cargo=mini(20,node.hp)
 			node.hp-=p.cargo
@@ -1385,7 +1385,7 @@ func labor(p: Piece) -> void:
 	p.work+=1
 	if p.work%4==1:
 		p.animation=tick+2
-		if not p.red: cue("mallet",p.at)
+	if not p.red and p.work%4==3: cue("mallet",p.at)
 	if site.progress<1:
 		var inc: float=STEP/TIMES[site.kind]
 		var before:=ceili(.9*site.total*site.progress)
