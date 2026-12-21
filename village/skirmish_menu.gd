@@ -30,6 +30,8 @@ func load_map(m:S.Map) -> void:
 	terrain=m
 	var image:=Image.create_empty(S.W,S.H,false,Image.FORMAT_RGB8)
 	image.fill(Color(["80884b","3f643b","ad6646","b7d1dc","bba25b"][m.biome]))
+	for cell:Vector2i in m.shoulders:
+		image.set_pixelv(cell,image.get_pixelv(cell).lerp(Color("bba66e"),m.shoulders[cell]*2.))
 	for path in m.trails:
 		for cell:Vector2i in path: image.set_pixelv(cell,Color("bba66e"))
 	for cell:Vector2i in m.water: image.set_pixelv(cell,Color("26678a"))
@@ -92,7 +94,7 @@ func act(v,action:String) -> void:
 				error="請輸入 10000 到 99999 的五位數"
 				replace_all=true
 				return
-			v.restart(digits.to_int(),null,options,level)
+			v.restart(terrain.number,S.new(terrain.number,level,options,S.W,true,terrain.clustered))
 		_:
 			var n:=int(action.right(1))
 			if action.begins_with("digit_"):

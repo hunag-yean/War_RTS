@@ -71,6 +71,7 @@ var ridges:Array[Rect2i]=[]
 var cliffs:Array[Rect2i]=[]
 var opaque:Dictionary={}
 var trails:Array[Array]=[]
+var shoulders:Dictionary={}
 var rocks:Array[Vector2i]=[]
 var grass:Array[Vector2i]=[]
 var lakes:Array[Vector2i]=[]
@@ -89,8 +90,10 @@ var heights:={}
 var ruins:Array[Vector2i]=[]
 var start_region:=0
 var sheltered:=false
-func _init(map_number:=DEMO,dimension:=SIDE,region:=0,climate:=0,groves:=true) -> void:
+var clustered:=false
+func _init(map_number:=DEMO,dimension:=SIDE,region:=0,climate:=0,groves:=true,clusters:=true) -> void:
 	sheltered=groves and dimension==SIDE
+	clustered=sheltered and clusters
 	start_region=region
 	biome=climate
 	# The smaller dimension is only used to replay saved terrain from V25.1–7.
@@ -113,7 +116,8 @@ func _init(map_number:=DEMO,dimension:=SIDE,region:=0,climate:=0,groves:=true) -
 			for base in [blue,red]: woodland(base)
 		if not roads(): continue
 		if not highlands(): continue
-		forest()
+		if clustered: grow_woods()
+		else: forest()
 		if connected() and routes_have_space(): break
 	# Only open the deck after validating both land routes with the final forest in place.
 	for y in range(bridge.position.y,bridge.end.y):
@@ -143,6 +147,7 @@ func reset() -> void:
 	cliffs.clear()
 	opaque.clear()
 	trails.clear()
+	shoulders.clear()
 	footprints.clear()
 	lakes.clear()
 	reserved.clear()
@@ -341,6 +346,7 @@ func highlands() -> bool:
 	# Leave paths, harvesting entrances and future village footprints clear.
 	forbid(blue.yard)
 	forbid(red.yard)
+	if clustered: return mountain_ranges()
 	for low:bool in [false,true]:
 		var features:=cliffs if low else ridges
 		var count:=rng.randi_range(3,5) if low else rng.randi_range(2,4)
@@ -360,6 +366,66 @@ func highlands() -> bool:
 					terrain[y][x]=1
 	return ridges.size()>=2*density and cliffs.size()>=3*density
 
+# Attach each piece along an edge, with a staggered crest instead of a straight wall.
+func spur(parent:Rect2i,size:Vector2i) -> Rect2i:
+	var pos:=parent.position
+	var direction:=1 if rng.randi()%2 else -1
+	if rng.randi()%2:
+		pos.x+=parent.size.x if direction>0 else -size.x
+		pos.y+=rng.randi_range(1-size.y,parent.size.y-1)
+	else:
+		pos.x+=direction*rng.randi_range(1,mini(size.x,parent.size.x)-2)
+		pos.y+=parent.size.y if rng.randi()%2 else -size.y
+	return Rect2i(pos,size)
+
+func place_rock(area:Rect2i,low:bool) -> void:
+	if low: cliffs.append(area)
+	else: ridges.append(area)
+	forbid(area)
+	grid.fill_solid_region(area)
+	for y in range(area.position.y,area.end.y):
+		for x in range(area.position.x,area.end.x):
+			opaque[Vector2i(x,y)]=true
+			terrain[y][x]=1
+
+func mountain_ranges() -> bool:
+	var peaks:=rng.randi_range(2,4)*density
+	var shelves:=rng.randi_range(3,5)*density
+	if biome==2:
+		peaks+=density
+		shelves+=density
+	elif biome==4:
+		peaks=2*density
+		shelves=3*density
+	var area:=Rect2i(2,6,side-4,side-8)
+	# Commit a new range only after finding room for two touching peaks.
+	for attempt in 300*density:
+		if ridges.size()>=peaks: break
+		var base:=Rect2i(rng.randi_range(2,side-11),rng.randi_range(6,side-6),rng.randi_range(7,9),4)
+		if not dry(base): continue
+		var length:=mini(peaks-ridges.size(),rng.randi_range(2,4))
+		if length<2: break
+		if peaks-ridges.size()==length+1: length+=1
+		for part in length-1:
+			var next:=Rect2i()
+			for trial in 12:
+				var candidate:=spur(base,Vector2i(rng.randi_range(7,9),4))
+				if area.encloses(candidate) and dry(candidate):
+					next=candidate
+					break
+			if not next.has_area(): break
+			if part==0: place_rock(base,false)
+			place_rock(next,false)
+			base=next
+	if ridges.size()<2*density: return false
+	# Low ledges follow the mountains. Keep the existing stone gateposts intact.
+	for attempt in 300*density:
+		if cliffs.size()>=shelves: break
+		var next:=spur(ridges[rng.randi()%ridges.size()],Vector2i(rng.randi_range(5,8),2))
+		if area.encloses(next) and dry(next): place_rock(next,true)
+	ridges.sort_custom(func(a,b):return a.end.y<b.end.y)
+	return cliffs.size()>=3*density
+
 func forbid(r:Rect2i) -> void:
 	for y in range(r.position.y,r.end.y):
 		for x in range(r.position.x,r.end.x):
@@ -367,7 +433,9 @@ func forbid(r:Rect2i) -> void:
 
 func road(path:Array[Vector2i]) -> void:
 	trails.append(path)
-	for c in path: forbid(Rect2i(c,Vector2i.ONE).grow(1))
+	# Both overland routes get a five-cell clearance. Mine tracks stay narrower.
+	var margin:=2 if clustered and trails.size()<=2 else 1
+	for c in path: forbid(Rect2i(c,Vector2i.ONE).grow(margin))
 
 func roads() -> bool:
 	grid.clear()
@@ -403,6 +471,15 @@ func roads() -> bool:
 	flank_path=grid.get_id_path(blue.gate,red.gate)
 	for v in cuts: grid.set_point_solid(v,false)
 	if flank_path.is_empty() or cuts.is_empty(): return false
+	if clustered:
+		# Feather just the two main roads. Protect the shore and existing plots.
+		for path in [flank_path,main_path]:
+			var strength:=.23 if path==main_path else .17
+			for c:Vector2i in path:
+				for d:Vector2i in DIRS:
+					var edge:=c+d
+					if not terrain[edge.y][edge.x] and not reserved.has(edge):
+						shoulders[edge]=strength
 	road(main_path)
 	road(flank_path)
 	var entrances:Array[Vector2i]=[]
@@ -433,6 +510,46 @@ func clear_of_roads(v:Vector2i) -> bool:
 	for d in [Vector2i.ZERO,Vector2i.RIGHT,Vector2i.DOWN,Vector2i.ONE]:
 		if reserved.has(v+d) or water.has(v+d): return false
 	return true
+
+# Grow irregular, connected 2x2 tree footprints. Use a private frontier for
+# each grove so a failed start never leaves an isolated tree behind.
+func grove(root:Vector2i,limit:int) -> void:
+	var fringe:=[root]
+	var visited:={root:true}
+	var patch:Array[Vector2i]=[]
+	while fringe and patch.size()<limit:
+		var index:=rng.randi()%fringe.size()
+		var cell:Vector2i=fringe[index]
+		fringe[index]=fringe.back()
+		fringe.pop_back()
+		if not bounds.encloses(Rect2i(cell,TREE_SIZE)) or not clear_of_roads(cell): continue
+		patch.append(cell)
+		for d:Vector2i in DIRS:
+			var neighbor:=cell+d*2
+			if visited.has(neighbor): continue
+			visited[neighbor]=true
+			fringe.append(neighbor)
+	if patch.size()>=8 and (patch.size()==limit or limit-patch.size()>=8):
+		for cell in patch: plant(cell)
+
+func grow_woods() -> void:
+	var target:int=[172,218,154,162,136][biome]*density
+	var half:=side/2
+	for attempt in 320*density:
+		var remaining:=target-trees.size()
+		if remaining<=0: break
+		var root:Vector2i
+		if attempt%3==0:
+			# Tie some of the woodland to the foot of a range.
+			var peak:=ridges[rng.randi()%ridges.size()]
+			root=Vector2i(peak.get_center().x,peak.end.y if rng.randi()%2 else peak.position.y-2)
+		else:
+			var quadrant:=Vector2i(attempt%2,(attempt/2)%2)
+			root=quadrant*half+Vector2i(rng.randi_range(1,half-3),rng.randi_range(2,half-3))
+		if not clear_of_roads(root): continue
+		var count:=rng.randi_range(18,34)
+		if remaining-count<8: count=remaining
+		grove(root,count)
 
 func forest() -> void:
 	forbid(blue.yard)

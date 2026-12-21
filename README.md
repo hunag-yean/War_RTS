@@ -1,6 +1,16 @@
-# 王國邊境 · 河谷守望 V31.6.24
+# 王國邊境 · 河谷守望 V31.6.25
 
-[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.23](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.23)
+[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.24](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.24)
+
+## V31.6.25　連片森林、山脊與較寬的道路
+
+[地形實機對照](docs/riverwatch-v31.6.25/comparison.png)　·　[主路近景對照](docs/riverwatch-v31.6.25/Road.png)　·　[木橋 60811](docs/riverwatch-v31.6.25/New60811.png)　·　[石橋 23456](docs/riverwatch-v31.6.25/New23456.png)　·　[無橋 60812](docs/riverwatch-v31.6.25/New60812.png)
+
+兩張對照圖都使用種子 60811，左側為舊版，右側為新版。近景拍攝時已揭開迷霧，方便比較路寬。正常遊戲仍有戰爭迷霧。
+
+- 野外樹木從林地中心及山腳向外生長，山峰相連，低崖沿山脊分布。標準地貌保留 688 棵樹與 18 座金礦。
+- 主路和側路的兩側各多預留一格，避免山林擠壓行軍空間。路面也略為加寬。河岸、橋面、基地入口與通往金礦的小路保留原有寬度。
+- 新開的 128 × 128 遭遇戰和 AI 對戰使用新地形。舊存檔及舊的 15 位地圖代碼仍使用原來的地形。戰役保留既定布局。
 
 ## V31.6.24　同兵種一起施放技能與哨塔視野
 
@@ -244,7 +254,7 @@ V31.3 生產系統畫面　[赤牙氏族兵營](docs/riverwatch-v31.3/ClanQueue.
 
 網頁版的一般開局由三名農民[蓋好兵營](docs/riverwatch-v31.3/WebBarracks.png)，再[訓練第一名盾衛](docs/riverwatch-v31.3/WebFirst.png)。
 
-原始碼在 `codex/riverwatch-v31.6.24` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
+原始碼在 `codex/riverwatch-v31.6.25` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
 
 ## 歷史版本
 

@@ -219,6 +219,9 @@ func resume_game() -> void:
 	saved_tick=g.tick
 	refresh_display(0,[])
 
+func restart_same_map() -> void:
+	restart(g.land.number,Sim.new(g.land.number,g.ai.level,g.rules,g.land.side,g.land.sheltered,g.land.clustered))
+
 func restart(number:=Sim.Map.DEMO,restored:Sim=null,options:Sim.Rules=null,level:=-1) -> void:
 	duel.active=false
 	audio.stop_all()
@@ -1938,7 +1941,7 @@ func activate(key:String) -> void:
 		return
 	if g.result!="" and key in ["rematch","next_map"]:
 		if key=="rematch":
-			restart(g.land.number,Sim.new(g.land.number,g.ai.level,g.rules,g.land.side))
+			restart_same_map()
 			leave_chart()
 		else: roll_map()
 		return
@@ -1965,7 +1968,7 @@ func activate(key:String) -> void:
 			g.destroy(primary,true)
 			selected=[]
 		elif confirm=="new_map": roll_map()
-		else: restart(g.land.number)
+		else: restart_same_map()
 		cancel()
 		return
 	if key=="close":

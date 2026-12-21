@@ -2,7 +2,7 @@ extends RefCounted
 ## Two alternating local records. Verify the payload before decoding any values.
 ## The map is deterministic. Only data is stored, never scripts, resources or nodes.
 const S=preload("res://settlement.gd")
-const FORMAT:=18
+const FORMAT:=19
 # Historical prices for a paid wall, closed gate and open gate. Leave later IDs intact.
 const RETIRED:={11:Vector2i(45,25),12:Vector2i(95,55),13:Vector2i(95,55)}
 const CURRENT:="riverwatch_286_"
@@ -56,7 +56,7 @@ static func capture(v) -> Dictionary:
 	for p:S.Piece in g.forces.values():
 		if p.single_tree: selective.append(p.id)
 		if p.source_mine or p.trip_started>=0: loads[p.id]=Vector2i(p.source_mine,p.trip_started)
-	return {"groves":g.land.sheltered,"clearings":g.clearings.keys(),"selective":selective,
+	return {"clustered":g.land.clustered,"groves":g.land.sheltered,"clearings":g.clearings.keys(),"selective":selective,
 		"manual":true,"history":g.history.capture(),"receipts":g.receipts.duplicate(),"loads":loads,"patrol":Vector3i(g.ai.scout_start,g.ai.search_step,g.ai.last_attack),"journal":g.journal.duplicate(),"auto_transfer":g.auto_transfer,"income_history":g.income_history.duplicate(),"mission":g.rules.mission,"chapter":[g.chapter.stage,g.chapter.marked.duplicate(),g.chapter.rescued.duplicate(),g.chapter.stars],"biome":g.rules.biome,"deck":[g.broken,g.bridge_job,g.deck_progress],"ruins":g.claimed.duplicate(),"field_orders":g.field_orders.capture(g),"works":g.works.capture(g),"clan":g.rules.clan,"profile":g.rules.style,"counter":g.ai.counter,"tactics":tactics,"maintenance":g.maintenance,"exhausted":g.exhausted.duplicate(),"blocked":blocked,"flags":flags,"wings":g.wings.duplicate(true),"teams":g.rules.teams,"spawn":g.rules.spawn,"shots":g.shots.duplicate(true),"stumps":g.stumps.duplicate(),"tech":g.tech.duplicate(),"orders":extra,"version":FORMAT,"side":g.land.side,"seed":g.land.number,"game":fields(g,GAME),"ai":fields(g.ai,S.Opponent.SAVED),"units":units,
 		"rules":fields(g.rules,S.Rules.SAVED),"research":g.research.jobs.duplicate(),
 		"delivered_gold":g.delivered_gold,"guards":g.guard_history.duplicate(),
@@ -142,7 +142,9 @@ static func restore(data:Dictionary) -> S:
 	# Old maps must use their original terrain even after subsequent saves.
 	if data.version>=12 and not data.has_all(["groves","clearings","selective"]): return null
 	if not data.get("groves",false) is bool: return null
-	var g:=S.new(data.seed,1,rules,side,data.get("groves",false))
+	# Seeds from saves through V31.6.24 must rebuild the original collision grid.
+	if not data.get("clustered",false) is bool or (data.version>=19 and not data.has("clustered")): return null
+	var g:=S.new(data.seed,1,rules,side,data.get("groves",false),data.get("clustered",false))
 	g.ai.counter=data.get("counter",0)
 	if data.has("shots"):
 		if not data.shots is Array or data.shots.size()>1024: return null

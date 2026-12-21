@@ -206,7 +206,7 @@ var ai:Opponent
 var arena=preload("res://arena.gd").new()
 var chapter=preload("res://chapter.gd").new()
 
-func _init(number:=Map.DEMO,level:=1,options:Rules=null,dimension:=Map.SIDE,groves:=true) -> void:
+func _init(number:=Map.DEMO,level:=1,options:Rules=null,dimension:=Map.SIDE,groves:=true,clusters:=true) -> void:
 	rules=options.copy() if options else Rules.new()
 	# Give both sides the same change from their original starting treasury.
 	var stock:Vector2i=Rules.RESOURCES[rules.stock]
@@ -214,7 +214,7 @@ func _init(number:=Map.DEMO,level:=1,options:Rules=null,dimension:=Map.SIDE,grov
 	wood=stock.y
 	red_gold=gold-30
 	red_wood=wood-45
-	land=Map.new(number,dimension,rules.spawn,rules.biome,groves and not rules.mission)
+	land=Map.new(number,dimension,rules.spawn,rules.biome,groves and not rules.mission,clusters)
 	ai=Opponent.new(land,level)
 	ai.profile=rules.style
 	ai.configure(level)

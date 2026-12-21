@@ -7,7 +7,7 @@ var input:=""
 var message:=""
 var pending:=-1
 var path:=""
-const MAXIMA=[4,4,4,5,3,1,1,2,1]
+const MAXIMA=[4,4,4,5,3,1,2,2,1]
 
 static func checksum(s:String)->int:
 	var sum:=0
@@ -18,8 +18,8 @@ static func encode(m)->String:
 	if not m.valid(): return ""
 	var o=m.options
 	var s:String=m.digits
-	# Position 11 stays zero so existing map codes and checksums remain valid.
-	for n in [o.spawn,o.biome,m.level,o.style,o.teams,int(o.clan),0,o.stock,o.army]: s+=str(n)
+	# The retired objective flag 0/1 identifies legacy maps. 2 selects clustered terrain.
+	for n in [o.spawn,o.biome,m.level,o.style,o.teams,int(o.clan),2 if m.terrain.clustered else 0,o.stock,o.army]: s+=str(n)
 	return s+str(checksum(s))
 
 static func valid(s:String)->bool:
@@ -41,7 +41,7 @@ static func decode(m,s:String)->bool:
 	o.army=int(s[13])
 	m.level=int(s[7])
 	m.options=o
-	m.load_map(S.Map.new(s.left(5).to_int(),S.W,o.spawn,o.biome))
+	m.load_map(S.Map.new(s.left(5).to_int(),S.W,o.spawn,o.biome,true,s[11]=="2"))
 	return true
 
 static func format_code(s:String)->String:

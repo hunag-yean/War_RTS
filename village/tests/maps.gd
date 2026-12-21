@@ -30,8 +30,45 @@ func escapes(free:Array,base:Land.Village,blocked:Array) -> bool:
 			stack.append(cell)
 	return false
 
+func clusters(m:Land) -> void:
+	# Base trees use the original staggered spacing. Wild groves grow on a
+	# local two-cell lattice and must never degenerate into scattered singles.
+	var wild:={}
+	var blocked:={}
+	for tree in m.trees:
+		if m.blue.yard.has_point(tree) or m.red.yard.has_point(tree): continue
+		wild[tree]=true
+		for d:Vector2i in [Vector2i.ZERO,Vector2i.RIGHT,Vector2i.DOWN,Vector2i.ONE]:
+			blocked[tree+d]=true
+	for tree:Vector2i in wild:
+		if not wild[tree]: continue
+		var group:=[tree]
+		wild[tree]=false
+		var i:=0
+		while i<group.size():
+			for step:Vector2i in Land.DIRS:
+				var next:Vector2i=group[i]+step*2
+				if wild.get(next,false):
+					wild[next]=false
+					group.append(next)
+			i+=1
+		verify(group.size()>=8,m.number,"small wild grove")
+	for ridge:Rect2i in m.ridges:
+		verify(m.ridges.any(func(other):return ridge!=other and ridge.grow(1).intersects(other)),m.number,"isolated peak")
+	for cell in m.opaque:
+		if not m.blue.yard.has_point(cell) and not m.red.yard.has_point(cell): blocked[cell]=true
+	for path in [m.main_path,m.flank_path]:
+		for c:Vector2i in path:
+			for y in range(c.y-2,c.y+3):
+				for x in range(c.x-2,c.x+3):
+					verify(not blocked.has(Vector2i(x,y)),m.number,"forest or mountain on main road margin")
+	verify(not m.shoulders.is_empty(),m.number,"missing dirt shoulders")
+	for c in m.shoulders:
+		verify(not m.water.has(c) and not blocked.has(c),m.number,"painted over obstacle")
+
 func check_layout(m:Land) -> void:
 	var n:=m.number
+	clusters(m)
 	var free:=m.terrain.duplicate(true)
 	verify(free.size()==128 and free.all(func(row):return row.size()==128),n,"size")
 	verify(m.mines.size()==18 and m.trees.size()>=540 and m.lakes.size()>=12,n,"resource count")

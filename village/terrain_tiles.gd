@@ -61,6 +61,7 @@ func setup(land:Land,ground:Texture2D) -> void:
 	navigation_enabled=false
 	for y in land.side:
 		for x in land.side: paint(Vector2i(x,y),MEADOW)
+	for pos:Vector2i in land.shoulders: paint(pos,TRAIL)
 	for trail in land.trails:
 		for pos:Vector2i in trail: paint(pos,TRAIL)
 	for pos:Vector2i in land.water:

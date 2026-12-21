@@ -24,6 +24,10 @@ func paint(land:Land) -> void:
 			var color:=mask.get_pixelv(c)
 			color.a=1
 			mask.set_pixelv(c,color)
+	for edge:Vector2i in land.shoulders:
+		var color:=mask.get_pixelv(edge)
+		color.g=maxf(color.g,land.shoulders[edge])
+		mask.set_pixelv(edge,color)
 	for i in land.trails.size():
 		for cell:Vector2i in land.trails[i]:
 			var color:=mask.get_pixelv(cell)

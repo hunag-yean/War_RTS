@@ -1,4 +1,5 @@
 extends SceneTree
+const Save=preload("res://checkpoint.gd")
 const Book=preload("res://map_book.gd")
 func _initialize(): call_deferred("run")
 func run():
@@ -15,7 +16,11 @@ func run():
 	assert(Book.valid(code) and m.book.slots[2]==code)
 	var old_code:=code.left(11)+"1"+code.substr(12,2)
 	old_code+=str(Book.checksum(old_code))
-	assert(Book.decode(m,old_code) and Book.encode(m)==code)
+	assert(code[11]=="2" and Book.decode(m,old_code) and not m.terrain.clustered)
+	var legacy:=Book.encode(m)
+	assert(legacy[11]=="0" and Book.decode(m,legacy))
+	var trees=m.terrain.trees.duplicate()
+	assert(Book.decode(m,code) and m.terrain.clustered and m.terrain.trees!=trees)
 	for i in 15:
 		var bad:=code.left(i)+str((int(code[i])+1)%10)+code.substr(i+1)
 		assert(not Book.decode(m,bad) and Book.encode(m)==code)
@@ -30,6 +35,17 @@ func run():
 	assert(v.g==original and Book.encode(m)==code and not m.book.opened)
 	v.activate("apply")
 	assert(v.g.rules.clan and v.g.ai.level==4 and v.g.rules.teams==3 and v.g.rules.stock==2)
+	assert(v.g.land.clustered and v.g.land.trees==m.terrain.trees)
+	assert(Book.decode(m,old_code))
+	m.act(v,"apply")
+	assert(not v.g.land.clustered and v.g.land.trees==trees)
+	var legacy_save:=Save.capture(v)
+	legacy_save.version=18
+	legacy_save.erase("clustered")
+	var restored:=Save.restore(legacy_save)
+	assert(restored and not restored.land.clustered and restored.land.trees==trees)
+	v.restart_same_map()
+	assert(not v.g.land.clustered and v.g.land.trees==trees)
 	print("Saved map settings, check digits, preview and application PASS")
 	v.queue_free()
 	quit()
