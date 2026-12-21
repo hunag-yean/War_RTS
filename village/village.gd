@@ -170,7 +170,9 @@ func _ready() -> void:
 		return
 	open_skirmish(query if query is String else "")
 	pending_save=saves.latest(self)
-	if show_title and query=="?trial=1": lobby.page="duel"
+	if show_title and query=="?trial=1":
+		duel.scenario=3
+		lobby.page="duel"
 	elif show_title and query=="": lobby.enter(self)
 	elif not pending_save.is_empty(): confirm="resume"
 
@@ -2388,6 +2390,8 @@ func _input(e:InputEvent) -> void:
 			return
 		if e.keycode==KEY_ESCAPE:
 			if locked: activate("close")
+			elif atlas and not started and show_title:
+				lobby.home("games")
 			elif atlas: leave_chart()
 			elif place>=0: cancel()
 			elif action!="": clear_target()

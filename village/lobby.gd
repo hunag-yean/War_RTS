@@ -9,6 +9,7 @@ var previous:=""
 var slots:Array=[]
 var groups:Array=[]
 var chosen:=-1
+var focus:=0
 var note:=""
 var config:="user://preferences_27.cfg"
 
@@ -52,7 +53,7 @@ func enter(v):
 	if v.started or not v.pending_save:
 		v.pending_save=v.saves.latest(v)
 	previous=""
-	page="title"
+	home("title")
 	note=""
 	chosen=-1
 
@@ -71,6 +72,58 @@ func records(v,source:String):
 		var data:=store.latest(v)
 		slots.append(data)
 
+func home(section:String):
+	page=section
+	focus=0
+
+func entries(v) -> Array:
+	if page=="games":
+		return [
+			["快速對戰","title_duel","標準主堡戰與 6 種 AI 挑戰"],
+			["自訂遭遇戰","title_custom","地圖、種子、陣營與起始資源"],
+			["自由練習","title_practice","富足資源　·　不存檔"],
+			["返回　Esc","title_back",""]]
+	var items:=[["單人戰役","title_campaign",""],["自訂遊戲","title_games",""],
+		["讀取存檔","title_records",""],["遊戲設定","title_preferences",""]]
+	if v.pending_save:
+		items.push_front(["繼續遊戲　"+v.clock_text(v.pending_save.simulation.tick),"title_continue",""])
+	if not OS.has_feature("web"): items.append(["離開遊戲","title_quit",""])
+	return items
+
+func draw_home(v):
+	var games:=page=="games"
+	var items:=entries(v)
+	v.draw_string_outline(v.FACE,Vector2(0,119),"王 國 邊 境",HORIZONTAL_ALIGNMENT_CENTER,1280,72,10,Color("171627"))
+	v.text(Vector2(0,119),"王 國 邊 境",72,Color("fff0c0"),1280)
+	for side in [-1,1]:
+		v.draw_line(Vector2(640+side*96,157),Vector2(640+side*218,157),v.GOLD,1.4,true)
+		v.draw_circle(Vector2(640+side*96,157),3,v.GOLD)
+	v.caption(Vector2(0,166),"自 訂 遊 戲" if games else "河 谷 守 望",25,v.GOLD,1280)
+
+	# Keep the sunset and both faction portraits visible above the menu.
+	var height:=3*70+45 if games else items.size()*47
+	var y:=662-height
+	var frame:=Rect2(444,y-12,392,height+24)
+	v.panel(frame,Color("091422f2"),Color("d9ac67"),8)
+	v.draw_rect(frame.grow(-5),Color("a8824d80"),false,1)
+	for i in items.size():
+		var item:Array=items[i]
+		var detail:bool=item[2]!=""
+		var row:=Rect2(456,y,368,70 if detail else (45 if games else 47))
+		y+=int(row.size.y)
+		v.zones.append([row,item[1]])
+		var mid:=row.get_center()
+		if i==focus:
+			v.panel(row.grow(-2),Color("624122"),Color("ebbb6e"),4)
+			for side in [-1,1]:
+				var tip:=mid+Vector2(side*153,0)
+				v.draw_colored_polygon(PackedVector2Array([tip+Vector2(0,-5),tip+Vector2(4,0),tip+Vector2(0,5),tip+Vector2(-4,0)]),v.GOLD)
+		elif i>0 and i-1!=focus:
+			v.draw_line(row.position+Vector2(25,0),row.position+Vector2(row.size.x-25,0),Color("ba98604d"),1)
+		v.text(Vector2(row.position.x,mid.y+(-2 if detail else 7)),item[0],20,v.GOLD if i==focus else v.CREAM,row.size.x)
+		if detail: v.text(Vector2(row.position.x,mid.y+21),item[2],14,v.CREAM if i==focus else v.MUTED,row.size.x)
+	v.caption(Vector2(0,703),"V"+str(ProjectSettings.get_setting("application/config/version"))+"　·　單人即時戰略",14,v.CREAM,1280)
+
 func draw(v):
 	v.zones.clear()
 	v.hover=""
@@ -82,23 +135,15 @@ func draw(v):
 	if page=="campaign":
 		v.story.draw(v)
 		return
-	if page=="title":
-		for side in [-1,1]:
-			v.draw_line(Vector2(640+side*96,176),Vector2(640+side*228,176),v.GOLD,1.4,true)
-			v.draw_circle(Vector2(640+side*96,176),3,v.GOLD)
-		v.draw_string_outline(v.FACE,Vector2(0,137),"王 國 邊 境",HORIZONTAL_ALIGNMENT_CENTER,1280,69,11,Color("191624"))
-		v.text(Vector2(0,137),"王 國 邊 境",69,Color("fff0c0"),1280)
-		v.caption(Vector2(0,186),"河 谷 守 望",27,v.GOLD,1280)
-		v.panel(Rect2(433,220,414,426),Color("0a1423ed"),Color("d9ac67"),9)
-		var items:=[["開始新局","start"],["AI 對戰","duel"],["河谷戰役","campaign"],["自由練習","practice"],["自訂遭遇戰","custom"],["地圖選擇","atlas"],["讀取存檔","records"],["遊戲設定","preferences"]]
-		if v.pending_save:
-			var sim=v.pending_save.simulation
-			items.push_front(["繼續上次　"+v.clock_text(sim.tick),"continue"])
-		var top:=232 if v.pending_save else 235
-		for i in items.size():
-			var row:Array=items[i]
-			v.button(Rect2(457,top+(45 if v.pending_save else 51)*i,366,41),row[0],"title_"+row[1],"",i==0,19)
-		v.caption(Vector2(0,681),"V31.6.10　·　單人即時戰略",15,v.CREAM,1280)
+	if page in ["title","games"]:
+		draw_home(v)
+		return
+	if page=="exit":
+		v.draw_rect(Rect2(0,0,1280,720),Color("0611278a"))
+		v.panel(Rect2(392,268,496,184),Color("0b1929f8"),v.GOLD,9)
+		v.text(Vector2(392,338),"確定要離開遊戲嗎？",25,v.CREAM,496)
+		v.button(Rect2(428,372,202,49),"取消　Esc","title_back","",focus==0,18)
+		v.button(Rect2(650,372,202,49),"離開遊戲","exit_confirm","",focus==1,18)
 		return
 	v.draw_rect(Rect2(0,0,1280,720),Color("0611278a"))
 	v.panel(Rect2(282,91,716,538),Color("0c192af8"),v.GOLD,12)
@@ -160,10 +205,26 @@ func draw(v):
 	else: v.button(Rect2(403,564,474,42),"返回　Esc","title_back")
 
 func act(v,key:String):
+	if page=="exit":
+		if key=="title_back": home("title")
+		elif key=="exit_confirm" and not OS.has_feature("web"):
+			v.audio.stop_all()
+			v.get_tree().quit()
+		return
+	if key=="title_quit" and page=="title" and not OS.has_feature("web"):
+		home("exit")
+		return
+	if key=="title_games":
+		home("games")
+		return
+	if key=="title_back" and page in ["games","duel"]:
+		home("games" if page=="duel" else "title")
+		return
 	if page=="duel":
 		v.duel.choose(v,key)
 		return
 	if key=="title_duel":
+		v.duel.scenario=v.duel.STANDARD
 		page="duel"
 		return
 	if key=="title_campaign":
@@ -227,7 +288,7 @@ func act(v,key:String):
 			if previous=="battle":
 				page=""
 				v.confirm="options"
-			else: page="title"
+			else: home("title")
 			slots.clear()
 		"title_records": records(v,"title")
 		"title_preferences":
@@ -246,21 +307,39 @@ func act(v,key:String):
 			options.stock=2
 			v.restart(v.Sim.Map.DEMO,null,options,0)
 			v.activate("play")
-		"title_custom","title_start","title_atlas":
+		"title_custom":
+			var source:=page
 			page=""
 			v.restart(v.Sim.Map.DEMO,null,v.Sim.Rules.new(),1)
-			if key=="title_custom": v.activate("setup")
-			elif key=="title_start": v.activate("play")
+			v.activate("setup")
+			v.setup.return_page=source
 
 func input(v,e:InputEvent):
-	if e is InputEventMouseMotion: v.point=e.position
+	if e is InputEventMouseMotion:
+		v.point=e.position
+		if page in ["title","games","exit"]:
+			var count:int=2 if page=="exit" else entries(v).size()
+			if count!=v.zones.size(): return
+			for i in count:
+				if v.zones[i][0].has_point(e.position):
+					focus=i
+					break
 	elif e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
 		for zone in v.zones:
 			if zone[0].has_point(e.position):
 				act(v,zone[1])
 				break
 	elif e is InputEventKey and e.pressed and not e.echo:
+		var accept:bool=e.keycode in [KEY_ENTER,KEY_KP_ENTER]
 		if e.keycode==KEY_ESCAPE and page!="title": act(v,"title_back")
-		elif page=="campaign" and e.keycode==KEY_ENTER: act(v,"story_start")
-		elif page=="title" and e.keycode==KEY_ENTER: act(v,"title_continue" if v.pending_save else "title_start")
-		elif page=="title" and e.keycode==KEY_O: act(v,"title_custom")
+		elif page=="exit":
+			if e.keycode in [KEY_LEFT,KEY_RIGHT,KEY_TAB]: focus=1-focus
+			elif accept: act(v,"title_back" if focus==0 else "exit_confirm")
+		elif page=="campaign" and accept: act(v,"story_start")
+		elif page=="duel" and accept: act(v,"challenge")
+		elif page in ["title","games"]:
+			var items:=entries(v)
+			if e.keycode in [KEY_UP,KEY_DOWN]:
+				focus=posmod(focus+(1 if e.keycode==KEY_DOWN else -1),items.size())
+			elif accept and focus<items.size(): act(v,items[focus][1])
+			elif e.keycode==KEY_O: act(v,"title_custom")

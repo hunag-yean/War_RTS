@@ -7,7 +7,9 @@ func run():
 	v.lobby.config="user://"+v.saves.prefix
 	root.add_child(v)
 	v.set_process(false)
-	v.lobby.act(v,"title_start")
+	v.lobby.act(v,"title_games")
+	v.lobby.act(v,"title_duel")
+	v.lobby.act(v,"challenge")
 	v.g.step()
 	v.activate("main_menu")
 	v.lobby.act(v,"title_campaign")

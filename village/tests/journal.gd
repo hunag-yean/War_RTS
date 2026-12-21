@@ -7,6 +7,7 @@ func run():
 	root.add_child(v)
 	v.set_process(false)
 	v.lobby.act(v,"title_duel")
+	v.lobby.act(v,"arena_3")
 	v.lobby.act(v,"challenge")
 	var g=v.g
 	assert(g.command_power() and g.journal.back().y==11)

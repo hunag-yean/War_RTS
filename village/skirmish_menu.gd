@@ -7,6 +7,7 @@ const RULE:=Color("455564")
 var book=preload("res://map_book.gd").new()
 var options:=S.Rules.new()
 var level:=1
+var return_page:=""
 var digits:=""
 var replace_all:=true
 var error:=""
@@ -14,6 +15,7 @@ var terrain:S.Map
 var miniature:ImageTexture
 
 func open(g:S) -> void:
+	return_page=""
 	book.opened=false
 	options=g.rules.copy()
 	options.mission=0
@@ -73,7 +75,9 @@ func act(v,action:String) -> void:
 			options.biome=(options.biome+1)%S.Rules.BIOMES.size()
 			load_map(S.Map.new(terrain.number,S.W,options.spawn,options.biome))
 		"style": options.style=(options.style+1)%S.Rules.STYLES.size()
-		"close": v.cancel()
+		"close":
+			v.cancel()
+			if return_page!="": v.lobby.home(return_page)
 		"focus":
 			replace_all=true
 			error=""
@@ -181,5 +185,5 @@ func draw(v) -> void:
 	v.button(Rect2(389,614,254,46),"地形　"+S.Rules.BIOMES[options.biome]+"　▶","biome","",options.biome!=0)
 	v.draw_line(Vector2(221,597),Vector2(1058,597),RULE,1)
 	v.button(Rect2(222,614,149,46),"還原預設","default")
-	v.button(Rect2(668,614,132,46),"取消","close")
+	v.button(Rect2(668,614,132,46),"返回　Esc" if return_page!="" else "取消","close")
 	v.button(Rect2(812,614,246,46),"套用並預覽    Enter","apply","",true,18)

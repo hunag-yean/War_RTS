@@ -64,7 +64,7 @@ func act(v,key:String):
 		v.pending_save=resume
 		v.lobby.page=""
 		v.resume_game()
-	elif key=="title_back": v.lobby.page="title"
+	elif key=="title_back": v.lobby.home("title")
 
 func draw(v):
 	v.draw_rect(Rect2(0,0,1280,720),Color("0610239a"))

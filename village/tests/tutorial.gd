@@ -6,7 +6,9 @@ func run():
 	v.saves.prefix="practice_test_"+str(Time.get_ticks_usec())+"_"
 	root.add_child(v)
 	v.set_process(false)
-	v.lobby.act(v,"title_start")
+	v.lobby.act(v,"title_games")
+	v.lobby.act(v,"title_duel")
+	v.lobby.act(v,"challenge")
 	v.g.step()
 	v.save_game()
 	v.activate("main_menu")

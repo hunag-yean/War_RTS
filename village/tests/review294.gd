@@ -13,7 +13,9 @@ var house:S.Piece
 func _initialize(): call_deferred("run")
 
 func setup():
-	v.lobby.act(v,"title_start")
+	v.lobby.act(v,"title_games")
+	v.lobby.act(v,"title_duel")
+	v.lobby.act(v,"challenge")
 	v.layout(true)
 	v.muted=true
 	v.point=Vector2(1,1)

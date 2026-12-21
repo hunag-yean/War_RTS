@@ -1,6 +1,14 @@
-# 王國邊境 · 河谷守望 V31.6.10
+# 王國邊境 · 河谷守望 V31.6.11
 
-[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.9](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.9)
+[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.10](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.10)
+
+## V31.6.11　精簡主選單
+
+[首頁](docs/riverwatch-v31.6.11/Home.png)　·　[自訂遊戲](docs/riverwatch-v31.6.11/Games.png)　·　[快速對戰](docs/riverwatch-v31.6.11/Quick.png)
+
+- **單人戰役**可選星鐵王國或赤牙氏族，共十關。
+- **自訂遊戲**收納快速對戰、自訂遭遇戰與自由練習。一般主堡戰和六種 AI 挑戰都在快速對戰中，地圖選擇已併入自訂遭遇戰。
+- 有一般自動存檔時，首頁會顯示「繼續遊戲」。手動存檔仍從「讀取存檔」開啟。Windows 版另有「離開遊戲」確認視窗。
 
 ## V31.6.10　英文配音與繁中字幕
 
@@ -130,7 +138,7 @@ V31.3 生產系統畫面　[赤牙氏族兵營](docs/riverwatch-v31.3/ClanQueue.
 
 網頁版的一般開局由三名農民[蓋好兵營](docs/riverwatch-v31.3/WebBarracks.png)，再[訓練第一名盾衛](docs/riverwatch-v31.3/WebFirst.png)。
 
-原始碼在 `codex/riverwatch-v31.6.10` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
+原始碼在 `codex/riverwatch-v31.6.11` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
 
 ## 歷史版本
 
