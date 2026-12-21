@@ -32,6 +32,7 @@ var refined:=true
 var gait=preload("res://footwork.gd").new()
 const Frontier=preload("res://frontier_art.gd")
 var fronts=Frontier.new()
+var structures=preload("res://site_art.gd").new()
 func refined_art() -> bool: return refined and action_preview and royal_style
 const Actions=preload("res://action_art.gd")
 var deck:=preload("res://classic_hud.gd").new()
@@ -224,6 +225,7 @@ func restart(number:=Sim.Map.DEMO,restored:Sim=null,options:Sim.Rules=null,level
 	if not options and g: options=g.rules
 	g=restored if restored else Sim.new(number,level,options)
 	gait.reset()
+	structures.reset()
 	story.saved=false
 	sorted_at.x=-1
 	show_income=false
@@ -306,6 +308,7 @@ func _process(dt: float) -> void:
 			elapsed-=Sim.STEP
 			g.step()
 			gait.sample(g)
+			structures.sample(g)
 			story.record(self)
 			if enhanced:
 				for e in g.effects:
@@ -330,6 +333,8 @@ func _process(dt: float) -> void:
 			save_game()
 	audio.mix(g,Rect2(world(FIELD.position),FIELD.size/zoom),dt,muted or atlas)
 	tag_time=maxf(0,tag_time-dt)
+	if g.result!="" and not (atlas or paused or help or confirm!=""):
+		structures.finish(dt*speed)
 	refresh_display(delta,impacts)
 
 func refresh_display(dt:float,impacts:Array) -> void:
@@ -379,11 +384,9 @@ func avatar_bounds(p:Sim.Piece) -> Rect2:
 	return bounds_at(p,foot(p))
 
 func bounds_at(p:Sim.Piece,pt:Vector2) -> Rect2:
+	if p.kind<=BARRACKS: return structures.bounds(p.kind,p.red,pt)
 	var size:=Vector2(62,65)
 	match p.kind:
-		HALL: size=Vector2(273,260) if p.red else Vector2(280,254)
-		FARM: size=Vector2(148,132)
-		BARRACKS: size=Vector2(211,188)
 		MINE: size=Vector2(172,148)
 		TREE: size=Vector2(113,122) if p.variant!=1 else Vector2(99,143)
 		WORKER: size=Vector2(49,59) if p.red else Vector2(47,58)
@@ -580,7 +583,7 @@ func draw_entity(p:Sim.Piece,hot:bool,pt:Vector2,b:Rect2) -> void:
 	if action_preview and royal_style and p.kind>=GUARD and not p.variant and Actions.lateral(p): flash=Color(1.07,.91,.86)
 	var tone:=Color(1.18,1.15,1.06) if hot else Color.WHITE
 	if p.flash>g.tick:
-		var fade:=smoothstep(.05,1.,elapsed/Sim.STEP) if p.kind>=WORKER and gait.active(self) else 0.
+		var fade:=smoothstep(.05,1.,elapsed/Sim.STEP) if (p.kind>=WORKER and gait.active(self)) or (p.kind<=BARRACKS and refined_art()) else 0.
 		tone=flash.lerp(tone,fade)
 	if p.kind>=WORKER and gait.active(self):
 		gait.reactions.remember(p.id,g.tick,pt,[])
@@ -626,6 +629,10 @@ func draw_entity(p:Sim.Piece,hot:bool,pt:Vector2,b:Rect2) -> void:
 		var scale_tree:=.84+patch*.076
 		show_tree(p.variant,Rect2(pt-Vector2(.5,1)*b.size*scale_tree,b.size*scale_tree),tone*hue)
 		if royal_style: Actions.leaves(self,p,pt)
+	elif refined_art() and not atlas and p.kind<=BARRACKS:
+		structures.draw(self,p,b,tone)
+		if p.progress<1:
+			caption(Vector2(pt.x-65,b.position.y-21),"施工 %d%%"%floori(p.progress*100),13,CREAM,130)
 	elif refined_art() and p.kind==FARM and p.variant in Frontier.SPECIAL:
 		var stage:=Frontier.stage(p.progress,float(p.hp)/p.total)
 		Frontier.site(self,p.variant,enemy!=g.rules.clan,stage,b,tone,p.progress<1 and fronts.builders.has(p.id))
@@ -662,12 +669,12 @@ func draw_entity(p:Sim.Piece,hot:bool,pt:Vector2,b:Rect2) -> void:
 		if enhanced and not atlas and not natural and not (royal_style and enemy==g.rules.clan and p.kind in [HALL,BARRACKS]) and p.hp>=p.total*.62 and (p.kind in [HALL,BARRACKS] or p.kind==FARM and p.variant in [1,4,9,10]):
 			Painted.life(self,Vector2(b.get_center().x,b.position.y+b.size.y*.25),g.tick*Sim.STEP+elapsed,enemy!=g.rules.clan,p.kind)
 		if not natural and p.hp < p.total*.62: fire(b,12 if p.hp<p.total*.3 else 6)
-		if chosen and p.rally!=Sim.INVALID and not (p.kind==HALL and p.resource):
-			surface.draw_dashed_line(pt,loc(p.rally),MINT,2,7)
-			var flag:=loc(p.rally)
-			surface.draw_circle(flag,5,MINT)
-			surface.draw_line(flag,flag-Vector2(0,46),CREAM,3)
-			surface.draw_colored_polygon(PackedVector2Array([flag-Vector2(0,45),flag+Vector2(26,-36),flag-Vector2(0,27)]),MINT)
+	if chosen and p.kind<=BARRACKS and p.progress>=1 and p.rally!=Sim.INVALID and not (p.kind==HALL and p.resource):
+		surface.draw_dashed_line(pt,loc(p.rally),MINT,2,7)
+		var flag:=loc(p.rally)
+		surface.draw_circle(flag,5,MINT)
+		surface.draw_line(flag,flag-Vector2(0,46),CREAM,3)
+		surface.draw_colored_polygon(PackedVector2Array([flag-Vector2(0,45),flag+Vector2(26,-36),flag-Vector2(0,27)]),MINT)
 	if p.banner:
 		var flag:Color=Sim.Coalition.COLORS[p.banner]
 		ellipse(pt-Vector2(0,4),r,flag,2)
@@ -884,6 +891,9 @@ func draw_world() -> void:
 			surface.draw_set_transform(display_origin,0,Vector2.ONE*zoom)
 		if e.style=="stump": sprite(15,Rect2(base-Vector2(24,32),Vector2(48,34)),false,fade)
 		if e.style=="ruin":
+			if refined_art() and not atlas and e.kind<=BARRACKS and e.has("site_id"):
+				structures.ruin(self,e,base,t)
+				continue
 			if not atlas:
 				for i in 10:
 					var debris:=base+Vector2((i-5)*14,-42*sin(PI*t)*(1+.6*sin(i)))

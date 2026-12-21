@@ -20,17 +20,21 @@ static func stage(progress:float,hp:float) -> int:
 	if progress<1.: return 2
 	return 3 if hp<.62 else 2
 
+static func fit(row:int,state:int,clan:bool,box:Rect2,src:Rect2) -> Rect2:
+	var width:=box.size.x
+	if row==1: width*=.74 if state==4 else (.68 if clan else .60)
+	var h:=minf(width*src.size.y/src.size.x,box.size.y*(1.08 if row==1 else 1.))
+	return Rect2(box.get_center().x-width*.5,box.end.y-h,width,h)
+
 static func site(v,trade:int,clan:bool,state:int,box:Rect2,tint:Color,working:=false):
 	var row:=TRADES.find(trade)
 	if row<0:
 		if trade in SPECIAL: preload("res://craft.gd").site(v,trade,clan,state,box,tint,working)
 		return
 	var src:Rect2=CUTS[int(clan)][row][state]
-	var width:=box.size.x
-	if row==1: width*=.74 if state==4 else (.68 if clan else .60)
-	var h:=minf(width*src.size.y/src.size.x,box.size.y*(1.08 if row==1 else 1.))
-	var at:=Vector2(box.get_center().x,box.end.y)
-	var r:=Rect2(at-Vector2(width*.5,h),Vector2(width,h))
+	var r:=fit(row,state,clan,box,src)
+	var width:=r.size.x
+	var at:=Vector2(r.get_center().x,r.end.y)
 	v.surface.draw_texture_rect_region(SHEETS[int(clan)],r,src,tint)
 	if not v.enhanced or v.atlas: return
 	var t:float=v.g.tick*v.Sim.STEP+v.elapsed

@@ -1048,6 +1048,17 @@ func effect(p: Piece, label: String, tint: Color, style := "value", duration:=6)
 	effects.append({"pos":p.at,"red":p.red,"kind":p.kind,"area":p.area,"label":label,"tint":tint,"style":style,
 		"age":tick,"life":duration,"facing":p.facing,"variant":p.variant})
 
+# Only a transient visual snapshot survives removal from the simulation.
+func ruin(p:Piece,demolish:=false,previous_hp:=-1) -> void:
+	effect(p,"",Color.WHITE,"ruin",14)
+	if p.kind>BARRACKS: return
+	var e:Dictionary=effects.back()
+	e.site_id=p.id
+	e.progress=p.progress
+	e.hp=p.hp if previous_hp<0 else previous_hp
+	e.total=p.total
+	e.demolish=demolish
+
 func victory() -> void:
 	if rules.mission in [1,2,3,4,6,7,8]:
 		alert("主堡已摧毀","done")
@@ -1060,13 +1071,13 @@ func victory() -> void:
 	for a:Piece in forces.values():
 		if not a.red: continue
 		if a.kind>=WORKER: (airspace if a.flying() else occupied).erase(a.at)
-		else: effect(a,"",Color.WHITE,"ruin",14)
+		else: ruin(a)
 		things.erase(a.id)
 		forces.erase(a.id)
 	note_time=0
 	refresh_graph()
 
-func destroy(p: Piece, demolish:=false) -> void:
+func destroy(p: Piece, demolish:=false, previous_hp:=-1) -> void:
 	if not things.has(p.id) or (demolish and p.red): return
 	if not demolish and not p.red and not p.banner and p.kind==FARM and p.variant==10: history.mark(self,18,p.at)
 	research.jobs.erase(p.id)
@@ -1092,8 +1103,7 @@ func destroy(p: Piece, demolish:=false) -> void:
 		effect(p,"",Color.WHITE,"timber",5)
 		effects.back().variant=p.variant
 	else:
-		effect(p,"",Color.WHITE,"ruin",14)
-		effects.back().variant=p.variant
+		ruin(p,demolish,previous_hp)
 		if p.red:
 			if p.kind==HALL:
 				victory()
@@ -1145,7 +1155,7 @@ func hit(p: Piece, amount: int, incoming:=Vector2i.ZERO, weapon:=-1) -> void:
 			var loot:=40 if p.kind<=BARRACKS else 12
 			gold+=loot
 			effect(p,"＋%d 金"%loot,Color("ffd965"))
-		destroy(p)
+		destroy(p,false,p.hp+amount)
 	elif p.kind==WORKER and not p.red and not p.banner: works.shelter(self,p)
 
 func advance(p: Piece, f: Flow) -> void:

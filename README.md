@@ -1,6 +1,14 @@
-# 王國邊境 · 河谷守望 V31.6.17
+# 王國邊境 · 河谷守望 V31.6.18
 
-[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.16](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.16)
+[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.17](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.17)
+
+## V31.6.18　兩族建築的施工、受損、起火與倒塌
+
+[原速實機錄影](docs/riverwatch-v31.6.18/Structures.mp4)　·　[半速動作特寫](docs/riverwatch-v31.6.18/Details.mp4)
+
+看農舍和鐵匠鋪從地基搭起木架，吊架拉起木料，最後鋪上屋頂。建築遭到攻擊會掉落碎片、冒煙，火苗隨損傷加重往外延燒。維修能讓火勢逐漸退去。摧毀時，牆體先失去支撐，屋頂跟著下墜，木料和碎石落地後留下瓦礫。
+
+原速影片前半段是王國，後半段是赤牙。兩族都由兩名工人合建一棟農舍，另兩名工人合建一間鐵匠鋪。主堡和兵營的受擊由錄影腳本定時觸發，方便比較各階段。兩段影片皆為無聲的 Godot 實機錄影，遊戲保留音效和語音。
 
 ## V31.6.17　王國農民與赤牙苦工
 
@@ -184,7 +192,7 @@ V31.3 生產系統畫面　[赤牙氏族兵營](docs/riverwatch-v31.3/ClanQueue.
 
 網頁版的一般開局由三名農民[蓋好兵營](docs/riverwatch-v31.3/WebBarracks.png)，再[訓練第一名盾衛](docs/riverwatch-v31.3/WebFirst.png)。
 
-原始碼在 `codex/riverwatch-v31.6.17` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
+原始碼在 `codex/riverwatch-v31.6.18` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
 
 ## 歷史版本
 
