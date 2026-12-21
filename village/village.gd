@@ -581,6 +581,8 @@ func draw_entity(p:Sim.Piece,hot:bool,pt:Vector2,b:Rect2) -> void:
 	if p.flash>g.tick:
 		var fade:=smoothstep(.05,1.,elapsed/Sim.STEP) if p.kind>=WORKER and gait.active(self) else 0.
 		tone=flash.lerp(tone,fade)
+	if p.kind>=WORKER and gait.active(self):
+		gait.reactions.remember(p.id,g.tick,pt,[])
 	var enemy:=p.red
 	var natural:=p.kind in [TREE,MINE]
 	var r:=Vector2(b.size.x*.42,b.size.y*(.145 if p.kind>=WORKER else .13))
@@ -881,6 +883,9 @@ func draw_world() -> void:
 			elif royal_style: Ranks.site(self,e.red!=g.rules.clan,15,Rect2(base.x-w*.5,base.y-w*.68,w,w*.68),fade)
 			else: house(5,Rect2(base.x-w*.5,base.y-w*.68,w,w*.68),fade)
 		if e.style=="fall":
+			if gait.active(self):
+				gait.reactions.fall(self,e,t)
+				continue
 			if e.kind>=GUARD and e.get("variant",0)==Sim.Corps.AIR:
 				var impact:=loc(e.pos)-Vector2(0,78*(1-t*t))
 				var roll:=t*t*1.23*(-1 if e.red else 1)

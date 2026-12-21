@@ -31,7 +31,8 @@ static func cart(v,p,pt:Vector2,tint:Color,army:int,col:int,dir:float):
 	var fire:float=v.g.tick+v.elapsed/v.Sim.STEP-p.last_strike
 	var recoil:=Pose.pulse(fire,.25,1.35)-.17*Pose.pulse(fire-.84,.54,1.22)
 	var facing:=Vector2(p.facing).normalized()
-	rect.position.x-=facing.x*recoil*4.
+	var damage:Vector4=v.gait.reactions.response(v,p)
+	rect.position.x+=damage.w-facing.x*recoil*4.
 	v.gait.draw(v,p,tex,rect,src,tint,R.SETS[army][4],R.ROW[army][4],col)
 	var mark:Vector4i=v.gait.MARKS[R.SETS[army][4]][R.ROW[army][4]][col]
 	var anchor:=Vector2(rect.position.x+(absf(rect.size.x) if dir<0 else 0.),pt.y+1.-maxi(mark.y,mark.w)*scale)
@@ -145,10 +146,12 @@ static func draw(v,p,at:Vector2,tint:Color)->bool:
 	if not v.gait.saddles.has(key):
 		v.gait.saddles[key]=Saddle.new(HEM[kind][col],src,tex.get_size())
 	var saddle:Saddle=v.gait.saddles[key]
-	var points:=saddle.pose(beat,Vector2(absf(d.x),d.y),kind==3)
+	var points:=saddle.pose(beat,Vector2(absf(d.x),d.y),kind==3,v.gait.reactions.response(v,p),sign_x)
 	var origin:=rect.position+Vector2(absf(rect.size.x) if sign_x<0 else 0.,0.)
 	var frame:=Transform2D(0.,rect.size,0.,origin)
-	RenderingServer.canvas_item_add_triangle_array(v.surface.get_canvas_item(),saddle.indices,frame*points,PackedColorArray([tint]),saddle.uvs,PackedInt32Array(),PackedFloat32Array(),tex.get_rid())
+	points=frame*points
+	v.gait.reactions.remember(p.id,v.g.tick,at,[tex,saddle.indices,saddle.uvs,points,null,[legs,d,kind]])
+	RenderingServer.canvas_item_add_triangle_array(v.surface.get_canvas_item(),saddle.indices,points,PackedColorArray([tint]),saddle.uvs,PackedInt32Array(),PackedFloat32Array(),tex.get_rid())
 	return true
 
 # Rider and mount share a saddle point. Let the rider absorb the trot at
@@ -178,14 +181,14 @@ class Saddle:
 							uvs.append((src.position+pt*src.size)/atlas)
 						indices.append(shared[pt])
 
-	func pose(beat:float,d:Vector2,heavy:bool)->PackedVector2Array:
+	func pose(beat:float,d:Vector2,heavy:bool,hit:=Vector4.ZERO,mirror:=1.)->PackedVector2Array:
 		var roll:=sin(beat-.44)
 		var rise:=sin(beat*2.-.75)
 		var strength:=.53 if heavy else 1.
 		var seat:=Vector2(.47,.43)
 		var lean:=strength*(.084*d.x*rise+.068*d.y*roll)
-		var spine:=Transform2D(lean,seat+Vector2(.012*roll*d.y,.014*rise)*strength)
-		var nod:=Transform2D(-.067*rise,Vector2(.60,.54))
+		var spine:=Transform2D(lean+hit.x*mirror,seat+Vector2(.012*roll*d.y,.014*rise)*strength+Vector2(hit.w*mirror,hit.y)*.01)
+		var nod:=Transform2D(-.067*rise+hit.z*mirror,Vector2(.60,.54))
 		var points:=rest.duplicate()
 		for i in rest.size():
 			var pt:=rest[i]

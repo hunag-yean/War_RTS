@@ -6,6 +6,7 @@ const Pose=preload("res://joint_motion.gd")
 
 # One frame of travel history, in grid cells. No animation state is saved
 # on simulation pieces. The slow formation step spans two simulation ticks.
+var reactions=preload("res://reactions.gd").new()
 var combat=preload("res://combat_motion.gd").new()
 var walk_rigs:={}
 var saddles:={}
@@ -17,6 +18,7 @@ var sampled_at:=-1
 
 func reset():
 	combat.reset()
+	reactions.reset()
 	travel={}
 	previous={}
 	halves.clear()
@@ -25,6 +27,7 @@ func reset():
 
 func sample(g):
 	combat.sample(g)
+	reactions.sample(g)
 	previous=travel if sampled_at==g.tick-1 else {}
 	travel={}
 	var last_halves:=halves
@@ -127,11 +130,12 @@ func draw(v,p,tex:Texture2D,rect:Rect2,src:Rect2,tint:Color,page:int,row:int,col
 	if boot_a.distance_squared_to(boot_b)>25:
 		var weight:=.84 if fall_at!=null or p.prev==p.at else .48
 		contact(v.surface,boot_b,weight*tint.a,k)
-	if fall_at!=null or p.variant==4:
+	if fall_at!=null:
 		v.surface.draw_texture_rect_region(tex,rect,src,tint)
 	else:
-		var motion:=Pose.sample(v,p,landed(v,p))
-		Pose.draw(v.surface,tex,rect,src,tint,pt,boot_a,boot_b,motion)
+		var motion:=Vector4.ZERO if p.variant==4 else Pose.sample(v,p,landed(v,p))
+		var resting:=Pose.draw(v.surface,tex,rect,src,tint,pt,boot_a,boot_b,motion)
+		reactions.remember(p.id,v.g.tick,pt,resting)
 
 const Ink=preload("res://battle_ink.gd")
 var rings:={}

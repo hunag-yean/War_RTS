@@ -1,6 +1,14 @@
-# 王國邊境 · 河谷守望 V31.6.15
+# 王國邊境 · 河谷守望 V31.6.16
 
-[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.14](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.14)
+[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.15](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.15)
+
+## V31.6.16　兩族受擊與倒地動作
+
+[原速實機對戰](docs/riverwatch-v31.6.16/Reactions.mp4)　·　[半速動作特寫](docs/riverwatch-v31.6.16/Details.mp4)
+
+從箭矢飛來的方向，可以看見弓手肩膀後縮、頭部跟著偏轉，再回穩。重甲騎兵和巨獸只會小幅晃動。倒下時，步兵先屈膝，騎手隨坐騎傾側，攻城車的機臂下沉，飛艇傾斜墜地，螺旋槳逐漸停轉。
+
+錄影使用 Godot 遊戲場景，預先安排場地、兵種、起始血量與交戰命令，讓同一段影片能看見兩族的受擊和死亡。傷害與死亡時機由遊戲計算。兩段影片均無聲，試玩版保留遊戲音效與英文語音。
 
 ## V31.6.15　星鐵王國與赤牙氏族的攻擊動作
 
@@ -168,7 +176,7 @@ V31.3 生產系統畫面　[赤牙氏族兵營](docs/riverwatch-v31.3/ClanQueue.
 
 網頁版的一般開局由三名農民[蓋好兵營](docs/riverwatch-v31.3/WebBarracks.png)，再[訓練第一名盾衛](docs/riverwatch-v31.3/WebFirst.png)。
 
-原始碼在 `codex/riverwatch-v31.6.15` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
+原始碼在 `codex/riverwatch-v31.6.16` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
 
 ## 歷史版本
 

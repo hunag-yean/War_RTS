@@ -1077,7 +1077,7 @@ func destroy(p: Piece, demolish:=false) -> void:
 	if p.kind>=WORKER:
 		(airspace if p.flying() else occupied).erase(p.at)
 		effect(p,"",Color.WHITE,"fall",9)
-		effects.back().variant=p.variant
+		effects.back().unit_id=p.id
 		if p.red:
 			slain+=1
 			if slain==1: log_event(1,p.at if sight.visible(p.at) else INVALID)
@@ -1123,7 +1123,7 @@ func command_power()->bool:
 	alert(field_orders.name_for(self)+"　"+field_orders.BENEFITS[int(rules.clan)][int(field_orders.alternate)]+"，持續八秒","flag")
 	return true
 
-func hit(p: Piece, amount: int) -> void:
+func hit(p: Piece, amount: int, incoming:=Vector2i.ZERO, weapon:=-1) -> void:
 	if p.kind>=GUARD: amount=maxi(1,amount-field_orders.cover_value(self,p))
 	if not p.red and not p.banner and p.kind==GUARD and not rules.clan and not field_orders.alternate and tick-command_tick<40:
 		amount=maxi(1,amount-8)
@@ -1133,6 +1133,13 @@ func hit(p: Piece, amount: int) -> void:
 	p.hp-=amount
 	p.flash=tick+1
 	effect(p,"−"+str(amount),Color("ffce9b"))
+	# Transient impact data. Keep the original damage result and shot format.
+	if p.kind>=WORKER:
+		var cue_data:Dictionary=effects.back()
+		cue_data.unit_id=p.id
+		cue_data.incoming=incoming if incoming!=Vector2i.ZERO else -p.facing
+		cue_data.damage=amount
+		cue_data.weapon=weapon
 	if p.hp<=0:
 		if p.red and tech[6] and rules.clan:
 			var loot:=40 if p.kind<=BARRACKS else 12
@@ -1828,7 +1835,7 @@ func engage(p:Piece,target:Piece) -> void:
 		if p.variant==10:
 			if target.kind<=BARRACKS: damage*=3
 			for other:Piece in forces.values():
-				if other!=target and other.kind>=WORKER and not other.flying() and other.red!=p.red and other.near(target.at)<=2: hit(other,14)
+				if other!=target and other.kind>=WORKER and not other.flying() and other.red!=p.red and other.near(target.at)<=2: hit(other,14,other.at-p.at,p.variant)
 
 	if p.kind>=GUARD and target.kind>=GUARD:
 		damage=Corps.adjust(damage,p.variant,target.variant)
@@ -1851,7 +1858,7 @@ func engage(p:Piece,target:Piece) -> void:
 	var contact:=p.at.clamp(target.area.position,target.area.end-Vector2i.ONE)
 	effects.append({"style":"impact","pos":contact,"area":Rect2i(contact,Vector2i.ONE),
 		"age":tick,"life":2,"red":p.red,"facing":p.facing,"kind":target.kind,"weapon":p.variant})
-	hit(target,damage)
+	hit(target,damage,p.facing,p.variant)
 	if result!="": return
 	cue("siege" if target.kind<=BARRACKS else ("block" if p.red else "blade"),contact)
 	if target.kind<=BARRACKS: cue("timber",contact)
@@ -1882,9 +1889,9 @@ func resolve_shots():
 			"age":tick,"life":2,"red":shot[4],"facing":cell-shot[0],"kind":kind,"weapon":shot[7]})
 		if shot[7]==6:
 			for other:Piece in forces.values():
-				if other.red!=shot[4] and other!=victim and other.kind>=WORKER and other.near(cell)<=2: hit(other,13)
+				if other.red!=shot[4] and other!=victim and other.kind>=WORKER and other.near(cell)<=2: hit(other,13,other.at-cell,shot[7])
 		if victim and victim.near(cell)<=shot[3]:
-			hit(victim,shot[6])
+			hit(victim,shot[6],cell-shot[0],shot[7])
 			if shot[4]: report_attack(victim)
 			if result!="": return
 			var sound:String={1:"bolt",8:"bolt",Corps.AIR:"bolt",4:"stone",5:"arcane",6:"arcane"}.get(shot[7],"block")

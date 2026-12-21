@@ -312,7 +312,21 @@ func muzzle()->Vector2:
 	var shot:=motion(Vector3(0,1,0),0.)
 	return socket(shot,end) if col==2 else shot[0]*shot[2][HAND][0]*end
 
-func draw(v,at:Vector2,mirror:float,tint:Color,m:Vector3,impact:float)->Array:
+func brace(pose:Array,mirror:float,j:Vector4)->Array:
+	var pivot_y:=49. if role in [3,7,10] else 61.
+	var recoil:=J.hinge(Vector2(47,pivot_y),mirror*j.x,Vector2(mirror*j.w,j.y)*100./size)
+	var arms:Array=pose[2]
+	if col==2:
+		var reflex:=.47*mirror*j.x-.024*j.y
+		if role in [1,8]: reflex*=.38
+		for bone in [HAND,OFF]:
+			if not arms[bone]: continue
+			var arm:Array=arms[bone]
+			var guard:=J.hinge(joints[bone][0],reflex)
+			for i in 3: arm[i]=guard*arm[i]
+	return [recoil*pose[0],recoil*pose[1]*J.hinge(Vector2(49,33),mirror*j.z),arms]
+
+func draw(v,at:Vector2,mirror:float,tint:Color,m:Vector3,reaction:Vector4,id:int)->Array:
 	var transform:=local(at,mirror)
 	var dim:=Vector2(mirror,1)*size
 	var rect:=Rect2(at-pivot,dim)
@@ -325,11 +339,13 @@ func draw(v,at:Vector2,mirror:float,tint:Color,m:Vector3,impact:float)->Array:
 	if frame!=Engine.get_process_frames():
 		frame=Engine.get_process_frames()
 		frame_poses.clear()
-	var key:=Vector4(m.x,m.y,m.z,impact)
-	if not frame_poses.has(key):
-		var pose:=motion(m,impact)
-		frame_poses[key]=[skin_pose(pose[0],pose[1],pose[2]),pose]
-	var cached:Array=frame_poses[key]
-	var points:PackedVector2Array=cached[0]
-	RenderingServer.canvas_item_add_triangle_array(v.surface.get_canvas_item(),indices,transform*points,PackedColorArray([tint]),uvs,PackedInt32Array(),PackedFloat32Array(),tex.get_rid())
+	var cached:Array=frame_poses.get(m,[]) if reaction==Vector4.ZERO else []
+	if not cached:
+		var pose:=motion(m,0.)
+		if reaction!=Vector4.ZERO: pose=brace(pose,mirror,reaction)
+		cached=[skin_pose(pose[0],pose[1],pose[2]),pose]
+		if reaction==Vector4.ZERO: frame_poses[m]=cached
+	var points:PackedVector2Array=transform*cached[0]
+	v.gait.reactions.remember(id,v.g.tick,at,[tex,indices,uvs,points,self,cached[1],transform])
+	RenderingServer.canvas_item_add_triangle_array(v.surface.get_canvas_item(),indices,points,PackedColorArray([tint]),uvs,PackedInt32Array(),PackedFloat32Array(),tex.get_rid())
 	return cached[1]

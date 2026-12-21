@@ -129,7 +129,7 @@ func arm(j:int,beat:float,side:float,depth:float,weight:float)->Array:
 			return [upper,upper*fore]
 	return [upper,upper]
 
-func pose(beat:float,dir:Vector2,mirror:float,loaded:bool,impact:float)->PackedVector2Array:
+func pose(beat:float,dir:Vector2,mirror:float,loaded:bool,impact:float,hit:=Vector4.ZERO)->PackedVector2Array:
 	var side:=absf(dir.x)
 	var depth:=dir.y
 	var weight:=.47 if loaded else (.76 if skin in ["axe","rage"] else 1.)
@@ -141,8 +141,9 @@ func pose(beat:float,dir:Vector2,mirror:float,loaded:bool,impact:float)->PackedV
 	var lean:=(.09 if loaded else .053)*side-.038*side*impact
 	var roll:=weight*(depth*.084*sway+side*.043*turn)
 	var shift:=Vector2(1.45*weight*side*sway,-.72*bounce)
-	var trunk:=hinge(Vector2(50,65),lean+roll,shift)
-	var neck:=trunk*hinge(Vector2(50,31),-.78*roll-.32*lean+.023*side*bounce,Vector2(-.55*shift.x,.68*bounce))
+	shift+=Vector2(mirror*hit.w,hit.y)*1.12
+	var trunk:=hinge(Vector2(50,65),lean+roll+mirror*hit.x,shift)
+	var neck:=trunk*hinge(Vector2(50,31),-.78*roll-.32*lean+.023*side*bounce+mirror*hit.z,Vector2(-.55*shift.x,.68*bounce))
 	var near:=arm(NEAR_ARM,beat,side,depth,weight)
 	var far:=arm(FAR_ARM,beat,side,depth,weight)
 	var held:Transform2D=trunk*near[0]
@@ -164,7 +165,7 @@ func pose(beat:float,dir:Vector2,mirror:float,loaded:bool,impact:float)->PackedV
 			result[i]=(trunk*point).lerp(result[i],smoothstep(35.,48.,point.y))
 	return result
 
-func draw(v,tex:Texture2D,src:Rect2,hip:Vector2,foot:Vector2,scale:float,k:float,beat:float,dir:Vector2,mirror:float,loaded:bool,impact:float,tint:Color):
+func draw(v,tex:Texture2D,src:Rect2,hip:Vector2,foot:Vector2,scale:float,k:float,beat:float,dir:Vector2,mirror:float,loaded:bool,hit:Vector4,tint:Color)->Array:
 	var span:=Vector2(mirror,1.)*scale
 	var origin:=hip+Vector2(0,24.5*k)-foot*span
 	var local:=Transform2D(0.,src.size*span*.01,0.,origin)
@@ -176,9 +177,11 @@ func draw(v,tex:Texture2D,src:Rect2,hip:Vector2,foot:Vector2,scale:float,k:float
 		last_frame=frame
 	var key:=Vector4(beat,dir.x,dir.y,float(loaded))
 	var points:PackedVector2Array
-	if impact!=0.: points=pose(beat,dir,mirror,loaded,impact)
+	if hit!=Vector4.ZERO: points=pose(beat,dir,mirror,loaded,0.,hit)
 	elif frame_poses.has(key): points=frame_poses[key]
 	else:
 		points=pose(beat,dir,mirror,loaded,0.)
 		frame_poses[key]=points
-	RenderingServer.canvas_item_add_triangle_array(v.surface.get_canvas_item(),indices,local*points,PackedColorArray([tint]),uvs,PackedInt32Array(),PackedFloat32Array(),tex.get_rid())
+	points=local*points
+	RenderingServer.canvas_item_add_triangle_array(v.surface.get_canvas_item(),indices,points,PackedColorArray([tint]),uvs,PackedInt32Array(),PackedFloat32Array(),tex.get_rid())
+	return [tex,indices,uvs,points]

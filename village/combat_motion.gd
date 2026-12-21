@@ -58,7 +58,11 @@ func draw(v,p,at:Vector2,tint:Color)->bool:
 	var origin:=at
 	if role==4:
 		origin-=Vector2(p.facing).normalized()*Pose.pulse(age-.47,.39,1.75)*3.6
-	var pose:=rig.draw(v,origin,mirror,tint,m,Pose.hit(v,p))
+	var recoil:Vector4=v.gait.reactions.response(v,p)
+	# Keep the grip aligned with the outgoing shot at the release instant.
+	if role in [1,4,5,6,8]:
+		recoil*=smoothstep(0.,.40,absf(age-Rig.release(role)))
+	var pose:=rig.draw(v,origin,mirror,tint,m,recoil,p.id)
 	var transform:=rig.local(origin,mirror)
 	if role==1 and rig.col==2:
 		bow(v.surface,rig,transform,pose,age,m)

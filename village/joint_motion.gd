@@ -6,11 +6,6 @@ static var indices:=PackedInt32Array([0,1,2, 2,1,3, 2,3,4, 4,3,5, 4,5,6, 6,5,7, 
 static func pulse(t:float,peak:float,end:float)->float:
 	return smoothstep(0.,peak,t)*(1.-smoothstep(peak,end,t))
 
-static func hit(v,p)->float:
-	if not p.flash: return 0.
-	var age:float=v.g.tick-p.flash+1+v.elapsed/v.Sim.STEP
-	return pulse(age,.28,1.45)-.16*pulse(age,1.5,2.05)
-
 static func work_phase(v,p)->float:
 	var span:=4 if p.task=="build" else 5
 	# Stagger co-workers without accumulating timing drift between swings.
@@ -68,8 +63,8 @@ static func sample(v,p,stopping:bool)->Vector4:
 			drop+=(2.4+1.35*dir.y)*swing-.9*prep-.6*settle
 			shift+=side*(1.65*swing-.86*prep)
 		neck-=side*(.042*swing-.025*settle)
-	var impact:=hit(v,p)*(.55 if mount else 1.)
-	return Vector4(bearing-.064*side*impact,drop+1.45*impact,neck+.038*side*impact,shift-1.1*side*impact)
+	var j:Vector4=v.gait.reactions.response(v,p)
+	return Vector4(bearing+j.x,drop+j.y,neck+j.z,shift+j.w)
 
 # The boots and lower shins stay in the painted contact plane. The spine
 # turns around the belt, the helmet around the collar. Adjacent triangles
@@ -90,7 +85,7 @@ static func skeleton(rect:Rect2,pt:Vector2,high_sole:float,m:Vector4)->PackedVec
 			points.append(point)
 	return points
 
-static func draw(s:Node2D,tex:Texture2D,rect:Rect2,src:Rect2,tint:Color,pt:Vector2,a:Vector2,b:Vector2,m:Vector4):
+static func draw(s:Node2D,tex:Texture2D,rect:Rect2,src:Rect2,tint:Color,pt:Vector2,a:Vector2,b:Vector2,m:Vector4)->Array:
 	var reverse:=rect.size.x<0
 	rect.size.x=absf(rect.size.x)
 	var height:=pt.y-rect.position.y
@@ -107,3 +102,4 @@ static func draw(s:Node2D,tex:Texture2D,rect:Rect2,src:Rect2,tint:Color,pt:Vecto
 		uv.append(Vector2(left,row))
 		uv.append(Vector2(right,row))
 	RenderingServer.canvas_item_add_triangle_array(s.get_canvas_item(),indices,points,PackedColorArray([tint]),uv,PackedInt32Array(),PackedFloat32Array(),tex.get_rid())
+	return [tex,indices,uv,points]

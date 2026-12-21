@@ -164,17 +164,21 @@ static func walk(v,p,at:Vector2,tint:Color)->bool:
 		v.gait.contact(v.surface,sole,1.-.11*lift,k)
 	# Keep the hip joint tucked behind the belt when the stride opens.
 	v.surface.draw_circle(hip-Vector2(0,k*2),8.8*k,Color("33251e")*tint,true,-1.,true)
+	var legs:=[]
 	for j in 2:
 		var i:=j if d.x>=0 else 1-j
 		var planted:=i==step
 		var side:=flank*(2*i-1)
 		var sole:=ground(start,delta,f,planted)+side
+		legs.append([hip+side*.78,sole,planted])
 		limb(v.surface,leather,kit,hip+side*.78,sole,d,k,planted,f,tint*(Color(.72,.7,.68) if not j else Color.WHITE))
 	var rigs:Dictionary=v.gait.walk_rigs
 	var key:=col+5*(role+army*12)
 	if not rigs.has(key): rigs[key]=Rig.new(skin,col,outline(skin,col,src.size),src,tex.get_size())
 	var rig:Rig=rigs[key]
-	rig.draw(v,tex,src,hip,foot,scale,k,PI*(f+step),d,dir,load,preload("res://joint_motion.gd").hit(v,p),tint)
+	var mesh:=rig.draw(v,tex,src,hip,foot,scale,k,PI*(f+step),d,dir,load,v.gait.reactions.response(v,p),tint)
+	mesh.append_array([null,[legs,d,kit,k,f,leather]])
+	v.gait.reactions.remember(p.id,v.g.tick,at,mesh)
 	if load:
 		var lag:=Vector2(-1.35*d.x*sin(TAU*f),1.45*sin(TAU*f-.75))
 		v.Ranks.goods(v,p,at+swaying+lag,d)
