@@ -46,5 +46,8 @@ func run():
 		await process_frame
 		assert(v.refined_art()==expected and v.selected==before and g.tick==time)
 	print("Thirty sprites, construction, ruin identity and Ctrl+F9 PASS")
+	v.audio.stop_all()
+	await create_timer(.35).timeout
 	v.queue_free()
+	await process_frame
 	quit()

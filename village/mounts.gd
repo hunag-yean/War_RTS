@@ -56,6 +56,13 @@ static func cart(v,p,pt:Vector2,tint:Color,army:int,col:int,dir:float):
 			s.draw_circle(center,radius.x*.32,Color("201a19")*tint)
 			s.draw_circle(center,radius.x*.24,Color("847469")*tint)
 			s.draw_circle(center-Vector2(.6,.6),1.,Color("ebc18c")*tint)
+	braces(v,p,pt,tint)
+	if recoil>0. and v.enhanced:
+		var release:=pt+facing*25.-Vector2(0,47.)
+		s.draw_circle(release,6.*recoil,Color(1,.69,.24,recoil*.65))
+
+static func braces(v,p,pt:Vector2,tint:Color):
+	var s=v.surface
 	if p.deployed:
 		var extension:=smoothstep(0.,1.,1.-(p.deployed-v.g.tick-v.elapsed/v.Sim.STEP)/4.)
 		for side in [-1,1]:
@@ -63,9 +70,6 @@ static func cart(v,p,pt:Vector2,tint:Color,army:int,col:int,dir:float):
 			s.draw_line(pt+Vector2(17*side,-18),end,Color("452f21")*tint,6,true)
 			s.draw_line(pt+Vector2(17*side,-19),end,Color("bb9056")*tint,3,true)
 			s.draw_line(end-Vector2(4,0),end+Vector2(4,0),Color("303037")*tint,4,true)
-	if recoil>0. and v.enhanced:
-		var release:=pt+facing*25.-Vector2(0,47.)
-		s.draw_circle(release,6.*recoil,Color(1,.69,.24,recoil*.65))
 
 const BOOTS=[Rect2(539,944,32,41),Rect2(620,1196,52,46),Rect2(657,184,26,57),Rect2(505,929,55,51)]
 static func limb(v,hip:Vector2,sole:Vector2,lift:float,kind:int,d:Vector2,front:int,tint:Color):

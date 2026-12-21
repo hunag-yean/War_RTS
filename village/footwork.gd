@@ -6,6 +6,7 @@ const Pose=preload("res://joint_motion.gd")
 
 # One frame of travel history, in grid cells. No animation state is saved
 # on simulation pieces. The slow formation step spans two simulation ticks.
+var combat=preload("res://combat_motion.gd").new()
 var walk_rigs:={}
 var saddles:={}
 var travel:={}
@@ -15,6 +16,7 @@ var in_melee:={}
 var sampled_at:=-1
 
 func reset():
+	combat.reset()
 	travel={}
 	previous={}
 	halves.clear()
@@ -22,6 +24,7 @@ func reset():
 	sampled_at=-1
 
 func sample(g):
+	combat.sample(g)
 	previous=travel if sampled_at==g.tick-1 else {}
 	travel={}
 	var last_halves:=halves
@@ -30,7 +33,8 @@ func sample(g):
 	var contact:={}
 	for p in g.forces.values():
 		if p.kind<g.WORKER: continue
-		if p.kind>=g.GUARD and not p.variant and g.tick-p.last_strike<=7:
+		if p.last_strike==g.tick: combat.strike(p,g.tick,p.kind>=g.GUARD)
+		if p.kind>=g.GUARD and p.variant in [0,2,3,7,9,10] and g.tick-p.last_strike<=10:
 			contact[p.id]=in_melee.get(p.id,p.last_strike) if p.prev==p.at else g.tick+1
 		var step:Vector2i=p.at-p.prev
 		if step!=Vector2i.ZERO:
@@ -80,6 +84,11 @@ func active(v)->bool:
 
 func soft(canvas,c:Vector2,r:Vector2,opacity:float):
 	canvas.draw_texture_rect(shade,Rect2(c-r,2.*r),false,Color(.027,.023,.015,opacity))
+
+func soft_glow(canvas,at:Vector2,power:float,color:Color):
+	var radius:=5.+power*12.
+	canvas.draw_texture_rect(shade,Rect2(at-Vector2.ONE*radius,Vector2.ONE*2.*radius),false,Color(color,.72*power))
+	canvas.draw_circle(at,power*3.,Color(Color.WHITE,power),true,-1.,true)
 
 func contact(canvas,at:Vector2,weight:float,size:float):
 	soft(canvas,at+Vector2(.9,-.6),Vector2(12.,4.7)*size,.83*weight)

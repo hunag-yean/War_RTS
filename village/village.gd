@@ -504,6 +504,7 @@ func shadow(pt:Vector2,scale:Vector2) -> void:
 
 func draw_man(p:Sim.Piece,b:Rect2,tint:Color,pt:Vector2) -> void:
 	if gait.active(self):
+		if gait.combat.draw(self,p,pt,tint): return
 		if p.kind>=GUARD and p.variant in [3,4,7,10]:
 			if preload("res://mounts.gd").draw(self,p,pt,tint): return
 		elif gait.stride(self,p)!=Vector2i.ZERO and preload("res://march.gd").walk(self,p,pt,tint): return
@@ -611,10 +612,10 @@ func draw_entity(p:Sim.Piece,hot:bool,pt:Vector2,b:Rect2) -> void:
 	if p.kind>=WORKER:
 		draw_man(p,b,tone,pt)
 		if not atlas and p.kind>=GUARD:
-			preload("res://weapons.gd").action(self,p,pt)
-			if refined_art():
-				fronts.fighters+=1
-				Frontier.action(self,p,pt)
+			if refined_art(): fronts.fighters+=1
+			if not gait.active(self):
+				preload("res://weapons.gd").action(self,p,pt)
+				if refined_art(): Frontier.action(self,p,pt)
 	elif p.kind==TREE:
 		var patch:=posmod(17*p.at.x+7*p.at.y+g.land.number,5)
 		var hue:Color=[Color("e2efe9"),Color("fff3cc"),Color("d3ede8"),Color.WHITE,Color("ebe8ca")][patch]
@@ -812,11 +813,15 @@ func refresh_actors() -> void:
 
 func missiles() -> void:
 	for shot:Array in g.shots:
-		var t:=clampf((g.tick+elapsed/Sim.STEP-shot[2])/shot[3],0,1)
+		var age:float=g.tick+elapsed/Sim.STEP-shot[2]
+		var launch:Vector3=gait.combat.flight(self,shot) if gait.active(self) else Vector3.ZERO
+		if age<launch.z: continue
+		var t:=clampf((age-launch.z)/(shot[3]-launch.z),0,1)
 		var a:=loc(shot[0])-Vector2(0,74 if shot[7]==Sim.Corps.AIR else (53 if shot[7]==4 else 36))
+		if launch.z>0.: a=loc(shot[0])+Vector2(launch.x,launch.y)
 		var victim:Sim.Piece=g.forces.get(shot[5])
 		var b:=loc(shot[1])-Vector2(0,75 if victim and victim.flying() else 25)
-		var rise:=70. if shot[7]==4 else 18.
+		var rise:=70. if shot[7]==4 else (7. if launch.z>0. else 18.)
 		var pt:=a.lerp(b,t)-Vector2(0,4*rise*t*(1-t))
 		if not g.sight.visible(tile(pt+Vector2(0,24))): continue
 		var d:=(b-a-Vector2(0,4*rise*(1-2*t))).normalized()
@@ -825,7 +830,7 @@ func missiles() -> void:
 			surface.draw_line(pt-d*18,pt,Color("ebd19b"),1.8,true)
 			surface.draw_colored_polygon([pt+d*4,pt-d*5+d.orthogonal()*3,pt-d*5-d.orthogonal()*3],Color.WHITE)
 		else:
-			var color:=Color("ffaa42") if shot[7]==4 else Color("ac7cff" if shot[4] else "6af2ff")
+			var color:=Color("ffaa42") if shot[7]==4 else Color("ff8244" if shot[4]!=g.rules.clan else "78deff")
 			if not trails.has(color):
 				var trail:=Ink.new()
 				for i in 5: trail.disc(Vector2(-5*i,0),8-i,Color(color,.33-i*.05))

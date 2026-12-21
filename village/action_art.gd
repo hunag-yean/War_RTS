@@ -40,15 +40,24 @@ static func lateral(p)->bool:
 	return absi(p.facing.x)>absi(p.facing.y)
 
 static func contact(v,p)->float:
-	if not v.action_preview or not v.royal_style or v.atlas or p.variant or p.kind<v.GUARD or not lateral(p) or p.at!=p.prev: return 0.
+	if not v.action_preview or not v.royal_style or v.atlas or p.kind<v.GUARD or not lateral(p) or p.at!=p.prev: return 0.
 	var age:float=v.g.tick+v.elapsed/v.Sim.STEP-p.last_strike
+	if p.variant:
+		if not v.gait.active(v) or not p.variant in [2,3,7,9,10]: return 0.
+		var end:=maxf(2.,p.wait-p.last_strike)
+		if age>end+1.: return 0.
+		var start:int=v.gait.in_melee.get(p.id,p.last_strike)
+		var distance:float=[0.,0.,13.,32.,0.,0.,0.,33.,0.,21.,33.][p.variant]
+		return -signi(p.facing.x)*distance*smoothstep(0.,.77,v.g.tick+v.elapsed/v.Sim.STEP-start)*(1.-smoothstep(end,end+1.,age))
 	if age>7.: return 0.
 	# At melee distance the two logical cells are narrower than the two sprites.
 	var settle:=1.
 	if v.gait.active(v):
 		var first:int=v.gait.in_melee.get(p.id,p.last_strike)
 		settle=smoothstep(0.,.64,v.g.tick+v.elapsed/v.Sim.STEP-first)
-	return -signi(p.facing.x)*14.*settle*(1.-smoothstep(5.9,7.,age))
+	# Leave room for a visible blade between the two breastplates.
+	var reach:=22. if v.gait.active(v) and v.gait.in_melee.has(p.id) else 14.
+	return -signi(p.facing.x)*reach*settle*(1.-smoothstep(5.9,7.,age))
 
 static func combat_frame(p,t:float,enemy:bool)->int:
 	var age:float=t-p.last_strike
