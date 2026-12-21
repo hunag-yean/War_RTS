@@ -31,6 +31,7 @@ const NOTICES={
 var dialogue:=AudioStreamPlayer.new()
 var voice_clips:={}
 var next_line:={}
+var speaking_group:=""
 
 func gain(index:int)->float:
 	return linear_to_db(maxf(.0001,levels[index]*.01))
@@ -50,6 +51,8 @@ func respond(key:String,role:String) -> void:
 func speak(id:String,key:String,captions:Array) -> void:
 	if not speech or levels[2]==0: return
 	var group:=id+"_"+key
+	# Repeated clicks still update the destination without restarting the line.
+	if key=="order" and group==speaking_group and dialogue.playing: return
 	var index:int=next_line.get(group,0)
 	var clip:=group+str(index)
 	if not voice_clips.has(clip):
@@ -60,13 +63,15 @@ func speak(id:String,key:String,captions:Array) -> void:
 	# A move immediately after selection takes precedence. Never queue a backlog.
 	dialogue.stop()
 	dialogue.stream=stream
-	dialogue.volume_db=gain(2)-2.
+	speaking_group=group
+	dialogue.volume_db=gain(2)
 	dialogue.play()
 	reply=captions[index]
 	response_time=maxf(1.25,stream.get_length()+.15)
 
 func silence():
 	dialogue.stop()
+	speaking_group=""
 	response_time=0.
 	reply=""
 
@@ -85,7 +90,6 @@ func layers(dt:float,quiet:bool):
 
 
 func _ready() -> void:
-	dialogue.playback_type=AudioServer.PLAYBACK_TYPE_STREAM
 	add_child(dialogue)
 	for name in ["valley","woodlands","battle"]:
 		var layer:=AudioStreamPlayer.new()

@@ -31,9 +31,12 @@ func prefs(v,write:=false) -> void:
 		if guides is bool: v.show_guide=guides
 	for key in OPTIONS:
 		var holder=v.audio if key in ["music","ambience","speech"] else v
-		if write: f.set_value("game",key,holder.get(key))
+		# Before recorded voices, "speech" defaulted to off and was saved even
+		# when only camera settings changed. Persist the new choice separately.
+		var setting:String="unit_voices" if key=="speech" else key
+		if write: f.set_value("game",setting,holder.get(key))
 		else:
-			var value=f.get_value("game",key,holder.get(key))
+			var value=f.get_value("game",setting,true if key=="speech" else holder.get(key))
 			if value is bool: holder.set(key,value)
 	if write: f.set_value("game","volumes",v.audio.levels)
 	else:

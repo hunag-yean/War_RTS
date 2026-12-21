@@ -199,53 +199,16 @@ static func production(v,b:S.Piece) -> void:
 		v.deck.research_cell(v,b,Rect2(695+width*roles.size()+84*i,625,79,75),choices[i],i)
 	v.button(Rect2(1170,622,98,81),"拆除","demolish","拆除後回收部分資源",false,15)
 
-# Draw only the lead unit's route through explored cells. Occupants may force detours.
-static func route(v) -> void:
+static func patrol_flags(v) -> void:
 	var g:S=v.g
-	var p:S.Piece
+	var tint:=Color("77dcff")
 	for id in v.selected:
-		var unit:S.Piece=g.things.get(id)
-		if unit and not unit.red and unit.task in ["move","scout","assault","attack","advance","patrol","aid"]:
-			p=unit
-			break
-	if not p: return
-	var target:S.Piece=g.things.get(p.target)
-	var dry:=g.detour(p)
-	var dest:=p.goal
-	var f:S.Flow
-	if p.flying():
-		if target and g.seen(target): dest=target.area.get_center()
-		if not g.land.bounds.has_point(dest): return
-	elif target and g.seen(target):
-		f=g.route(target.area,false,dry)
-	elif p.task=="scout":
-		var next:=g.scout_waypoint(p)
-		if next!=S.INVALID: f=g.route(Rect2i(next,Vector2i.ONE),true,dry)
-	elif p.task=="assault":
-		if not g.keep_found: return
-		f=g.route(Rect2i(g.land.red.hall,S.SIZE[S.HALL]),false,dry)
-	elif p.intercept!=S.INVALID and g.graph.open(p.intercept): f=g.route(Rect2i(p.intercept,Vector2i.ONE),true,dry)
-	elif g.graph.open(dest): f=g.route(Rect2i(dest,Vector2i.ONE),true,dry)
-	if not f and not p.flying(): return
-	var cell:=p.at
-	var path:=PackedVector2Array([v.foot(p)])
-	for j in g.land.side*2:
-		var next:=f.downhill(cell,{},{}) if f else cell+(dest-cell).sign()
-		if next==cell or not g.sight.explored[next.y*g.land.side+next.x]: break
-		cell=next
-		path.append(v.loc(cell))
-	if path.size()<2: return
-	var tint:=MINT if p.task=="move" else GOLD
-	if p.task=="patrol": tint=Color("77dcff")
-	if p.task=="aid": tint=HOT
-	v.surface.draw_polyline(path,Color("0b1e25a0"),4,true)
-	v.surface.draw_polyline(path,tint,1.6,true)
-	for i in range(1,path.size(),2): v.surface.draw_circle(path[i],3,tint)
-	if (f and f.distance_at(cell)==0) or (not f and cell==dest): v.ellipse(path[-1],Vector2(12,8),tint,2)
-	if p.task=="patrol":
+		var p:S.Piece=g.things.get(id)
+		if not p or p.red or p.banner or p.task!="patrol": continue
 		for end:Vector2i in [p.goal,p.home]:
-			if not g.sight.visible(end): continue
+			if not g.land.bounds.has_point(end) or not g.sight.visible(end): continue
 			var at:Vector2=v.loc(end)
 			v.surface.draw_line(at,at-Vector2(0,32),Color("102537"),4,true)
 			v.surface.draw_line(at,at-Vector2(0,32),tint,1.5,true)
 			v.surface.draw_colored_polygon(PackedVector2Array([at-Vector2(0,32),at+Vector2(18,-26),at-Vector2(0,20)]),tint)
+		break

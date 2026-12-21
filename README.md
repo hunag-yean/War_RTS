@@ -1,6 +1,14 @@
-# 王國邊境 · 河谷守望 V31.6.11
+# 王國邊境 · 河谷守望 V31.6.12
 
-[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.10](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.10)
+[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.11](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.11)
+
+## V31.6.12　移動語音與戰場顯示
+
+[六名盾衛移動的實機畫面](docs/riverwatch-v31.6.12/March.png)　·　[試聽三次移動指令的遊戲錄音](docs/riverwatch-v31.6.12/March.mp3)
+
+- 右鍵移動、按 M 指定位置、在小地圖下令都會觸發英文回應。多人只由第一位發聲。連點時部隊照最新指令移動，同一句回應可以播完。
+- 升級後角色語音預設開啟，保留全域靜音和各項音量。右上角顯示「靜音」時可點一下解除。F8 切換角色回應並記住選擇。
+- 移除行軍連線與沿路圓點。一般移動只在落點短暫顯示圓圈。Shift 排程保留編號，巡邏旗和建築集合點維持原有用途。
 
 ## V31.6.11　精簡主選單
 
@@ -138,7 +146,7 @@ V31.3 生產系統畫面　[赤牙氏族兵營](docs/riverwatch-v31.3/ClanQueue.
 
 網頁版的一般開局由三名農民[蓋好兵營](docs/riverwatch-v31.3/WebBarracks.png)，再[訓練第一名盾衛](docs/riverwatch-v31.3/WebFirst.png)。
 
-原始碼在 `codex/riverwatch-v31.6.11` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
+原始碼在 `codex/riverwatch-v31.6.12` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
 
 ## 歷史版本
 

@@ -80,7 +80,11 @@ func run():
 	var last=a.next_line.duplicate()
 	a.mix(g,Rect2(),.1,false)
 	assert(last==a.next_line)
+	for i in 6:
+		v.give_order(v.selected,dest)
+	assert(last==a.next_line and a.reply==Bank.ROLES["弓箭手"].order[0])
 	for i in [1,2,0]:
+		a.silence()
 		v.give_order(v.selected,dest)
 		assert(a.reply==Bank.ROLES["弓箭手"].order[i])
 	v.field_order(dest,"advance")

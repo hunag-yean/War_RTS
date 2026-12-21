@@ -39,5 +39,8 @@ func run():
 	assert(v.drag_speed==75 and v.wheel_speed==125)
 	DirAccess.remove_absolute(v.lobby.config)
 	print("50 soldiers, role filter, worker exclusion, group edits and camera preferences PASS")
+	v.audio.stop_all()
+	await create_timer(.45).timeout
 	v.queue_free()
+	await process_frame
 	quit()

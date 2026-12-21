@@ -97,7 +97,9 @@ func menu(v) -> void:
 	for i in 3:
 		var option:String=["music","ambience","speech"][i]
 		var title:String=["配樂 F6","環境 F7","回應 F8"][i]
-		keycap(v,Rect2(438+137*i,501,130,44),title,option,"",v.audio.get(option),15)
+		var enabled:bool=not v.muted and v.audio.get(option) and v.audio.levels[i]>0
+		if option=="speech" and v.muted: title="全部靜音中"
+		keycap(v,Rect2(438+137*i,501,130,44),title,option,"",enabled,15)
 	keycap(v,Rect2(438,554,196,42),"戰役存檔與地圖" if v.g.rules.mission else "存檔與讀檔","records")
 	keycap(v,Rect2(646,554,196,42),"主選單","main_menu")
 	keycap(v,Rect2(438,610,404,48),"回到戰場　Esc","close","",true,17)

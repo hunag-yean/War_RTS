@@ -42,5 +42,8 @@ func run():
 	assert(not v.show_guide and v.label_scale==105)
 	DirAccess.remove_absolute(v.lobby.config)
 	print("Formation, fog, minimap, queue editing, restore and label settings PASS")
+	v.audio.stop_all()
+	await create_timer(.45).timeout
 	v.queue_free()
+	await process_frame
 	quit()

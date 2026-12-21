@@ -848,7 +848,7 @@ func draw_world() -> void:
 		if not g.sight.visible(cell) or g.graph.open(cell):
 			var shift:=Vector2(-4 if (cell.x+cell.y)%3==0 else 17,6)
 			sprite(15,Rect2(loc(cell)+shift-Vector2(10,8),Vector2(23,17)))
-	if not atlas: CommandHud.route(self)
+	if not atlas: CommandHud.patrol_flags(self)
 	for e in g.effects:
 		if e.style=="impact" or not g.sight.sees(e.area): continue
 		var t:float=(g.tick+elapsed/Sim.STEP-e.age)/e.life
@@ -1045,8 +1045,7 @@ func draw_overlay() -> void:
 	draw_slots()
 	for id in selected:
 		var p:Sim.Piece=g.forces.get(id)
-		if not p or p.red or p.goal==Sim.INVALID or (p.waypoints.is_empty() and p.task not in ["move","advance","patrol","aid"]): continue
-		var from:=foot(p)
+		if not p or p.red or p.banner or p.goal==Sim.INVALID or p.waypoints.is_empty(): continue
 		var leg:=0
 		for d in [[p.goal,p.column,p.task]]+p.waypoints:
 			leg+=1
@@ -1055,9 +1054,7 @@ func draw_overlay() -> void:
 			if not atlas:
 				draw_circle(to,10/zoom,INK)
 				text(to+Vector2(-14,5)/zoom,str(leg),maxi(10,int(14/zoom)),tone,28/zoom)
-			draw_dashed_line(from,to,Color(tone,.8),2.0/zoom,7.0/zoom)
 			draw_arc(to,10/zoom,0,TAU,20,tone,1.5/zoom)
-			from=to
 		break
 	if not atlas and tag_time>0: ellipse(tag_pos,Vector2(24,13)*(1.2-tag_time),MINT,2)
 	for i in g.plans.size():
@@ -1187,13 +1184,10 @@ func hud_map() -> void:
 	for id in selected:
 		var u:Sim.Piece=g.forces.get(id)
 		if not u or u.red or u.banner or u.goal==Sim.INVALID or u.task not in ["advance","move","patrol","aid"]: continue
-		var prev:=map_to_overview(foot(u))
 		for leg in [[u.goal,u.column,u.task]]+u.waypoints:
 			var pos:=map_to_overview(loc(leg[0]))
 			var tone:=RED if leg.size()>2 and leg[2]=="advance" else (GOLD if leg.size()>2 and leg[2]=="aid" else MINT)
-			draw_line(prev,pos,tone,1.5,true)
 			draw_circle(pos,2.6,tone)
-			prev=pos
 		break
 	if g.rules.mission:
 		var objective:=map_to_overview(loc(g.chapter.point(g)))
@@ -1961,7 +1955,14 @@ func activate(key:String) -> void:
 		if started and not atlas: confirm="report"
 		return
 	if key in ["music","ambience","speech"]:
-		audio.set(key,not audio.get(key))
+		if key=="speech" and muted:
+			g.alert("全部靜音中")
+			return
+		if key=="speech" and audio.levels[2]==0:
+			audio.levels[2]=80
+			audio.speech=true
+		else:
+			audio.set(key,not audio.get(key))
 		if key=="speech" and not audio.speech: audio.silence()
 		if show_title: lobby.prefs(self,true)
 		g.alert({"music":"配樂","ambience":"環境音","speech":"角色回應"}[key]+("開啟" if audio.get(key) else "關閉"))
