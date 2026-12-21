@@ -3,7 +3,6 @@ extends RefCounted
 const Coalition=preload("res://coalition.gd")
 var wings:Array=[]
 const Industry=preload("res://industry.gd")
-var command_tick:=-300
 var maintenance:=false
 var exhausted:Array=[]
 var auto_transfer:=false
@@ -67,6 +66,8 @@ class Piece:
 	var animation := 0
 	var last_strike:=-100
 	var shield_until:=0
+	var skill_tick:=-1
+	var skill_slot:=-1
 	var flash := 0
 	var queue := 0
 	var recruits:Array=[]
@@ -1126,19 +1127,19 @@ func destroy(p: Piece, demolish:=false, previous_hp:=-1) -> void:
 		known.erase(p.id)
 		renew_rallies(p)
 
-func command_power(slot:=-1)->bool:
-	if conquered or tick-command_tick<field_orders.POWER_COOLDOWN or not count(GUARD): return false
-	# Commit the choice only on success. A second click must never change an active bonus.
-	if slot not in [-1,0,1]: return false
-	if slot>=0: field_orders.alternate=slot==1
-	command_tick=tick
-	log_event(11+int(rules.clan)*2+int(field_orders.alternate))
-	alert(field_orders.name_for(self)+"　"+field_orders.BENEFITS[int(rules.clan)][int(field_orders.alternate)]+"，持續八秒","flag")
+func command_power(caster:Piece,slot:int)->bool:
+	if conquered or result!="" or not field_orders.can_use(self,caster,slot): return false
+	if field_orders.remaining(self,caster)>0: return false
+	caster.skill_tick=tick
+	caster.skill_slot=slot
+	log_event(11+int(rules.clan)*2+slot,caster.at)
+	effect(caster,field_orders.POWERS[int(rules.clan)][slot],Color("ffe598"))
+	cue("flag",caster.at)
 	return true
 
 func hit(p: Piece, amount: int, incoming:=Vector2i.ZERO, weapon:=-1) -> void:
 	if p.kind>=GUARD: amount=maxi(1,amount-field_orders.cover_value(self,p))
-	if not p.red and not p.banner and p.kind==GUARD and not rules.clan and not field_orders.alternate and tick-command_tick<field_orders.POWER_DURATION:
+	if not rules.clan and field_orders.active_slot(self,p)==0:
 		amount=maxi(1,amount-8)
 	if not p.red and not p.banner and p.kind>=WORKER and tech[2]: amount=maxi(1,amount-3)
 	if p.shield_until>tick: amount=maxi(1,amount-4)

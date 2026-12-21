@@ -17,14 +17,14 @@ func run():
 	var p:S.Piece=g.things[v.ids(S.GUARD)[0]]
 	v.selected=[p.id]
 	assert(v.clan_text("赤牙主堡")=="王國主堡")
-	assert(g.command_power() and not g.command_power())
+	assert(g.command_power(p,0) and not g.command_power(p,0))
 	var e:=g.add(S.RAIDER,g.destination(p.at,{}),true)
 	g.update_sight()
 	g.order(v.selected,e.at,e.id)
 	g.fight(p)
 	assert(e.hp<e.total-22)
 	var r:=Save.restore(Save.capture(v))
-	assert(r and r.rules.clan and r.command_tick==0 and r.rules.style==1)
+	assert(r and r.rules.clan and r.forces[p.id].skill_tick==0 and r.rules.style==1)
 	g.rules.clan=false
 	var hp:=p.hp
 	g.hit(p,20)

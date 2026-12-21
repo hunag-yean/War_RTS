@@ -78,25 +78,40 @@ func support(g,p)->bool:
 		relieved[replacement.id]=true
 	return true
 
-var alternate:=false
 const POWER_DURATION:=40
 const POWER_COOLDOWN:=225
 const POWERS=[["盾陣","齊射"],["戰吼","破城"]]
-const BENEFITS=[["全軍減傷 8","弓兵、弩兵和法師攻擊 +12"],["全軍攻擊 +8","對建築 +25，巨獸及投石車 +45"]]
 
-func name_for(g)->String:
-	return POWERS[int(g.rules.clan)][int(alternate)]
+# A cast belongs to a living player soldier. Selection is checked separately
+# at the input boundary, so changing selection cannot transfer an effect.
+func can_use(g,p,slot:int)->bool:
+	if not p or p.kind!=g.GUARD or p.red or p.banner or p.hp<=0 or g.forces.get(p.id)!=p: return false
+	return slot==0 or (slot==1 and (g.rules.clan or p.variant in [1,6,8]))
 
-# The passive and the command never add to the same damage calculation.
+func remaining(g,p)->int:
+	return maxi(0,POWER_COOLDOWN-(g.tick-p.skill_tick)) if p.skill_tick>=0 else 0
+
+func active_slot(g,p)->int:
+	if p.skill_tick<0 or g.tick-p.skill_tick>=POWER_DURATION: return -1
+	return p.skill_slot if can_use(g,p,p.skill_slot) else -1
+
+func siege_bonus(p)->int:
+	return 45 if p.variant in [4,10] else 25
+
+func benefit(g,p,slot:int)->String:
+	if g.rules.clan: return "自身攻擊 +8" if slot==0 else "對建築 +%d"%siege_bonus(p)
+	return "自身減傷 8" if slot==0 else "自身攻擊 +12"
+
+# Only the caster trades their formation bonus for the temporary skill.
 func cover_value(g,p)->int:
 	if p.banner or p.kind<g.GUARD or p.red!=g.rules.clan or p.variant not in [1,5,6,8]: return 0
-	if not p.red and g.tick-g.command_tick<POWER_DURATION: return 0
+	if active_slot(g,p)>=0: return 0
 	for ally in g.nearby(p,2,p.red):
 		if ally.kind>=g.GUARD and ally.red==p.red and not ally.banner and ally.hp>0 and ally.variant==0 and ally.near(p.at)<=2: return 3
 	return 0
 
 func formation_bonus(g,p,foe)->int:
-	if p.kind<g.GUARD or p.banner or (not p.red and g.tick-g.command_tick<POWER_DURATION): return 0
+	if p.kind<g.GUARD or p.banner or active_slot(g,p)>=0: return 0
 	if p.red==g.rules.clan:
 		return 6 if p.variant==8 and cover_value(g,p)>0 else 0
 	if p.variant!=3 or foe.kind<g.GUARD or foe.variant==2: return 0
@@ -108,11 +123,12 @@ func formation_bonus(g,p,foe)->int:
 	return 0
 
 func power_bonus(g,p,target)->int:
-	if g.tick-g.command_tick>=POWER_DURATION: return 0
-	if not alternate: return 8 if g.rules.clan else 0
-	if not g.rules.clan: return 12 if p.variant in [1,6,8] else 0
-	if target.kind>g.BARRACKS: return 0
-	return 45 if p.variant in [4,10] else 25
+	match active_slot(g,p):
+		0: return 8 if g.rules.clan else 0
+		1:
+			if not g.rules.clan: return 12
+			if target.kind<=g.BARRACKS: return siege_bonus(p)
+	return 0
 
 static func rank_of(role:int,shape:int)->int:
 	if shape==2 and role in [3,7]: return -1
@@ -201,15 +217,26 @@ func cover(g,p):
 
 func capture(g)->Dictionary:
 	var units:={}
+	var skills:={}
 	for p in g.forces.values():
+		if remaining(g,p)>0: skills[p.id]=Vector2i(p.skill_slot,p.skill_tick)
 		if p.escort or p.leash!=-1 or p.pace: units[p.id]=Vector3i(p.escort,p.leash,p.pace)
-	return {"units":units,"cooperate":cooperate,"sync":together,"alternate":alternate}
+	return {"units":units,"cooperate":cooperate,"sync":together,"skills":skills}
 
 func restore(g,data)->bool:
 	if not data is Dictionary or not data.get("units",{}) is Dictionary or not data.get("sync",true) is bool: return false
 	if g.formations<0 or g.formations>=NAMES.size(): return false
 	if not data.get("alternate",false) is bool: return false
-	alternate=data.get("alternate",false)
+	# Older global orders have no identifiable owner. Do not copy them to the roster.
+	var skills=data.get("skills",{})
+	if not skills is Dictionary or skills.size()>g.forces.size(): return false
+	for id in skills:
+		var entry=skills[id]
+		if not id is int or not entry is Vector2i or entry.y<0 or entry.y>g.tick: return false
+		var caster=g.forces.get(id)
+		if not can_use(g,caster,entry.x): return false
+		caster.skill_slot=entry.x
+		caster.skill_tick=entry.y
 	if not data.get("cooperate",false) is bool: return false
 	cooperate=data.get("cooperate",false)
 	together=data.get("sync",true)
@@ -247,21 +274,14 @@ func menu(v):
 	for i in 3:
 		v.button(Rect2(236+i*272,493,263,49),["護衛目標","撤退至指定點","原地整隊"][i],["escort","retreat","regroup"][i])
 	var clan:=int(g.rules.clan)
-	var locked:bool=g.tick-g.command_tick<POWER_DURATION
-	v.text(Vector2(238,585),"發動中" if locked else "全軍號令",17,v.GOLD)
-	for i in 2:
-		v.button(Rect2(330+i*360,554,353,48),POWERS[clan][i]+"　"+BENEFITS[clan][i],"doctrine_"+str(i),"",i==int(alternate))
-	var detail:="距盾衛 2 格內，後排減傷 3、弩兵攻擊 +6。繞過盾衛分開兩軍。" if not clan else "狼騎與近戰夾擊 +12，長槍免疫。巨獸對建築三倍傷害。"
-	v.text(Vector2(204,632),detail,16,v.CREAM,872)
-	v.text(Vector2(204,662),"條件成立時生效，F4 號令期間暫停 8 秒。",15,v.MUTED,872)
-	v.button(Rect2(907,638,124,34),"返回 Esc","close")
+	var detail:="距盾衛 2 格內，後排減傷 3、弩兵攻擊 +6。" if not clan else "狼騎與近戰夾擊 +12，長槍免疫。巨獸對建築三倍傷害。"
+	v.text(Vector2(204,586),detail,16,v.CREAM,872)
+	v.button(Rect2(540,613,200,44),"返回 Esc","close")
 
 func control(v,key:String):
 	var ids:Array=v.filtered(v.GUARD)
 	var g=v.g
-	if key in ["doctrine_0","doctrine_1"]:
-		if g.tick-g.command_tick>=POWER_DURATION: alternate=key=="doctrine_1"
-	elif key=="cooperate": cooperate=not cooperate
+	if key=="cooperate": cooperate=not cooperate
 	elif key=="sync": together=not together
 	elif key.begins_with("shape"):
 		g.formations=int(key.right(1))

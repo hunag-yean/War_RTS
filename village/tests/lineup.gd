@@ -22,6 +22,7 @@ func run():
 	await process_frame
 	await process_frame
 	assert(v.zones.any(func(z):return z[1]=="escort"))
+	assert(not v.zones.any(func(z):return z[1].begins_with("doctrine_") or z[1].begins_with("power")))
 	var w:S.Piece=g.forces[v.ids(S.WORKER)[0]]
 	var p:S.Piece=g.forces[v.selected[0]]
 	v.activate("escort")
@@ -42,5 +43,8 @@ func run():
 	v.activate("regroup")
 	assert(p.task=="move")
 	print("Five formations, group control, escort, retreat, regroup, pursuit settings and recovery PASS")
+	v.audio.stop_all()
+	await create_timer(.45).timeout
 	v.queue_free()
+	await process_frame
 	quit()

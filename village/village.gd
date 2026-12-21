@@ -1830,10 +1830,11 @@ func activate(key:String) -> void:
 	if confirm=="production":
 		g.works.control(self,key)
 		return
-	if key in ["power","power_0","power_1"]:
+	if key in ["power_0","power_1"]:
 		if not started or atlas or help or confirm!="" or g.result!="": return
-		if key!="power" and not deck.skills.available(self): return
-		if g.command_power(-1 if key=="power" else int(key.right(1))): save_delay=.4
+		if selected.size()!=1 or not deck.skills.available(self): return
+		var caster:Sim.Piece=g.forces.get(selected[0])
+		if g.command_power(caster,int(key.right(1))): save_delay=.4
 		return
 	if key=="skill_page":
 		if not help and confirm=="" and g.result=="" and deck.skills.available(self):

@@ -10,7 +10,7 @@ func run():
 	v.lobby.act(v,"arena_3")
 	v.lobby.act(v,"challenge")
 	var g=v.g
-	assert(g.command_power() and g.journal.back().y==11)
+	assert(g.command_power(g.forces[v.ids(g.GUARD)[0]],0) and g.journal.back().y==11)
 	for i in 8:
 		g.step()
 		g.log_event(i if i<5 else i+6)

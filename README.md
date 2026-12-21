@@ -1,6 +1,16 @@
-# 王國邊境 · 河谷守望 V31.6.22
+# 王國邊境 · 河谷守望 V31.6.23
 
-[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.21](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.21)
+[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.22](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.22)
+
+## V31.6.23　單人施放技能
+
+[左欄實機對照](docs/riverwatch-v31.6.23/Skills.png)　·　[法師施放齊射](docs/riverwatch-v31.6.23/CrownPower.png)　·　[同一時間選取另一名法師](docs/riverwatch-v31.6.23/CrownReady.png)　·　[赤牙混編部隊](docs/riverwatch-v31.6.23/FangGroup.png)
+
+單選己方士兵，點左欄技能或按 Q、W，只有這名士兵獲得加成。效果持續 8 秒，該士兵的兩個按鍵從施放起共用 45 秒冷卻。其他士兵可以立即施放自己的技能。
+
+多人選取時保留行軍、攻擊和兵種篩選。點成員頭像可以改為單選。頂欄及 F4 戰術選單已移除全軍號令。自動治療、被動技能和原有攻擊動作維持不變。
+
+新存檔分別記錄每人的技能和冷卻。舊存檔沒有施放者資料，載入時會略過舊的全軍加成及冷卻，保留其他進度。
 
 ## V31.6.22　還原兩族攻擊動作
 
@@ -226,7 +236,7 @@ V31.3 生產系統畫面　[赤牙氏族兵營](docs/riverwatch-v31.3/ClanQueue.
 
 網頁版的一般開局由三名農民[蓋好兵營](docs/riverwatch-v31.3/WebBarracks.png)，再[訓練第一名盾衛](docs/riverwatch-v31.3/WebFirst.png)。
 
-原始碼在 `codex/riverwatch-v31.6.22` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
+原始碼在 `codex/riverwatch-v31.6.23` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
 
 ## 歷史版本
 

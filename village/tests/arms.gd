@@ -22,10 +22,10 @@ func _initialize():
 			assert(g.field_orders.formation_bonus(g,striker,foe)==0)
 			g.equip(friend,0)
 		g.equip(foe,0)
-		assert(g.command_power())
+		assert(g.command_power(striker,0))
 		assert(g.field_orders.formation_bonus(g,striker,foe)==0)
 		assert(g.field_orders.cover_value(g,striker)==0)
 		g.tick+=40
 		assert(g.field_orders.formation_bonus(g,striker,foe)>0 and Vector2i(g.gold,g.wood)==before)
-	print("Cover, crossfire, flanks, spears and F4 exclusion PASS")
+	print("Cover, crossfire, flanks, spears and personal skill exclusion PASS")
 	quit()

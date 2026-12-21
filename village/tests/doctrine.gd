@@ -9,31 +9,79 @@ func run():
 	v.set_process(false)
 	v.activate("play")
 	var g:S=v.g
-	v.selected=v.ids(S.GUARD)
-	var p:S.Piece=g.forces[v.selected[0]]
-	v.activate("tactics")
-	v.activate("doctrine_1")
-	g.equip(p,1)
-	assert(g.command_power() and g.field_orders.name_for(g)=="齊射")
-	v.activate("doctrine_0")
-	assert(g.field_orders.power_bonus(g,p,p)==12)
-	var hp:=p.hp
-	g.hit(p,20)
-	assert(p.hp==hp-20)
-	g.rules.clan=true
-	var hall=g.things[v.ids(S.HALL)[0]]
-	assert(g.field_orders.power_bonus(g,p,hall)==25 and g.field_orders.power_bonus(g,p,p)==0)
-	g.equip(p,10)
-	assert(g.field_orders.power_bonus(g,p,hall)==45)
+	var ids:Array=v.ids(S.GUARD)
+	var a:S.Piece=g.forces[ids[0]]
+	var b:S.Piece=g.forces[ids[1]]
+	var shield:S.Piece=g.forces[ids[2]]
+	var worker:S.Piece=g.forces[v.ids(S.WORKER)[0]]
+	var hall:S.Piece=g.things[v.ids(S.HALL)[0]]
+	g.equip(a,1)
+	g.equip(b,1)
+	g.equip(shield,0)
+	var orders=g.field_orders
+	var wallet:=Vector2i(g.gold,g.wood)
+	assert(not g.command_power(worker,0) and not g.command_power(hall,0))
+	assert(not g.command_power(null,1) and not g.command_power(shield,1))
+	assert(not g.command_power(a,-1) and not g.command_power(a,2))
+	shield.banner=1
+	assert(not g.command_power(shield,0))
+	shield.banner=0
+	shield.red=true
+	assert(not g.command_power(shield,0))
+	shield.red=false
+	shield.hp=0
+	assert(not g.command_power(shield,0))
+	shield.hp=shield.total
+	assert(shield.skill_tick==-1)
+	assert(g.command_power(a,0))
+	assert(orders.remaining(g,b)==0 and orders.active_slot(g,b)==-1)
+	var hp:=a.hp
+	g.hit(a,20)
+	assert(hp-a.hp==12)
+	hp=b.hp
+	var cover:int=orders.cover_value(g,b)
+	g.hit(b,20)
+	assert(hp-b.hp==20-cover)
+	g.tick+=7
+	assert(g.command_power(b,1) and not g.command_power(a,1))
+	assert(orders.power_bonus(g,b,hall)==12 and orders.power_bonus(g,a,hall)==0)
+	assert(orders.active_slot(g,a)==0 and orders.active_slot(g,shield)==-1)
+	assert(Vector2i(g.gold,g.wood)==wallet)
 	var data:=Save.capture(v)
 	var r:=Save.restore(data)
-	assert(r and r.field_orders.name_for(r)=="破城")
-	r.tick+=40
-	assert(r.field_orders.power_bonus(r,p,hall)==0 and not r.command_power())
-	data.field_orders.erase("alternate")
-	assert(not Save.restore(data).field_orders.alternate)
+	assert(r and not r.command_power(shield,0))
+	var first:S.Piece=r.forces[a.id]
+	var second:S.Piece=r.forces[b.id]
+	assert(orders.active_slot(r,first)==0 and orders.active_slot(r,second)==1)
+	r.tick=40
+	assert(orders.active_slot(r,first)==-1 and orders.active_slot(r,second)==1)
+	assert(not r.command_power(first,1))
+	r.tick=225
+	assert(r.command_power(first,1) and not r.command_power(second,0))
+	data.field_orders.skills[worker.id]=Vector2i(0,g.tick)
+	assert(Save.restore(data)==null)
+	data.field_orders.skills.erase(worker.id)
+	data.field_orders.skills[a.id]=Vector2i(0,g.tick+1)
+	assert(Save.restore(data)==null)
+	data.field_orders.erase("skills")
+	data.version=17
+	data.command_tick=g.tick
+	data.field_orders.alternate=true
+	r=Save.restore(data)
+	assert(r and r.tick==g.tick and r.gold==g.gold)
+	for unit in r.forces.values():
+		assert(orders.remaining(r,unit)==0 and orders.active_slot(r,unit)==-1)
 	data.field_orders.alternate="bad"
 	assert(Save.restore(data)==null)
-	print("Four doctrines, cooldown and legacy saves PASS")
+	g.rules.clan=true
+	g.tick+=225
+	assert(g.command_power(a,0))
+	assert(orders.power_bonus(g,a,b)==8 and orders.power_bonus(g,b,a)==0)
+	assert(g.command_power(b,1))
+	assert(orders.power_bonus(g,b,hall)==25 and orders.power_bonus(g,b,a)==0)
+	g.equip(shield,10)
+	assert(g.command_power(shield,1) and orders.power_bonus(g,shield,hall)==45)
+	assert(orders.power_bonus(g,b,hall)==25)
+	print("Personal skills, independent damage, cooldowns and legacy saves PASS")
 	v.queue_free()
 	quit()

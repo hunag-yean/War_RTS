@@ -484,12 +484,6 @@ func resources(v) -> void:
 		v.caption(pos+Vector2(21,7),value,16 if i==2 else 19,IVORY)
 		var tip:String=["黃金　+%d / 分"%paid.x,"木材　+%d / 分"%paid.y,"人口含訓練中的單位"][i]
 		zone(v,Rect2(pos-Vector2(15,17),Vector2(116,34)),"info",tip)
-	if not skills.available(v):
-		var remaining:=maxi(0,g.field_orders.POWER_COOLDOWN-(g.tick-g.command_tick))
-		var effect:=maxi(0,g.field_orders.POWER_DURATION-(g.tick-g.command_tick))
-		var title:String=g.field_orders.name_for(g)
-		if remaining: title+=" %d"%ceili((effect if effect else remaining)*.2)
-		keycap(v,Rect2(895,6,72,29),title,"power",g.field_orders.BENEFITS[int(g.rules.clan)][int(g.field_orders.alternate)]+"　8 秒／冷卻 45 秒　F4 切換",effect>0)
 	v.caption(Vector2(976,26),v.clock_text(g.tick),16,IVORY)
 	keycap(v,Rect2(1051,6,66,29),"戰報","report","F5　查看這一局的戰報")
 	keycap(v,Rect2(1126,6,66,29),"× 2" if v.speed>1 else "× 1","speed","切換速度",v.speed>1)
