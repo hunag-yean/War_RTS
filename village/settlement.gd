@@ -1895,12 +1895,17 @@ func resolve_shots():
 		var cell:Vector2i=shot[1]
 		var victim:Piece=things.get(shot[5])
 		var kind:=victim.kind if victim else GUARD
+		var connected:bool=victim!=null and victim.near(cell)<=shot[3]
+		# Keep the original aim cell for splash damage. Snapshot contact before a
+		# lethal hit removes the unit, without adding fields to serialized shots.
+		var contact:Vector2i=victim.area.get_center() if connected else cell
 		effects.append({"style":"impact","pos":cell,"area":Rect2i(cell,Vector2i.ONE),
-			"age":tick,"life":2,"red":shot[4],"facing":cell-shot[0],"kind":kind,"weapon":shot[7]})
+			"age":tick,"life":2,"red":shot[4],"facing":contact-shot[0],"kind":kind,"weapon":shot[7],
+			"contact":contact,"connected":connected,"airborne":connected and victim.flying()})
 		if shot[7]==6:
 			for other:Piece in forces.values():
 				if other.red!=shot[4] and other!=victim and other.kind>=WORKER and other.near(cell)<=2: hit(other,13,other.at-cell,shot[7])
-		if victim and victim.near(cell)<=shot[3]:
+		if connected:
 			hit(victim,shot[6],cell-shot[0],shot[7])
 			if shot[4]: report_attack(victim)
 			if result!="": return

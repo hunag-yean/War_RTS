@@ -1,4 +1,4 @@
-# 王國邊境 · 河谷守望 V31.6.19
+# 王國邊境 · 河谷守望 V31.6.20
 
 單人即時戰略　·　繁體中文　·　Godot 4.7.2 Standard
 
@@ -19,6 +19,14 @@
 按 O 可直接進入自訂遭遇戰。按「套用並預覽」先查看地形，再按「開始遊戲」。開戰前在地圖預覽按 Esc 會回到自訂遊戲。
 
 有一般自動存檔時，首頁會顯示「繼續遊戲」和已遊玩時間。三個手動欄位從「讀取存檔」開啟。
+
+## 遠程攻擊特效
+
+[原速實機錄影](../docs/riverwatch-v31.6.20/Projectiles.mp4)　·　[半速特寫](../docs/riverwatch-v31.6.20/Details.mp4)
+
+弓箭、弩箭、飛艇射擊、法術和攻城石彈的飛行方向、陰影、命中位置與戰局時間同步。地面部隊、飛行部隊及建築各有不同的命中高度。箭矢落空只在落點揚塵，攻城石彈撞上建築會炸出碎片。特效隨暫停、倍速和戰爭迷霧變化，不會震動鏡頭。射程、攻速、傷害、命中條件與存檔格式維持原規則。
+
+兩段無聲影片以 `tests/review31620.gd` 在遊戲場景錄製，預先安排兩軍站位和出手順序。原速版保留戰場介面，半速版取自同一批畫格。
 
 ## 地圖環境動作
 
@@ -262,6 +270,7 @@ godot --headless -s tests/roads.gd
 godot --headless -s tests/schools.gd
 godot --headless -s tests/production.gd
 godot --headless -s tests/footwork.gd
+godot --headless -s tests/projectile_motion.gd
 godot --headless -s tests/joint_motion.gd
 godot --headless -s tests/motion.gd
 godot --headless -s tests/training_keys.gd

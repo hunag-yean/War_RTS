@@ -133,8 +133,8 @@ const Effects=preload("res://field_fx.gd")
 const Guard=preload("res://guard_rig.tscn")
 var tiles:TerrainTiles
 var field:=Node2D.new()
-const Ink=preload("res://battle_ink.gd")
-var trails:={}
+const Projectile=preload("res://projectile_art.gd")
+var projectiles:Array[Projectile]=[]
 var weapon_shapes:={}
 var fx:=Effects.new()
 var rig:=Guard.instantiate()
@@ -346,8 +346,10 @@ func refresh_display(dt:float,impacts:Array) -> void:
 	var view:=Rect2(world(FIELD.position),FIELD.size/zoom)
 	fx.visible=enhanced and not atlas
 	if fx.visible:
-		fx.update(g,dt,now,view,speed if dt>0 else 0.0)
-		for e in impacts: fx.impact(e,view,0)
+		fx.update(g,dt,now+structures.ending,view,speed if dt>0 else 0.0)
+		for e in impacts:
+			if e.has("contact") and not g.sight.visible(e.contact): continue
+			fx.impact(e,view,maxf(0.,now-e.age*Sim.STEP),g.rules.clan)
 	display_origin=offset
 	fx.position=display_origin
 	fx.scale=Vector2.ONE*zoom
@@ -847,36 +849,14 @@ func refresh_actors() -> void:
 				actors.remove_at(order)
 				actors.insert(cover,worker)
 
-func missiles() -> void:
+func prepare_projectiles() -> void:
+	projectiles.clear()
+	var view:=Rect2(world(FIELD.position),FIELD.size/zoom).grow(120.)
 	for shot:Array in g.shots:
-		var age:float=g.tick+elapsed/Sim.STEP-shot[2]
-		var launch:Vector3=gait.combat.flight(self,shot) if gait.active(self) else Vector3.ZERO
-		if age<launch.z: continue
-		var t:=clampf((age-launch.z)/(shot[3]-launch.z),0,1)
-		var a:=loc(shot[0])-Vector2(0,74 if shot[7]==Sim.Corps.AIR else (53 if shot[7]==4 else 36))
-		if launch.z>0.: a=loc(shot[0])+Vector2(launch.x,launch.y)
-		var victim:Sim.Piece=g.forces.get(shot[5])
-		var b:=loc(shot[1])-Vector2(0,75 if victim and victim.flying() else 25)
-		var rise:=70. if shot[7]==4 else (7. if launch.z>0. else 18.)
-		var pt:=a.lerp(b,t)-Vector2(0,4*rise*t*(1-t))
-		if not g.sight.visible(tile(pt+Vector2(0,24))): continue
-		var d:=(b-a-Vector2(0,4*rise*(1-2*t))).normalized()
-		if shot[7] in [1,8,Sim.Corps.AIR]:
-			surface.draw_line(pt-d*19,pt,INK,4,true)
-			surface.draw_line(pt-d*18,pt,Color("ebd19b"),1.8,true)
-			surface.draw_colored_polygon([pt+d*4,pt-d*5+d.orthogonal()*3,pt-d*5-d.orthogonal()*3],Color.WHITE)
-		else:
-			var color:=Color("ffaa42") if shot[7]==4 else Color("ff8244" if shot[4]!=g.rules.clan else "78deff")
-			if not trails.has(color):
-				var trail:=Ink.new()
-				for i in 5: trail.disc(Vector2(-5*i,0),8-i,Color(color,.33-i*.05))
-				trail.disc(Vector2.ZERO,6,INK if shot[7]==4 else Color.WHITE)
-				trails[color]=trail
-			if d==Vector2.ZERO:
-				for i in 5: surface.draw_circle(pt,8-i,Color(color,.33-i*.05))
-				surface.draw_circle(pt,6,INK if shot[7]==4 else Color.WHITE)
-			else: trails[color].draw(surface,pt,d.angle())
-			surface.draw_circle(pt-Vector2(1,2),3,color)
+		var bolt:=Projectile.new()
+		if not bolt.sample(self,shot,view): continue
+		projectiles.append(bolt)
+		if enhanced and not atlas: bolt.shadow(self)
 
 func draw_world() -> void:
 	weapon_shapes.clear()
@@ -889,6 +869,7 @@ func draw_world() -> void:
 		if not g.sight.visible(cell) or g.graph.open(cell):
 			var shift:=Vector2(-4 if (cell.x+cell.y)%3==0 else 17,6)
 			sprite(15,Rect2(loc(cell)+shift-Vector2(10,8),Vector2(23,17)))
+	prepare_projectiles()
 	if not atlas: CommandHud.patrol_flags(self)
 	for e in g.effects:
 		if e.style=="impact" or not g.sight.sees(e.area): continue
@@ -1020,7 +1001,7 @@ func finish_field() -> void:
 		var plot:=Rect2(Vector2(hot.area.position)*CELL,Vector2(hot.area.size)*CELL)
 		surface.draw_rect(plot,Color(MINT,.16))
 		surface.draw_rect(plot,MINT,false,1.5/zoom)
-	missiles()
+	for bolt in projectiles: bolt.draw(self)
 	if refined_art(): fronts.finish(self)
 	for e in g.effects:
 		if not g.sight.sees(e.area): continue

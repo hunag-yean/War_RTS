@@ -68,7 +68,7 @@ func draw(v,p,at:Vector2,tint:Color)->bool:
 		bow(v.surface,rig,transform,pose,age,m)
 	elif role in [5,6]:
 		var focus:Vector2=transform*rig.socket(pose,rig.end)
-		spell(v,focus,m,age,heal,army)
+		spell(v,focus,m,age,heal,army,role)
 	elif role==4:
 		preload("res://mounts.gd").braces(v,p,at,tint)
 	return true
@@ -94,11 +94,11 @@ func bow(s,rig:Rig,local:Transform2D,pose:Array,age:float,m:Vector3):
 		var head:Vector2=(tip-nock).normalized()
 		s.draw_colored_polygon([tip+head*3.,tip-head*2.+head.orthogonal()*2.,tip-head*2.-head.orthogonal()*2.],Color(Color.WHITE,alpha))
 
-func spell(v,focus:Vector2,m:Vector3,age:float,heal:bool,army:int):
+func spell(v,focus:Vector2,m:Vector3,age:float,heal:bool,army:int,role:int):
 	var s=v.surface
 	var energy:=maxf(m.x,.95*Pose.pulse(age,.69,1.34))
 	if energy<.02: return
-	var color:=Color("7bffb2") if heal else (Color("ff8244") if army else Color("78deff"))
+	var color:=Color("7bffb2") if heal else preload("res://projectile_art.gd").palette(role,bool(army))
 	v.gait.soft_glow(s,focus,energy,color)
 	if not v.enhanced: return
 	for i in 3:

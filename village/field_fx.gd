@@ -3,6 +3,9 @@ extends Node2D
 const Sim=preload("res://settlement.gd")
 const CELL:=Vector2(32,24)
 const BURSTS:=12
+const Projectile=preload("res://projectile_art.gd")
+const Impact=preload("res://impact_art.gd")
+const MAX_CONTACTS:=96
 var sparks:Array[GPUParticles2D]=[]
 var lights:Array[PointLight2D]=[]
 var emitted:=0
@@ -70,25 +73,37 @@ func clear() -> void:
 	for light in lights: light.enabled=false
 	queue_redraw()
 
-func impact(e:Dictionary,view:Rect2,age:float) -> void:
-	var pt:Vector2=(Vector2(e.pos)+Vector2(.5,.5))*CELL-Vector2(0,30)
-	if not view.has_point(pt) or age>.32: return
-	var puff:=sparks[emitted%BURSTS]
+func impact(e:Dictionary,view:Rect2,age:float,clan:=false) -> void:
+	var ranged:=e.has("contact")
+	var cell:Vector2i=e.get("contact",e.pos)
+	var height:=Projectile.height(e.kind,e.airborne,e.connected) if ranged else 30.
+	var pt:Vector2=(Vector2(cell)+Vector2(.5,.5))*CELL-Vector2(0,height)
+	var span:=Impact.lifetime(e.weapon,e.connected) if ranged else .36
+	if not view.grow(80.).has_point(pt) or age>=span: return
+	var weapon:int=e.get("weapon",0)
+	var color:=Projectile.palette(weapon,e.red!=clan) if ranged else Color("ffbb61")
+	if not ranged:
+		var puff:=sparks[emitted%BURSTS]
+		puff.position=pt
+		puff.show()
+		puff.restart()
+		puff.emitting=true
 	emitted+=1
-	puff.position=pt
-	puff.show()
-	puff.restart()
-	puff.emitting=true
-	heat.append({"at":pt,"age":age,"weapon":e.get("weapon",0),"building":e.get("kind",Sim.GUARD)<=Sim.BARRACKS,"heading":Vector2(e.facing).angle(),"red":e.red})
+	if heat.size()>=MAX_CONTACTS: heat.pop_front()
+	heat.append({"at":pt,"age":age,"birth":clock-age,"span":span,"weapon":weapon,
+		"building":e.get("kind",Sim.GUARD)<=Sim.BARRACKS,"heading":(Vector2(e.facing)*CELL).angle(),
+		"red":e.red,"ranged":ranged,"color":color,"cell":cell,"airborne":e.get("airborne",false),
+		"connected":e.get("connected",true),"seed_id":fposmod(cell.x*.34+cell.y*.27+clock-age,TAU)})
 
-func illuminate(i:int,where:Vector2,energy:float,radius:float) -> void:
+func illuminate(i:int,where:Vector2,energy:float,radius:float,color:=Color("ffbb61")) -> void:
 	var light:=lights[i]
 	light.position=where
+	light.color=color
 	light.energy=energy*.52
 	light.texture_scale=radius/64.0
 	light.enabled=true
 
-func update(g:Sim,dt:float,now:float,view:Rect2,speed:float) -> void:
+func update(g:Sim,_dt:float,now:float,view:Rect2,speed:float) -> void:
 	clock=now
 	for puff in sparks: puff.speed_scale=speed
 	for light in lights: light.enabled=false
@@ -104,12 +119,13 @@ func update(g:Sim,dt:float,now:float,view:Rect2,speed:float) -> void:
 		if i==4: break
 	for j in range(heat.size()-1,-1,-1):
 		var flame:Dictionary=heat[j]
-		flame.age+=dt
-		if flame.age>.36:
+		flame.age=maxf(0.,clock-flame.birth)
+		if flame.age>=flame.span or not g.sight.visible(flame.cell):
 			heat.remove_at(j)
 			continue
-		if i<lights.size() and flame.age<.22:
-			illuminate(i,flame.at,0.78*(1.0-flame.age/.22),84)
+		if i<lights.size() and flame.age<.22 and flame.connected:
+			var strength:=1. if flame.weapon in [4,6] else (.52 if flame.ranged else .78)
+			illuminate(i,flame.at,strength*(1.0-flame.age/.22),110.*strength,flame.color)
 			i+=1
 	queue_redraw()
 
@@ -118,20 +134,15 @@ const Ink=preload("res://battle_ink.gd")
 func _draw() -> void:
 	var slashes:={}
 	for hit in heat:
+		if hit.ranged:
+			Impact.paint(self,hit)
+			continue
 		var t:float=hit.age/.36
 		var center:Vector2=hit.at
 		var angle:float=hit.heading
 		var shade:=Color("ffbc73") if hit.red else Color("d7f6ff")
 		var axis:=Vector2.from_angle(angle)
-		if hit.weapon in [5,6]:
-			var magic:=Color("ff9662") if hit.red else Color("83eaff")
-			for ring in 2:
-				draw_arc(center,5+t*(27+ring*16),0,TAU,40,Color(magic,1-t),2.4-ring,true)
-			for i in 8:
-				var ray:=axis.rotated(i*PI/4+t*.6)
-				draw_line(center+ray*18*t,center+ray*38*t,Color(magic,1-t),2,true)
-			continue
-		if hit.building or hit.weapon in [1,4,8,10]:
+		if hit.building or hit.weapon==10:
 			var heavy:bool=hit.building or hit.weapon in [4,10]
 			var color:=Color("edb870") if hit.building else (Color("b9b1a5") if heavy else shade)
 			for i in (12 if heavy else 5):

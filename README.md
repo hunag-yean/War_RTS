@@ -1,6 +1,14 @@
-# 王國邊境 · 河谷守望 V31.6.19
+# 王國邊境 · 河谷守望 V31.6.20
 
-[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.18](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.18)
+[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.19](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.19)
+
+## V31.6.20　兩族遠程攻擊與命中特效
+
+[原速實機錄影](docs/riverwatch-v31.6.20/Projectiles.mp4)　·　[半速特寫](docs/riverwatch-v31.6.20/Details.mp4)
+
+箭頭和尾羽隨彈道轉向，命中時火星沿來向濺開，射偏時地面揚起輕塵。王國法術用冰藍與金光，赤牙用火紅與紫光，命中後的碎光與波紋沿用施法時的顏色。攻城石彈帶著煙火旋轉飛過戰場，落點先有一瞬閃光，接著碎石落下、煙塵散開。鏡頭保持穩定。
+
+五段實機交火依序為弓弩、法術、飛艇、攻城器對射與攻塔。錄影預排兵種、站位、攻擊指令和首次出手間隔，彈道、傷害與命中均由遊戲實際執行。兩段影片皆無聲，遊戲保留音效和語音。
 
 ## V31.6.19　樹林、草地、河流與金礦
 
@@ -200,7 +208,7 @@ V31.3 生產系統畫面　[赤牙氏族兵營](docs/riverwatch-v31.3/ClanQueue.
 
 網頁版的一般開局由三名農民[蓋好兵營](docs/riverwatch-v31.3/WebBarracks.png)，再[訓練第一名盾衛](docs/riverwatch-v31.3/WebFirst.png)。
 
-原始碼在 `codex/riverwatch-v31.6.19` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
+原始碼在 `codex/riverwatch-v31.6.20` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
 
 ## 歷史版本
 
