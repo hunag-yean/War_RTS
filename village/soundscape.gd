@@ -26,7 +26,7 @@ var combat_time:=0.
 const Voices=preload("res://voice_bank.gd")
 const NOTICES={
 	"build":["開始準備。"], "done":["工程完成。"], "ready":["部隊就緒！"],
-	"warning":["我方遭到攻擊！"], "hurt":["需要支援！","有人受傷了！","請求掩護！"]
+	"warning":["我方遭到攻擊！"], "hurt":["需要支援！","有人受傷了！","掩護我！"]
 }
 var dialogue:=AudioStreamPlayer.new()
 var voice_clips:={}

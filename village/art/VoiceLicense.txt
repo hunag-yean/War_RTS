@@ -1,12 +1,15 @@
-Riverwatch V31.6.9 | Mandarin voice credits
+Riverwatch V31.6.10 | English voice credits
 
-The game contains 198 original role responses and 7 status announcements.
-The Traditional Chinese scripts are stored in voice_bank.gd and soundscape.gd.
-The short clips were synthesized offline using Kokoro-82M v1.0 (Apache-2.0)
-via ONNX Runtime and Misaki. Stock Mandarin voice styles were mixed per
-role, with speed, pitch, filtering, room reflections and level adjustments.
-The game distributes the rendered Ogg Vorbis audio only. No model weights,
-style vectors or speech service are required to play.
+This version contains 198 unit responses and 7 battlefield announcements.
+English lines and Traditional Chinese captions are listed in the repository
+at docs/riverwatch-v31.6.10/Voices.md. The game reads the captions from
+voice_bank.gd and soundscape.gd.
+
+The clips were synthesized offline using Kokoro-82M v1.0 (Apache-2.0)
+via ONNX Runtime and the Misaki English pronunciation dictionaries.
+English voice styles were mixed by role with timing, pitch, filtering,
+room reflections and level adjustments. Only the rendered Ogg Vorbis
+audio is distributed with the game. No speech service is required.
 
 Model and license
 https://huggingface.co/hexgrad/Kokoro-82M
@@ -14,5 +17,6 @@ https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX
 https://www.apache.org/licenses/LICENSE-2.0
 
 Stock voice styles
-zm_yunjian, zm_yunxi, zm_yunyang, zm_yunxia
-zf_xiaobei, zf_xiaoyi, zf_xiaoxiao
+af_bella, af_heart, af_kore, af_nova, bf_alice, bf_emma, bf_isabella
+am_echo, am_eric, am_fenrir, am_liam, am_michael, am_onyx, am_puck
+bm_daniel, bm_fable, bm_george, bm_lewis
