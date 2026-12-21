@@ -129,10 +129,3 @@ static func worksite(v,p,r:Rect2,tint:Color):
 		var phase:=fposmod(p.progress*9.+i*.22,1.)
 		var a:=r.end-Vector2(r.size.x*(.28+i*.18),10.+phase*20.)
 		v.surface.draw_circle(a,2+phase*6,Color(.92,.82,.58,.21*(1-phase)))
-
-static func leaves(v,p,at:Vector2):
-	if not v.action_preview or not v.enhanced or v.atlas or v.zoom<.6 or p.id%3!=0: return
-	var t:=fposmod(v.g.tick*.2+v.elapsed+p.id*.377,6.)/6.
-	var a:=at+Vector2(28.*sin(p.id)+18.*t+6.*sin(t*14.),-87.+81.*t)
-	var hue:=Color("bdcf57") if v.g.rules.biome!=3 else Color("dcecff")
-	v.surface.draw_line(a,a+Vector2(3.*cos(t*16),2.),Color(hue,.85*sin(t*PI)),1.8,true)

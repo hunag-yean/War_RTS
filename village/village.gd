@@ -32,6 +32,7 @@ var refined:=true
 var gait=preload("res://footwork.gd").new()
 const Frontier=preload("res://frontier_art.gd")
 var fronts=Frontier.new()
+var nature=preload("res://landscape_motion.gd").new()
 var structures=preload("res://site_art.gd").new()
 func refined_art() -> bool: return refined and action_preview and royal_style
 const Actions=preload("res://action_art.gd")
@@ -226,6 +227,7 @@ func restart(number:=Sim.Map.DEMO,restored:Sim=null,options:Sim.Rules=null,level
 	g=restored if restored else Sim.new(number,level,options)
 	gait.reset()
 	structures.reset()
+	nature.reset()
 	story.saved=false
 	sorted_at.x=-1
 	show_income=false
@@ -251,6 +253,7 @@ func restart(number:=Sim.Map.DEMO,restored:Sim=null,options:Sim.Rules=null,level
 	tiles.z_index=-3
 	add_child(tiles)
 	tiles.setup(g.land,ground_layer.get_texture())
+	nature.seed_meadow(g.land,tiles)
 	fx.clear()
 	selected=[]
 	groups.clear()
@@ -309,6 +312,7 @@ func _process(dt: float) -> void:
 			g.step()
 			gait.sample(g)
 			structures.sample(g)
+			nature.sample(g)
 			story.record(self)
 			if enhanced:
 				for e in g.effects:
@@ -493,9 +497,9 @@ func faction_icon(red:bool,worker:bool,r:Rect2):
 		var c:Array=Painted.CUTS[k][0][1]
 		surface.draw_texture_rect_region(Painted.SHEETS[k],r,Rect2(c[0],c[1],c[2],c[3]))
 
-func show_tree(v:int,r:Rect2,tint:=Color.WHITE) -> void:
+func show_tree(v:int,r:Rect2,tint:=Color.WHITE,standing=null) -> void:
 	if royal_style:
-		Royal.tree(self,v,r,tint)
+		Royal.tree(self,v,r,tint,standing)
 		return
 	tint*=Color(.59,.83,.74)
 	if v>=3: surface.draw_texture_rect_region(GROVE,r,TREE_RECT[v-3],tint)
@@ -627,8 +631,10 @@ func draw_entity(p:Sim.Piece,hot:bool,pt:Vector2,b:Rect2) -> void:
 		var hue:Color=[Color("e2efe9"),Color("fff3cc"),Color("d3ede8"),Color.WHITE,Color("ebe8ca")][patch]
 		if g.rules.biome==3: hue*=Color(.84,1.,1.35)
 		var scale_tree:=.84+patch*.076
-		show_tree(p.variant,Rect2(pt-Vector2(.5,1)*b.size*scale_tree,b.size*scale_tree),tone*hue)
-		if royal_style: Actions.leaves(self,p,pt)
+		show_tree(p.variant,Rect2(pt-Vector2(.5,1)*b.size*scale_tree,b.size*scale_tree),tone*hue,p)
+	elif p.kind==MINE and enhanced and not atlas:
+		show_house(MINE,b,enemy,tone*Color(.95,.96,1.))
+		nature.mine(self,p,b)
 	elif refined_art() and not atlas and p.kind<=BARRACKS:
 		structures.draw(self,p,b,tone)
 		if p.progress<1:
@@ -747,14 +753,20 @@ func highlands() -> void:
 
 func scenery() -> void:
 	var view:=Rect2(world(FIELD.position),FIELD.size/zoom).grow(100)
+	var flow_time:=g.tick*Sim.STEP+elapsed
+	var animate:=enhanced and not atlas and zoom>.49
+	if animate: nature.meadow(self,view,flow_time)
 	for pos in g.land.grass:
 		if not atlas and not view.has_point(loc(pos)): continue
 		var size:=Vector2(38,24) if pos.x%2==0 else Vector2(27,22)
 		var bounds:=Rect2(loc(pos)-size*.5,size)
 		if pos.y%3: surface.draw_texture_rect_region(DETAILS,bounds,Rect2(945,647,303,269))
 		else: surface.draw_texture_rect_region(GROVE,bounds,Rect2(17,792,333,244))
-		if not atlas and posmod(pos.x*13+pos.y*7,4)==0:
-			if enhanced: Painted.wild(self,loc(pos),g.tick*Sim.STEP+elapsed,pos.x*11+pos.y)
+		var flowers:=posmod(pos.x*13+pos.y*7,4)==0
+		if animate:
+			nature.tuft(self,loc(pos),pos.x*11+pos.y,flow_time,flowers)
+			if flowers: Painted.wild(self,loc(pos),flow_time,pos.x*11+pos.y)
+		elif not atlas and flowers:
 			for i in 6:
 				var bud:=loc(pos)+Vector2(sin(i*3.54+pos.y)*16,cos(i*2.7)*9)
 				surface.draw_line(bud+Vector2(-2,4),bud,Color("597826"),1.6)
@@ -766,19 +778,19 @@ func scenery() -> void:
 		if pos.y%4==0: surface.draw_texture_rect_region(GROVE,Rect2(r.position-Vector2(0,34),Vector2(78,84)),Rect2(20,371,323,341))
 		elif pos.x%2: surface.draw_texture_rect_region(GROVE,r,Rect2(740,440,326,232))
 		else: surface.draw_texture_rect_region(DETAILS,r,Rect2(634,640,292,270))
-	var flow_time:=g.tick*Sim.STEP+elapsed
 	for v:Vector2i in g.land.water:
-		if enhanced and not atlas and view.has_point(loc(v)) and (v.x*29+v.y*7)%19==0 and not g.land.bridge.has_point(v):
+		if not atlas and not view.has_point(loc(v)): continue
+		if animate and not g.land.river.has(v) and (v.x*29+v.y*7)%19==0:
+			var cycle:=fposmod(flow_time+v.x*.7+v.y*.29,5.)
 			for j in 3:
-				var s:=fposmod(flow_time*.74+j*.33,1.)
-				var center:=loc(v)+Vector2(6*sin(v.x*4+j),s*19-10)
-				surface.draw_arc(center,s*9+2,.36,2.7,10,Color(.69,.92,1.,.43*(1-s)),1.5,true)
-		if not atlas and (v.x+3*v.y)%4==0 and view.has_point(loc(v)) and not g.land.water.has(v+Vector2i.DOWN) and not g.land.bridge.grow(1).has_point(v):
-			for i in 7:
-				var root_pos:=loc(v)+Vector2(i*3-9,10+sin(i*2.8)*2)
-				var tip:=root_pos+Vector2(cos(i*1.6)*6,-10-5*sin(i*3.8))
-				surface.draw_line(root_pos,tip,Color("819329") if i%2 else Color("556c26"),2,true)
-				if i%3==0: surface.draw_line(tip,tip+Vector2(1,-5),Color("b48a45"),2.3,true)
+				var age:=(cycle-j*.29)/1.86
+				if age<=0. or age>=1.: continue
+				var c:=loc(v)+Vector2(0,age*3.)
+				var pts:=PackedVector2Array()
+				for k in 17: pts.append(c+Vector2.from_angle(TAU*k/16.)*Vector2(13,6.5)*age)
+				surface.draw_polyline(pts,Color(.74,.96,1.,.46*sin(PI*age)),1.1,true)
+		if not atlas and (v.x+3*v.y)%4==0 and not g.land.water.has(v+Vector2i.DOWN) and not g.land.bridge.grow(1).has_point(v):
+			nature.tuft(self,loc(v)+Vector2(0,10),v.x*11+v.y,flow_time if animate else 0.,false,true)
 		if (v.x*31+v.y*23)%5==0 and (atlas or view.has_point(loc(v))) and not g.land.water.has(v+Vector2i.UP):
 			surface.draw_texture_rect_region(DETAILS,Rect2(loc(v)-Vector2(19,28),Vector2(38,26)),Rect2(634,640,292,270))
 	highlands()
@@ -891,6 +903,9 @@ func draw_world() -> void:
 			surface.draw_set_transform(display_origin,0,Vector2.ONE*zoom)
 		if e.style=="stump": sprite(15,Rect2(base-Vector2(24,32),Vector2(48,34)),false,fade)
 		if e.style=="ruin":
+			if e.kind==MINE and enhanced and not atlas:
+				nature.exhausted(self,base,t*e.life*Sim.STEP)
+				continue
 			if refined_art() and not atlas and e.kind<=BARRACKS and e.has("site_id"):
 				structures.ruin(self,e,base,t)
 				continue

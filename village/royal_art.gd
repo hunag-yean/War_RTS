@@ -60,15 +60,18 @@ static func construction(v,p,r:Rect2,tint:Color):
 		r.size.y*=fraction
 		v.surface.draw_texture_rect_region(TOWN,r,src,tint)
 
-static func tree(v,variant:int,r:Rect2,tint:Color):
+static func tree(v,variant:int,r:Rect2,tint:Color,standing=null):
 	var pine:=variant in [1,3,4]
 	var src:=PINE if pine else OAK
 	var base:=r.position+r.size*Vector2(.5,1)
 	var dim:=Vector2(r.size.y*src.size.x/src.size.y,r.size.y)
 	if r.size.x<60: dim=r.size
 	var rect:=Rect2(base-Vector2(dim.x*.5,dim.y),dim)
-	if variant in [2,4]: rect.size.x*=-1
 	var shift:Color=[Color("bfd6ae"),Color("adcaad"),Color("a9c4ad"),Color("8db0ba"),Color("d0daae")][variant%5]
+	if standing and v.enhanced and not v.atlas and v.zoom>.49:
+		v.nature.canopy(v,standing,rect,src,tint*shift)
+		return
+	if variant in [2,4]: rect.size.x*=-1
 	v.surface.draw_texture_rect_region(TOWN,rect,src,tint*shift)
 
 static func ground(v,p,pt:Vector2,dim:Vector2):
