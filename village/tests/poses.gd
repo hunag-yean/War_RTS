@@ -21,7 +21,12 @@ func run():
 	assert(Art.combat_frame(p,4.75,false)==5)
 	p.flash=3
 	assert(Art.combat_frame(p,2.2,false)==10)
-	assert(Art.contact(v,p)<0)
+	# The first contact eases in from the walk over 0.64 of a tick.
+	assert(is_zero_approx(Art.contact(v,p)))
+	v.elapsed=S.STEP*.32
+	assert(is_equal_approx(Art.contact(v,p),-7.))
+	v.elapsed=S.STEP*.64
+	assert(is_equal_approx(Art.contact(v,p),-14.))
 	var before:=Store.capture(v)
 	var key:=InputEventKey.new()
 	key.pressed=true

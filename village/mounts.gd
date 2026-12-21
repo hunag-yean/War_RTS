@@ -122,7 +122,6 @@ static func draw(v,p,at:Vector2,tint:Color)->bool:
 	var load:=cos(beat)
 	var bob:=pow(sin(PI*f),2.)*(1.35 if kind==3 else 3.1)
 	var shoulder:=sin(TAU*f-.41)*(1.3 if kind==3 else .86)
-	var rider:=sin(beat-.44)*(.011 if kind==3 else .024)
 	var rect:=Rect2(at-Vector2(src.size.x*.5,src.size.y*.95)*scale+Vector2(0,1.-bob),src.size*scale*Vector2(sign_x,1.))
 	v.gait.cast(v,tex,rect,src,at,1.23)
 	var legs:=[]
@@ -138,18 +137,58 @@ static func draw(v,p,at:Vector2,tint:Color)->bool:
 	legs.sort_custom(func(a,b):return a[4]<b[4])
 	for leg in legs:
 		limb(v,leg[0],leg[1],leg[2],kind,d,leg[3],tint*(Color("b5ac9f") if leg[4]<0 else Color.WHITE))
-	var edge:Array=HEM[kind][col]
-	var verts:=PackedVector2Array([Vector2.ZERO,Vector2(1,0),Vector2(1,edge.back()*.001)])
-	for i in range(edge.size()-2,-1,-2):
-		var a:=Vector2(edge[i],edge[i+1])*.001
-		if a!=verts[-1]: verts.append(a)
-	var uv:=PackedVector2Array()
-	for i in verts.size():
-		uv.append((src.position+verts[i]*src.size)/tex.get_size())
-		verts[i]=rect.get_center()+((verts[i]-Vector2(.5,.5))*rect.size).rotated(.018*sign_x*sin(f*TAU)+rider*d.y)
-		verts[i].x+=absf(rect.size.x) if sign_x<0 else 0.
-		# The saddle absorbs the mount's rising shoulder. The rider lags one beat.
-		if i<2:
-			verts[i]+=Vector2(rider*72.+shoulder*d.x,bob*.36+sin(TAU*f-.64)*.75)
-	v.surface.draw_polygon(verts,[tint],uv,tex)
+	var key:=kind*5+col
+	if not v.gait.saddles.has(key):
+		v.gait.saddles[key]=Saddle.new(HEM[kind][col],src,tex.get_size())
+	var saddle:Saddle=v.gait.saddles[key]
+	var points:=saddle.pose(beat,Vector2(absf(d.x),d.y),kind==3)
+	var origin:=rect.position+Vector2(absf(rect.size.x) if sign_x<0 else 0.,0.)
+	var frame:=Transform2D(0.,rect.size,0.,origin)
+	RenderingServer.canvas_item_add_triangle_array(v.surface.get_canvas_item(),saddle.indices,frame*points,PackedColorArray([tint]),saddle.uvs,PackedInt32Array(),PackedFloat32Array(),tex.get_rid())
 	return true
+
+# Rider and mount share a saddle point. Let the rider absorb the trot at
+# the waist while the mount nods on contact. Preserve the original hem.
+class Saddle:
+	var rest:=PackedVector2Array()
+	var uvs:=PackedVector2Array()
+	var indices:=PackedInt32Array()
+
+	func _init(edge:Array,src:Rect2,atlas:Vector2):
+		var hull:=PackedVector2Array([Vector2.ZERO,Vector2(1,0),Vector2(1,edge.back()*.001)])
+		for i in range(edge.size()-2,-1,-2):
+			var pt:=Vector2(edge[i],edge[i+1])*.001
+			if pt!=hull[-1]: hull.append(pt)
+		var cols:=[0.,.24,.44,.59,.74,1.]
+		var rows:=[0.,.19,.32,.47,.6,1.]
+		var shared:={}
+		for x in cols.size()-1:
+			for y in rows.size()-1:
+				var box:=PackedVector2Array([Vector2(cols[x],rows[y]),Vector2(cols[x+1],rows[y]),Vector2(cols[x+1],rows[y+1]),Vector2(cols[x],rows[y+1])])
+				for piece in Geometry2D.intersect_polygons(hull,box):
+					for i in Geometry2D.triangulate_polygon(piece):
+						var pt:Vector2=piece[i]
+						if not shared.has(pt):
+							shared[pt]=rest.size()
+							rest.append(pt)
+							uvs.append((src.position+pt*src.size)/atlas)
+						indices.append(shared[pt])
+
+	func pose(beat:float,d:Vector2,heavy:bool)->PackedVector2Array:
+		var roll:=sin(beat-.44)
+		var rise:=sin(beat*2.-.75)
+		var strength:=.53 if heavy else 1.
+		var seat:=Vector2(.47,.43)
+		var lean:=strength*(.084*d.x*rise+.068*d.y*roll)
+		var spine:=Transform2D(lean,seat+Vector2(.012*roll*d.y,.014*rise)*strength)
+		var nod:=Transform2D(-.067*rise,Vector2(.60,.54))
+		var points:=rest.duplicate()
+		for i in rest.size():
+			var pt:=rest[i]
+			var rider:=1.-smoothstep(.20,.51,pt.y)
+			var head:=smoothstep(.56,.82,pt.x)*smoothstep(.21,.43,pt.y)*d.x
+			var q:=pt.lerp(spine*(pt-seat),rider)
+			q=q.lerp(nod*(pt-Vector2(.60,.54)),head)
+			q.y+=.014*(pt.x-.5)*sin(beat*2.)-.011*rise*d.y*(1.-rider)
+			points[i]=q
+		return points

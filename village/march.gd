@@ -3,6 +3,7 @@ extends RefCounted
 ## same world point from heel strike to toe off, regardless of render fps.
 ## Hem profiles run left to right in the local pixel coordinates of each pose.
 ## Keep blades, staffs and tabards in front of the articulated legs.
+const Rig=preload("res://walk_rig.gd")
 const HEMS={
 	"guard":[[0,309,66,309,110,216,158,235,175,250,208,224,254,250,324,250],
 	[0,314,80,314,121,218,165,228,191,248,210,226,320,247],
@@ -11,7 +12,7 @@ const HEMS={
 	[0,220,122,215,147,244,178,222,209,216,263,287,322,287]],
 	"axe":[[0,238,31,238,70,178,113,166,140,216,155,215,168,170,230,170],
 	[0,244,49,244,100,184,121,164,156,206,177,158,244,156],
-	[0,173,84,178,109,194,137,190,130,209,116,218,179,243,205,224,237,191],
+	[0,173,84,178,109,194,149,190,141,209,121,219,179,243,205,224,237,191],
 	[0,173,56,173,116,194,148,183,156,229,240,229],
 	[0,174,102,174,129,205,150,174,180,174,217,236,243,230]],
 	"worker":[[0,213,65,213,88,177,145,187,196,172,243,178],
@@ -82,9 +83,7 @@ static func limb(s,tex:Texture2D,kit:int,hip:Vector2,sole:Vector2,d:Vector2,k:fl
 	var flex:=sqrt(maxf(0.,reach*reach-leg.length_squared()*.25))
 	var knee:Vector2=hip.lerp(ankle,.47)+bend*d.x*minf(flex,9.*k)
 	var size:=k*(1.18 if kit==2 else 1.)
-	var trim:=Color("49352a") if kit!=0 else Color("504947")
 	s.draw_line(hip,knee,Color("201817")*tint,11.2*size,true)
-	s.draw_line(hip,knee,trim*tint,9.4*size,true)
 	var tibia:=(ankle-knee).normalized()
 	var edge:=Vector2(tibia.y,-tibia.x)*4.7*size
 	var top:=knee-tibia*3.5*size
@@ -92,6 +91,9 @@ static func limb(s,tex:Texture2D,kit:int,hip:Vector2,sole:Vector2,d:Vector2,k:fl
 	var band:Rect2=KIT[kit][0]
 	var uv:=PackedVector2Array([band.position,Vector2(band.end.x,band.position.y),band.end,Vector2(band.position.x,band.end.y)])
 	for i in 4: uv[i]/=tex.get_size()
+	# With the weapon clear of the leg, the upper greave is now visible.
+	var thigh:=(knee-hip).normalized().orthogonal()*size*5.1
+	s.draw_polygon([hip-thigh,hip+thigh,knee+thigh*.86,knee-thigh*.86],[Color(.78,.75,.72)*tint],uv,tex)
 	s.draw_polygon([top-edge,top+edge,base+edge*.83,base-edge*.83],[tint],uv,tex)
 	var forward:=absf(d.x)>.2
 	var shoe:Rect2=KIT[kit][2 if forward else (1 if d.y>=0 else 3)]
@@ -168,15 +170,11 @@ static func walk(v,p,at:Vector2,tint:Color)->bool:
 		var side:=flank*(2*i-1)
 		var sole:=ground(start,delta,f,planted)+side
 		limb(v.surface,leather,kit,hip+side*.78,sole,d,k,planted,f,tint*(Color(.72,.7,.68) if not j else Color.WHITE))
-	var verts:=outline(skin,col,src.size)
-	var uv:=PackedVector2Array()
-	var shoulder:=(.025 if load else .044)*cos(PI*(f+step-.13))-(.075 if load else .041)*d.x
-	shoulder-=.033*d.x*preload("res://joint_motion.gd").hit(v,p)
-	for i in verts.size():
-		uv.append((src.position+verts[i])/tex.get_size())
-		var pos:Vector2=(verts[i]-foot)*scale*Vector2(dir,1.)
-		verts[i]=hip+(pos+Vector2(0,24.5*k)).rotated(shoulder)
-	v.surface.draw_polygon(verts,[tint],uv,tex)
+	var rigs:Dictionary=v.gait.walk_rigs
+	var key:=col+5*(role+army*12)
+	if not rigs.has(key): rigs[key]=Rig.new(skin,col,outline(skin,col,src.size),src,tex.get_size())
+	var rig:Rig=rigs[key]
+	rig.draw(v,tex,src,hip,foot,scale,k,PI*(f+step),d,dir,load,preload("res://joint_motion.gd").hit(v,p),tint)
 	if load:
 		var lag:=Vector2(-1.35*d.x*sin(TAU*f),1.45*sin(TAU*f-.75))
 		v.Ranks.goods(v,p,at+swaying+lag,d)

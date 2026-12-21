@@ -6,6 +6,8 @@ const Pose=preload("res://joint_motion.gd")
 
 # One frame of travel history, in grid cells. No animation state is saved
 # on simulation pieces. The slow formation step spans two simulation ticks.
+var walk_rigs:={}
+var saddles:={}
 var travel:={}
 var previous:={}
 var halves:={}
