@@ -1,6 +1,14 @@
-# 王國邊境 · 河谷守望 V31.6.25
+# 王國邊境 · 河谷守望 V31.6.26
 
-[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.24](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.24)
+[產生並啟動 Windows 執行檔](Windows打包說明.md)　·　[操作表與版本說明](village/README.md)　·　[上一版 V31.6.25](https://github.com/hunag-yean/War_RTS/tree/codex/riverwatch-v31.6.25)
+
+## V31.6.26　依建築規模調整施工時間
+
+- 單人建造農舍需 27 秒、兵營 39 秒、皇家堡壘或戰爭祭壇 45 秒、城鎮中心 54 秒。兩族和電腦對手採用相同工時。
+- 建造選單和放置預覽會依施工人數估算工期。三名工人一起蓋兵營約需 13 秒，不含趕路時間。
+- 讀取舊存檔會保留已完成的比例，剩餘工程按新工時進行。建築費用、維修、訓練、研發與鋪路時間維持原設定。
+
+[查看 13 種建築工時與操作方式](village/README.md#農民建造)
 
 ## V31.6.25　連片森林、山脊與較寬的道路
 
@@ -254,7 +262,7 @@ V31.3 生產系統畫面　[赤牙氏族兵營](docs/riverwatch-v31.3/ClanQueue.
 
 網頁版的一般開局由三名農民[蓋好兵營](docs/riverwatch-v31.3/WebBarracks.png)，再[訓練第一名盾衛](docs/riverwatch-v31.3/WebFirst.png)。
 
-原始碼在 `codex/riverwatch-v31.6.25` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
+原始碼在 `codex/riverwatch-v31.6.26` 分支，使用 Godot 4.7.2 Standard 開啟 `village/project.godot`。
 
 ## 歷史版本
 

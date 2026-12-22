@@ -21,7 +21,9 @@ func labour() -> void:
 	check(g.build(S.FARM,g.land.blue.farm,[id]),"farm placement")
 	g.change_job(S.TREE,true)
 	check(g.jobs().build==[id],"do not steal builders")
-	for i in 130: g.step()
+	for i in ceili(S.build_seconds(S.FARM)/S.STEP)+85:
+		g.step()
+		if g.things[id].task!="build": break
 	check(g.jobs()[S.MINE].has(id),"resume mining after construction")
 	for k in [S.MINE,S.TREE]:
 		while not g.jobs()[k].is_empty(): g.change_job(k,false)

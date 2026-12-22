@@ -82,22 +82,25 @@ func construction(clan:bool):
 	g.update_sight()
 	var gold:=g.gold
 	var wood:=g.wood
-	assert(g.build(S.FARM,CENTER+Vector2i(-2,-1),[a.id,b.id]))
-	var farm:S.Piece=g.forces[g.uid]
-	assert(g.gold==gold-S.COST[S.FARM][0] and g.wood==wood-S.COST[S.FARM][1])
-	for i in range(1,24):
+	# Two builders finish a stable on a hammer contact tick, exercising the final pose.
+	g.tech[0]=true
+	assert(g.build(S.FARM,CENTER+Vector2i(-2,-1),[a.id,b.id],3))
+	var stable:S.Piece=g.forces[g.uid]
+	assert(g.gold==gold-S.Industry.PRICE[3][0] and g.wood==wood-S.Industry.PRICE[3][1])
+	var ticks:=ceili(S.build_seconds(S.FARM,3)/(2*S.STEP))
+	for i in range(1,ticks+1):
 		g.cues.clear()
 		g.step()
 		v.gait.sample(g)
 		assert(g.cues.has("mallet")==(i%4==3))
-		assert((farm.progress>=1.)==(i==23))
-	assert(farm.hp==farm.total and g.built==1)
-	assert(v.gait.labor.finishing.get(a.id)==farm.id and v.gait.labor.finishing.get(b.id)==farm.id)
-	g.hit(farm,24)
-	assert(g.order([a.id],farm.at,farm.id))
+		assert((stable.progress>=1.)==(i==ticks))
+	assert(stable.hp==stable.total and g.built==1)
+	assert(v.gait.labor.finishing.get(a.id)==stable.id and v.gait.labor.finishing.get(b.id)==stable.id)
+	g.hit(stable,24)
+	assert(g.order([a.id],stable.at,stable.id))
 	g.step()
 	v.gait.sample(g)
-	assert(v.gait.labor.finishing.is_empty() and farm.hp==farm.total)
+	assert(v.gait.labor.finishing.is_empty() and stable.hp==stable.total)
 	print("Clan ",clan," two workers, build cost, completion tick and repair PASS")
 
 func run():

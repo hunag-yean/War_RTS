@@ -57,16 +57,24 @@ func run() -> void:
 	for i in 10: g.step()
 	check(g.count(S.BARRACKS)==0 and g.plan_status().contains("農舍"),"sequential construction")
 	restored=Save.restore(Save.capture(v))
-	for i in 185: restored.step()
+	var work_ticks:=ceili((S.build_seconds(S.FARM)+S.build_seconds(S.BARRACKS))/S.STEP)
+	for i in work_ticks+75:
+		restored.step()
+		if restored.built==2: break
 	check(restored.gold==60 and restored.wood==55 and restored.built==2,"exact payment across save")
+	# Isolate the longer construction sequence from raids that can kill the named builder.
+	var practice:=S.Rules.new()
+	practice.practice=true
 	for seed_value in [60811,60812,39510]:
-		v.restart(seed_value)
+		v.restart(seed_value,null,practice)
 		v.activate("play")
 		preload("res://tests/fixture.gd").gather(v.g)
 		v.activate("workers")
 		preload("res://tests/fixture.gd").schedule_village(v.g,v.selected)
 		g=v.g
-		for i in 200: g.step()
+		for i in work_ticks+90:
+			g.step()
+			if g.built==2: break
 		var jobs:=g.jobs()
 		check(g.built==2 and g.plans.is_empty(),"build both on "+str(seed_value))
 		check(jobs[S.MINE].size()+jobs[S.TREE].size()==3,"return to work")

@@ -30,18 +30,25 @@ func _initialize() -> void:
 	g.recruit(camp)
 	check(peon.task==assignment and g.things.has(camp.id) and not camp.queue,"enemy ownership")
 	check(not g.build(S.FARM,g.land.blue.farm,[peon.id]),"cannot use enemy builders")
-	for i in 120: g.step()
+	for i in ceili(S.build_seconds(S.FARM)/S.STEP)-1: g.step()
+	check(g.count(S.FARM,true,true)==0,"single enemy builder cannot finish early")
+	for i in 75:
+		g.step()
+		if g.count(S.FARM,true,true): break
 	check(g.count(S.FARM,true,true)==1 and g.red_delivered>0,"red construction and harvest")
 	check(g.gold==280 and g.wood==210 and g.pop()==9 and g.cap()==10,"independent economies")
 	check(g.count(S.RAIDER,false,true)==7+g.red_trained,"paid soldiers only")
-	for i in 25: g.step()
+	for i in 5+ceili(S.Corps.TIME[0]/S.STEP): g.step()
 	check(g.red_trained>0,"paid reinforcements")
 	var trained:=g.red_trained
 	g.hit(camp,camp.hp)
 	g.destroy(g.find_red(S.RAIDER))
 	for i in 90: g.step()
 	check(not g.find_red(S.BARRACKS) and g.red_trained==trained,"camp loss stops production")
-	for i in 215: g.step() # Workers travel, rebuild, then train a new raider.
+	# Allow time to travel, rebuild and train a new raider.
+	for i in ceili(S.build_seconds(S.BARRACKS)/S.STEP)+150:
+		g.step()
+		if g.red_trained>trained: break
 	check(g.count(S.BARRACKS,true,true)==1 and g.red_trained>trained,"builders restored camp production")
 	print("Terrain and enemy economy ", "PASS" if ok else "FAIL")
 	quit(int(not ok))

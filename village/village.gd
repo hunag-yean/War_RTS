@@ -446,11 +446,10 @@ func pick(p:Vector2,tree_first:=false,resource_first:=false) -> Sim.Piece:
 func build_hint()->String:
 	var cost:Array=Sim.Industry.PRICE[special] if special else Sim.COST[place]
 	var title:String=Sim.Industry.title(special,g.rules.clan) if special else Sim.NAMES[place]
-	var count:=maxi(1,filtered(WORKER).size())
-	if plan_mode and not Input.is_key_pressed(KEY_SHIFT): count=1
+	var count:=Builder.crew_size(self)
 	var effect:="　視野 %d 格　升級後射程 9"%Sim.Vision.TOWER_RADIUS if special==2 else ""
 	if special==15: effect="　護盾半徑 5" if g.rules.clan else "　射程 10"
-	return "%s　%d 金 %d 木　%d 人施工約 %d 秒%s"%[title,cost[0],cost[1],count,ceili(float(Sim.TIMES[place])/count),effect]
+	return "%s　%d 金 %d 木　%d 人施工約 %d 秒%s"%[title,cost[0],cost[1],count,Builder.estimate(place,special,count),effect]
 
 func site() -> Vector2i:
 	return tile(world(point))-Vector2i(Vector2(Sim.SIZE[place])*.5)

@@ -28,7 +28,7 @@ enum { HALL, FARM, BARRACKS, MINE, TREE, WORKER, GUARD, RAIDER }
 const NAMES := ["城鎮中心","農舍","兵營","金礦","樹木","農民","王國盾衛","赤牙戰士"]
 const SIZE := [Vector2i(8,5),Vector2i(5,3),Vector2i(6,4),Map.MINE_SIZE,Vector2i(2,2)]
 const COST := [[200,160],[80,65],[140,90],[0,0],[0,0],[55,0],Corps.PRICE[0]]
-const TIMES := [18,9,13,0,0,6,Corps.TIME[0]]
+const TIMES := [54,27,39,0,0,6,Corps.TIME[0]]
 const HEALTH := [1150,360,670,2200,100,74,Corps.LIFE[0],Corps.LIFE[0]]
 const RED_ARMY_LIMIT := 9
 const GAME_LIMIT := 100
@@ -534,6 +534,17 @@ func destination_for_building(k:int,plan:Vector2i) -> Vector2i:
 				var c:=plan+Vector2i(x,y)
 				if valid_site(k,c): return c
 	return INVALID
+
+# Seconds of work for one builder. Several facilities share the FARM footprint.
+static func build_seconds(kind:int,variant:=0) -> int:
+	if kind==FARM:
+		match variant:
+			1,2,7,8: return 30 # Smithy and towers
+			3,5: return 33 # Stable and monastery
+			4,6: return 36 # Siege workshop and mage tower
+			Industry.PORT: return 39
+			15: return 45 # Stronghold
+	return TIMES[kind]
 
 func build(k: int, corner: Vector2i, ids: Array, special:=0) -> bool:
 	if not unlocked(k,special): return false
@@ -1416,9 +1427,10 @@ func labor(p: Piece) -> void:
 		p.animation=tick+2
 	if not p.red and p.work%4==3: cue("mallet",p.at)
 	if site.progress<1:
-		var inc: float=STEP/TIMES[site.kind]
+		var inc:=STEP/build_seconds(site.kind,site.variant)
 		var before:=ceili(.9*site.total*site.progress)
-		site.progress=minf(1.0,site.progress+inc+.000001)
+		site.progress+=inc
+		if site.progress>=1.0-1e-9: site.progress=1.0
 		site.hp=mini(site.total,site.hp+ceili(.9*site.total*site.progress)-before)
 		if site.progress>=1.0 and not p.red:
 			built+=1

@@ -16,7 +16,9 @@ func run():
 	v.activate("place_1")
 	assert(v.special==1)
 	assert(g.build(S.FARM,g.land.blue.farm,[v.selected[0]],1))
-	for i in 80: g.step()
+	for i in ceili(S.build_seconds(S.FARM,1)/S.STEP)+35:
+		g.step()
+		if S.Industry.has_site(g,1): break
 	assert(g.cap()==10 and S.Industry.has_site(g,1))
 	v.activate("research_1")
 	assert(not g.research.jobs)

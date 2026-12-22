@@ -124,6 +124,13 @@ static func cell(v,r:Rect2,key:String,letter:String):
 	v.caption(r.position+Vector2(0,62),title(v,key),14,DIM if locked else (GOLD if hot else LIGHT),75)
 	v.deck.zone(v,r,key)
 
+static func crew_size(v)->int:
+	if v.plan_mode and not Input.is_key_pressed(KEY_SHIFT): return 1
+	return maxi(1,v.filtered(S.WORKER).size())
+
+static func estimate(kind_id:int,special:int,count:int)->int:
+	return ceili(float(S.build_seconds(kind_id,special))/count)
+
 static func detail(v,key:String)->Array:
 	if key=="":
 		return ["進階建築" if v.builder_page==2 else "基礎建築","農民　%d 名"%v.filtered(S.WORKER).size(),"預排工地　%d / 3"%v.g.plans.size(),GOLD]
@@ -131,9 +138,7 @@ static func detail(v,key:String)->Array:
 	var fee:=price(key)
 	var spend:="%d 金　%d 木"%fee
 	var size:Vector2i=S.SIZE[kind(key)]
-	var count:int=1 if v.plan_mode and not Input.is_key_pressed(KEY_SHIFT) else v.filtered(S.WORKER).size()
-	var time:=ceili(float(S.TIMES[kind(key)])/maxi(count,1))
-	var status:="%d × %d 格　約 %d 秒"%[size.x,size.y,time] if key!=ROAD else "逐格施工"
+	var status:="逐格施工" if key==ROAD else "%d × %d 格　約 %d 秒"%[size.x,size.y,estimate(kind(key),variant(key),crew_size(v))]
 	var color:=LIGHT
 	if reason:
 		status=reason
@@ -203,7 +208,7 @@ static func draw(v,compact:=false):
 	v.caption(Vector2(104,357),info[1] if focus else "工地預排",15,GOLD,145)
 	v.caption(Vector2(104,380),info[2] if focus else "%d / 3"%v.g.plans.size(),14,info[3],145)
 	if focus and S.Industry.requirement(v.g,variant(focus)):
-		desc+="　·　%d 秒"%S.TIMES[kind(focus)]
+		desc+="　·　%d 秒"%estimate(kind(focus),variant(focus),crew_size(v))
 	if desc: v.caption(Vector2(10,416),desc,14 if desc.length()>14 else 15,LIGHT,244)
 	else:
 		v.caption(Vector2(10,416),"黃金 %d　 木材 %d"%[v.g.gold,v.g.wood],15,GOLD,244)

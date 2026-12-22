@@ -189,6 +189,13 @@ func run():
 		g.tech[0]=true
 		press(hit("place_3"))
 		assert(v.special==3)
+		assert(v.build_hint().contains("1 人施工約 33 秒") and B.detail(v,"place_3")[2].ends_with("33 秒"))
+		v.selected=crew
+		assert(v.build_hint().contains("3 人施工約 11 秒") and B.detail(v,"place_3")[2].ends_with("11 秒"))
+		v.plan_mode=true
+		assert(v.build_hint().contains("1 人施工約 33 秒") and B.detail(v,"place_3")[2].ends_with("33 秒"))
+		v.plan_mode=false
+		v.selected=[farmer.id]
 		press(hit("place_16"))
 		assert(v.place<0)
 		key(KEY_ESCAPE)
@@ -219,7 +226,9 @@ func run():
 		press(good)
 		assert(g.gold==gold-S.COST[S.BARRACKS][0] and farmer.task=="build" and idle.task=="idle")
 		assert(not v.builder_page and v.place<0)
-		for i in 110: g.step()
+		for i in ceili(S.build_seconds(S.BARRACKS)/S.STEP)+45:
+			g.step()
+			if farmer.task!="build": break
 		assert(g.count(S.BARRACKS,true)==1)
 		farmer.cargo=6
 		farmer.cargo_kind=S.TREE

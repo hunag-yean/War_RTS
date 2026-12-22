@@ -27,7 +27,9 @@ func run():
 		var pos:Vector2i=g.land.blue.camp
 		assert(g.build(S.FARM,pos,v.ids(S.WORKER),kind))
 		var b:S.Piece=g.forces[g.uid]
-		for n in 52: g.step()
+		for n in ceili(S.build_seconds(S.FARM,kind)/S.STEP)+30:
+			g.step()
+			if b.progress==1.: break
 		assert(b.progress==1.)
 		g.hit(b,210)
 		assert(Art.stage(b.progress,float(b.hp)/b.total)==3)

@@ -12,7 +12,9 @@ func _initialize():
 	p.hp=10
 	g.ai.act(g,p)
 	assert(p.task=="withdraw")
-	for i in 200:
+	# The AI finishes its home farm before sending the builder to the outpost.
+	var work_ticks:=ceili((S.build_seconds(S.FARM)+S.build_seconds(S.FARM,10))/S.STEP)
+	for i in work_ticks+110:
 		g.step()
 		if b.progress>=1: break
 	assert(b.progress==1 and g.find_red(S.FARM)!=b)

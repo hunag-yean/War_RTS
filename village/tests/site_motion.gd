@@ -45,7 +45,7 @@ func lifecycle(clan:bool):
 	assert(not g.graph.open(pos))
 	sites.sample(g)
 	var before:=0.
-	for i in 23:
+	for i in ceili(float(S.build_seconds(S.FARM))/(2*S.STEP)):
 		g.step()
 		sites.sample(g)
 		for j in 9:
